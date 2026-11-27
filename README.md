@@ -1,0 +1,120 @@
+# The Private-Wealth Review — Video Studio
+
+Renders the complete YouTube script — **"How to Audit Your Private Banker or Wealth Manager"** (the five-test audit) — as a frame-by-frame explainer film in the **Meridian Suite** visual identity, and saves a YouTube-ready MP4.
+
+- **~21.6 minutes** of finished video (38,879 frames at 1080p/30) — the full script, all 7 sections (cold open + five tests + the decision)
+- **British neural voiceover** (Microsoft Edge voices — Ryan by default, composed and premium; per-beat vocal direction: calm / urgent / reveal / quote)
+- **Original score "Marble Hall"** composed by code (D-minor, 68 BPM — felt piano, choir-warm pad, upright bass, brush pulse; royalty-free, fully monetizable) with automatic ducking under the voice
+- **Karaoke captions** synced word-by-word — dark glass pill, champagne punch words, jade underline sweep
+- **The Meridian Suite design** — deep navy boardrooms (never black: the floor carries blue-grey luminance and a warm key light), glass panels with platinum hairlines, champagne-gold rules, Playfair Display + Manrope, jade = up / garnet = down. Completely different visual grammar from the previous film: new palette, new type family, new brand mark, new transitions, new character, new music.
+- **The Counsellor** — the presenter: a tailored navy suit with shirt V, champagne silk tie, lapel edges, silver hair, polished oxfords. The suited silhouette reads at feed scale.
+- **The Meridian Seal** — the brand object: a champagne globe seal with spinning meridians (a real 3D read on chapter cards), replacing the previous film's letterform
+- **The Gilded Shutter** — the signature transition: six staggered champagne panels sweep every chapter change
+- The **Vault Plate** chapter cards (giant outline numeral, spinning seal, meridian diamond rail), the **audit spine**, the **relationship P&L** ledger, the **fee waterfall**, the **constraint map**, the **continuity map**, the **renewal brief** and the **four doors** (RENEW / RENEGOTIATE / RESTRUCTURE / REPLACE)
+- Research discipline on screen: every stat carries its source line (SEC, MAS, CFA Institute, FCA, Capgemini), and the $50,000 figure is labeled as arithmetic, not a market benchmark
+- Offline render QA harness — `node tools/render-check.mjs` draws ~30 evidence frames + layout/value gates; `node tools/frame-dump.mjs --scene <type>` renders any scene
+- Built for an 8 GB office laptop: frames render one at a time and stream directly to disk
+
+---
+
+## 1 · One-time setup
+
+You need **Node.js LTS** and **Chrome or Edge**.
+
+1. Copy this project folder anywhere, e.g. `C:\pw-review-studio`.
+2. Open Command Prompt in the folder and run:
+
+   ```
+   npm install
+   ```
+
+3. Start the studio:
+
+   ```
+   npm run dev
+   ```
+
+4. Open **http://localhost:3000** in **Chrome or Edge** (WebCodecs encoding needs Chromium).
+
+> The voice step needs the network (Edge TTS). Generated lines are cached on disk in `.render-assets/tts/` — after the first prepare, everything renders offline.
+
+## 2 · Making the video (3 clicks)
+
+| Step | What you click | What happens |
+|---|---|---|
+| 1 | **Prepare project** | Generates all 205 voice clips (cached), measures them, builds the frame-accurate timeline, composes the score and mixes the audio |
+| 2 | *(optional)* **▶ Play** | Watch the whole film in the preview with synced audio |
+| 3 | **Render full MP4** | Renders frame by frame and streams the MP4 to your folder (~21.6 min of video; let it run 30–90 min) |
+
+Then upload to YouTube. The **Upload kit** panel has the title options, description, tags, chapters (computed from your real render) and pinned comment. The **Thumbnail** button renders six 1280×720 variants of the docx packaging spec ("AUDIT YOUR BANKER" / "COST · INCENTIVES · VALUE").
+
+## 3 · Make it yours
+
+Everything is editable in the left panel, no code:
+
+- **Voice** — 8 premium narrators (Ryan recommended for this film)
+- **Speaking pace, score volume, captions (karaoke/simple/off), watermark, progress bar**
+- **Channel name** (watermark + end screen) and **next video title**
+
+## 4 · What's inside
+
+```
+src/app/page.tsx              ← the Studio UI (Next.js + shadcn/ui)
+src/app/api/tts/…             ← free neural voiceover service (Edge TTS) + disk cache
+src/lib/engine/script-data.ts ← the full audit script: 7 chapters · 72 beats
+src/lib/engine/director.ts    ← draws any frame at any time (the "camera")
+src/lib/engine/scenes-suite.ts  ← the Counsellor + statement/closing scenes
+src/lib/engine/scenes-audit.ts  ← the 24 data scenes (ledger, stacks, maps, doors)
+src/lib/engine/stickman-v2.ts ← the Counsellor renderer (suit, tie, oxfords)
+src/lib/engine/theme.ts       ← the Meridian Suite palette + materials
+src/lib/engine/effects.ts     ← the Meridian Seal, gilded shutter, light grammar
+src/lib/engine/score.ts       ← "Marble Hall" — the score as note data
+src/lib/engine/audio.ts       ← DSP composer + mixer with ducking
+src/lib/engine/encode.ts      ← WebCodecs H.264 + MP4 muxing, streamed to disk
+src/lib/engine/timeline.ts    ← audio-driven, frame-accurate edit decision list
+```
+
+**Every visual and every sound is generated by code** — the seal, the suit, the charts, the score, the captions. Zero copyrighted assets: fully monetizable from day one.
+
+## 5 · Offline evidence harness (before every upload)
+
+```bash
+# ~30 evidence frames + collision/scale/value gates (exit 1 on violations)
+node tools/render-check.mjs
+
+# any single scene, any moment:
+node tools/frame-dump.mjs --scene moneyFlow --frac 0.6 --out f.png
+node tools/frame-dump.mjs --scene chapterCard --at 0.6 --out card.png   # --thumb for thumbnails
+
+# thumbnail variants:
+node tools/frame-dump.mjs --thumb 0 --out thumb-a.png
+```
+
+Sandbox/CI render without a browser (used to judge the film before pushing):
+
+```bash
+node scripts/tts-node.mjs                       # generate + cache the full voiceover
+node scripts/render-clip.mjs --from 0 --to 14000 --out clip.mp4
+node scripts/render-clip.mjs --scene fourDoors --out doors.mp4
+node scripts/render-clip.mjs --mix-only         # pre-mix the full score+VO once (cached)
+```
+
+## 6 · The score — "Marble Hall"
+
+The underscore is **score-as-data** (`src/lib/engine/score.ts`): D-minor at 68 BPM, progressions per mood (`noir / contemplative / curious / elegant / ascent / resolve`), one mood per chapter. The shipped mix renders the notes through the engine's own DSP voices; for real sampled instruments run
+
+```bash
+node scripts/render-bed.mjs   # renders GeneralUser GS soundfont beds to public/beds/
+```
+
+and commit the WAVs — the mix loads them automatically (the DSP fallback renders identically either way, so the film is never blocked on the soundfont).
+
+## 7 · The upload rituals
+
+1. **The feed gate** — `node tools/frame-dump.mjs --scene host --frac 0.55 --out gate.png --feed` (the 320px phone-feed twin). No upload while a frame fails the squint test.
+2. **The novelty audit** — `node tools/novelty-audit.mjs` flags any 3+ second window where nothing visibly changes.
+3. **The full script is the primary output** — the shipped video is always the complete 7-section film.
+
+---
+
+*Educational content — not individualized investment, legal or tax advice. The disclaimer rides the film itself, exactly as the production script specifies.*

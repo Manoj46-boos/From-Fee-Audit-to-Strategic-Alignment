@@ -1,0 +1,502 @@
+import { chapterAccent, drawK3D } from './effects';
+/**
+ * On-screen text system — THE SUITE EDITION: karaoke captions in a dark
+ * glass pill, the VAULT PLATE chapter transition, the meridian-seal
+ * watermark, and the platinum progress rail.
+ */
+
+import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './easing';
+import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, kicker as kickText } from './theme';
+import { registerPill, registerFixed } from './collision';
+import { captionDuplicatesHeadline } from './scene-context';
+
+export interface CaptionWord {
+  t: number; // ms, absolute timeline time
+  d: number;
+  w: string;
+}
+
+export interface CaptionLine {
+  start: number; // ms absolute
+  end: number;
+  words: CaptionWord[];
+}
+
+export interface CaptionStyle {
+  mode: 'karaoke' | 'simple' | 'off';
+  /** Optional baseline Y (design px) for the pill bottom edge. */
+  baseY?: number;
+  /** Cap the pill at ONE row on host scenes. Default 2. */
+  maxRows?: number;
+  /** Words per sliding window (default 8; host scenes pass 6). */
+  maxWords?: number;
+  /** Opt-in caption-vs-headline dedup (16:9 path). */
+  dedup?: boolean;
+}
+
+/**
+ * Draw the active caption. The Suite pill: dark glass (rgba navy) with a
+ * platinum hairline and a specular top edge, a champagne voice tab with a
+ * jade active tip on the left, ivory words, and the active word punching
+ * in champagne with a JADE underline sweep. The sliding word-capped
+ * window, clause-boundary row breaks and headline dedup are unchanged
+ * engine grammar.
+ */
+export function drawCaptions(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  tMs: number,
+  lines: CaptionLine[],
+  style: CaptionStyle
+): void {
+  if (style.mode === 'off' || !lines.length) return;
+  let active: CaptionLine | null = null;
+  for (const l of lines) {
+    if (tMs >= l.start - 120 && tMs <= l.end + 260) active = l;
+  }
+  if (!active) return;
+
+  const words = active.words;
+  const maxRows = Math.max(1, Math.min(2, style.maxRows ?? 2));
+  const maxWords = Math.max(3, style.maxWords ?? 8);
+  const fontSize = 46;
+  const maxW = Math.min(W - 460, W * 0.66);
+  setFont(ctx, fontSize, 700, FONT_UI);
+  const spaceW = ctx.measureText(' ').width;
+
+  // spoken position
+  let lastSpoken = -1;
+  for (let i = 0; i < words.length; i++) {
+    if (tMs >= words[i].t) lastSpoken = i;
+  }
+
+  // ── window: word-capped, sliding, 2 words of spoken context back ──
+  const len = words.length;
+  let winStart = len <= maxWords ? 0 : Math.max(0, Math.min(lastSpoken - 2, len - maxWords));
+  let winEnd = Math.min(len, winStart + maxWords);
+  if (lastSpoken >= 0 && winEnd <= lastSpoken) {
+    winStart = Math.max(0, lastSpoken - 1);
+    winEnd = Math.min(len, winStart + maxWords);
+  }
+  const MARK_W = 0;
+  const ellW = winStart > 0 ? MARK_W : 0;
+  let trails = winEnd < len;
+  let trlW = trails ? MARK_W : 0;
+  let winWords = words.slice(winStart, winEnd);
+
+  const measure = (ws: CaptionWord[]): number =>
+    ws.reduce((n, wd) => n + ctx.measureText(wd.w).width + spaceW, 0) - (ws.length ? spaceW : 0);
+
+  // ── rows: break on clause boundaries near the width midpoint ──
+  let rows: CaptionWord[][] = [];
+  if (maxRows === 1) {
+    while (winWords.length && measure(winWords) + ellW + trlW > maxW && winWords.length > Math.min(3, lastSpoken - winStart + 1)) {
+      winWords = winWords.slice(0, -1);
+    }
+    if (winWords.length < winEnd - winStart) trails = true;
+    if (winWords.length) rows = [winWords];
+  } else {
+    const total = measure(winWords);
+    if (total + ellW + trlW <= maxW) {
+      rows = [winWords];
+    } else {
+      const breaks: number[] = [];
+      winWords.forEach((wd, i) => {
+        if (i < winWords.length - 1 && /[,;:.!?—–”)%]$/.test(wd.w)) breaks.push(i + 1);
+      });
+      let best = -1;
+      let bestScore = Infinity;
+      for (const b of breaks) {
+        const w1 = measure(winWords.slice(0, b));
+        const w2 = total - w1 - spaceW;
+        if (w1 + ellW <= maxW && w2 + trlW <= maxW) {
+          const score = Math.abs(w1 - total / 2);
+          if (score < bestScore) { bestScore = score; best = b; }
+        }
+      }
+      if (best > 0) {
+        rows = [winWords.slice(0, best), winWords.slice(best)];
+      } else {
+        const r0: CaptionWord[] = [];
+        const r1: CaptionWord[] = [];
+        let rw = ellW;
+        let cur = 0;
+        let placed = 0;
+        for (const wd of winWords) {
+          const ww = ctx.measureText(wd.w).width;
+          if (rw + ww > maxW && (cur === 0 ? r0.length : r1.length) > 0) {
+            if (cur === 1) break;
+            cur = 1;
+          }
+          (cur === 0 ? r0 : r1).push(wd);
+          placed++;
+          rw = (cur === 0 ? measure(r0) : measure(r1)) + (cur === 0 ? ellW : 0);
+        }
+        if (placed < winWords.length) trails = true;
+        rows = [r0, r1].filter((r) => r.length);
+      }
+    }
+  }
+  if (!rows.length) return;
+  trlW = trails ? MARK_W : 0;
+
+  // the dedup: while a scene's serif headline carries the words, stand down
+  if (style.dedup && captionDuplicatesHeadline(rows.flat().map((wd) => wd.w))) return;
+
+  const rowH = fontSize + 22;
+  const totalH = rows.length * rowH + 24;
+  const baseY = style.baseY ?? H - 128;
+  const widest = Math.max(
+    ...rows.map((r, i) => measure(r) + (i === 0 ? ellW : 0) + (i === rows.length - 1 ? trlW : 0))
+  );
+
+  const fadeIn = clamp01((tMs - (active.start - 120)) / 120);
+  const fadeOut = 1 - clamp01((tMs - active.end) / 260);
+  const fade = Math.min(fadeIn, fadeOut);
+  const enterMs = tMs - (active.start - 120);
+  const enterE = springTo(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
+  const enterDy = (1 - enterE) * 14;
+  registerPill(W / 2 - widest / 2 - 34, baseY - totalH + 4, widest + 68, totalH);
+  ctx.save();
+  const px = W / 2 - widest / 2 - 34;
+  const py = baseY - totalH + 4;
+  ctx.globalAlpha = fade;
+  ctx.translate(0, enterDy);
+  // the pill's whisper shadow — lower-left, the one-light rule
+  ctx.fillStyle = rgba('#000000', 0.35);
+  roundRect(ctx, px - 4, py, widest + 68, totalH, 16);
+  ctx.fill();
+  // THE GLASS — deep navy glass, lighter at the top (the key light)
+  const glass = ctx.createLinearGradient(0, py, 0, py + totalH);
+  glass.addColorStop(0, 'rgba(26, 44, 64, 0.94)');
+  glass.addColorStop(1, 'rgba(10, 20, 32, 0.94)');
+  ctx.fillStyle = glass;
+  roundRect(ctx, px, py, widest + 68, totalH, 16);
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = rgba('#DCE4EA', 0.38);
+  roundRect(ctx, px, py, widest + 68, totalH, 16);
+  ctx.stroke();
+  // the specular top edge — the Suite's glass signature
+  ctx.strokeStyle = rgba('#F2E7D0', 0.3);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(px + 14, py + 1.5);
+  ctx.lineTo(px + widest + 54, py + 1.5);
+  ctx.stroke();
+  // the voice mark — champagne base + jade active tip
+  ctx.fillStyle = PALETTE.gold;
+  roundRect(ctx, px + 3, py + 24, 7, Math.max(10, totalH - 48), 3.5);
+  ctx.fill();
+  ctx.fillStyle = PALETTE.upVivid;
+  roundRect(ctx, px + 3, py + 24, 7, Math.max(10, (totalH - 48) * 0.42), 3.5);
+  ctx.fill();
+  ctx.restore();
+
+  // words — spoken = ivory, upcoming = dim, active = champagne punch + jade sweep
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(0, enterDy);
+  ctx.textBaseline = 'middle';
+  setFont(ctx, fontSize, 700, FONT_UI);
+  rows.forEach((row, ri) => {
+    const last = ri === rows.length - 1;
+    const rowW = measure(row) + (ri === 0 ? ellW : 0) + (last ? trlW : 0);
+    let x = W / 2 - rowW / 2;
+    const y = py + 22 + ri * rowH + fontSize / 2;
+    for (const w of row) {
+      const spoken = tMs >= w.t;
+      const activeW = spoken && tMs <= w.t + w.d + 90;
+      const since = tMs - w.t;
+      const punch = activeW && since >= 0 && since < 260;
+      if (punch) {
+        const k = 1 + 0.06 * Math.sin(clamp01(since / 260) * Math.PI);
+        const ww = ctx.measureText(w.w).width;
+        ctx.save();
+        ctx.translate(x + ww / 2, y);
+        ctx.scale(k, k);
+        ctx.fillStyle = PALETTE.goldDisplay;
+        ctx.fillText(w.w, -ww / 2, 0);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = spoken ? PALETTE.ink : rgba('#9AA6B1', 0.8);
+        ctx.fillText(w.w, x, y);
+      }
+      if (style.mode === 'karaoke' && activeW) {
+        const ww = ctx.measureText(w.w).width;
+        const sweep = clamp01((tMs - w.t) / Math.max(w.d, 80));
+        ctx.fillStyle = PALETTE.upVivid; // the jade karaoke sweep
+        roundRect(ctx, x - 2, y + fontSize * 0.6, (ww + 4) * easeOutQuad(sweep), 8, 4);
+        ctx.fill();
+      }
+      x += ctx.measureText(w.w).width + spaceW;
+    }
+  });
+  ctx.restore();
+}
+
+/** Chapter card — THE VAULT PLATE, the Suite's 0.9s interstitial. */
+export function drawChapterCard(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  dur: number,
+  index: number,
+  title: string,
+  progress: number, // overall video progress 0..1
+  totalChapters = 10,
+  tone: 'up' | 'down' | 'gold' | 'neutral' = 'up'
+): void {
+  const p = clamp01(t / Math.min(dur, 500));
+  const out = clamp01((t - (dur - 260)) / 260);
+  const a = Math.min(1, p * 2.2) * (1 - easeInOutSine(out));
+  ctx.save();
+  ctx.globalAlpha = a;
+  // THE PLATE — deep navy with the chapter's tone breathing in the corner
+  const soft =
+    tone === 'down' ? PALETTE.downSoft
+    : tone === 'gold' ? PALETTE.goldWash
+    : tone === 'neutral' ? PALETTE.bgSoft
+    : PALETTE.upSoft;
+  ctx.fillStyle = rgba(mixSoft(soft), 1.0);
+  ctx.fillRect(0, 0, W, H);
+  // the deepening pass — a vault room, not a slide
+  const dg = ctx.createLinearGradient(0, 0, 0, H);
+  dg.addColorStop(0, rgba(PALETTE.bgTop, 0.55));
+  dg.addColorStop(1, rgba(PALETTE.shadow, 0.62));
+  ctx.fillStyle = dg;
+  ctx.fillRect(0, 0, W, H);
+  // the corner wash — the chapter tone, breathing
+  const cw = ctx.createRadialGradient(W * 0.82, H * 0.2, 0, W * 0.82, H * 0.2, W * 0.5);
+  const washCol =
+    tone === 'down' ? PALETTE.down
+    : tone === 'gold' ? PALETTE.gold
+    : tone === 'up' ? PALETTE.up
+    : PALETTE.sage;
+  cw.addColorStop(0, rgba(washCol, 0.22));
+  cw.addColorStop(1, rgba(washCol, 0));
+  ctx.fillStyle = cw;
+  ctx.fillRect(0, 0, W, H);
+  // the meridian horizon — one champagne hairline across the plate
+  ctx.strokeStyle = rgba(PALETTE.gold, 0.4);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.845);
+  ctx.lineTo(W, H * 0.845);
+  ctx.stroke();
+
+  // THE GIANT OUTLINE NUMERAL — right-anchored, champagne stroke over
+  // transparent fill (the previous film's filled ghost numeral dies here)
+  ctx.save();
+  ctx.globalAlpha = a * 0.85 * easeOutCubic(clamp01(t / 400));
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  setFont(ctx, 500, 700, FONT_DISPLAY);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.strokeText(String(index).padStart(2, '0'), W * 0.72, H * 0.62);
+  ctx.restore();
+
+  // THE SEAL — small, top-right, spinning slowly (the 3D read)
+  ctx.save();
+  ctx.globalAlpha = a * 0.9;
+  drawK3D(ctx, W * 0.875, H * 0.175, 64, easeOutCubic(clamp01(t / 520)), t, false,
+    Math.min(1, t / 2400));
+  ctx.restore();
+
+  // THE LEFT COLUMN — the Suite's editorial stack
+  {
+    const x = 180;
+    const inA = easeOutCubic(clamp01((t - 40) / 320));
+    ctx.save();
+    ctx.globalAlpha = a;
+    // the kicker — the film's own identity: tests 1-5, then the decision
+    const kickText2 = index <= 6 ? `TEST ${String(index - 1).padStart(2, '0')} · OF 05` : 'THE DECISION';
+    kickText(ctx, kickText2, x, H * 0.315, { size: 34, fill: PALETTE.goldDisplay, spacing: 6 });
+    // the gold rule draws on
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, H * 0.355);
+    ctx.lineTo(x + 300 * inA, H * 0.355);
+    ctx.stroke();
+    // the title — Playfair ivory, one or two wrapped lines
+    setFont(ctx, 68, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    const lines = wrapTitle(ctx, title, W * 0.48);
+    lines.forEach((ln, i) => {
+      ctx.globalAlpha = Math.min(1, a * 1.35) * easeOutCubic(clamp01((t - 80 - i * 70) / 300));
+      ctx.fillText(ln, x, H * 0.46 + i * 84);
+    });
+    ctx.restore();
+  }
+  // the chapter's accent object — bottom band, background register
+  chapterAccent(ctx, W, H, t, tone);
+
+  // THE MERIDIAN RAIL — platinum hairline + gold diamonds, one per chapter
+  {
+    const total = Math.max(2, totalChapters);
+    const railY = H * 0.90;
+    const x0 = W * 0.085;
+    const x1 = W * 0.915;
+    ctx.strokeStyle = rgba('#DCE4EA', 0.3);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, railY);
+    ctx.lineTo(x1, railY);
+    ctx.stroke();
+    const stepX = (x1 - x0) / (total - 1);
+    for (let i = 0; i < total; i++) {
+      const dx = x0 + stepX * i;
+      const traveled = i / (total - 1) <= progress;
+      const active = i === index - 1;
+      ctx.save();
+      ctx.translate(dx, railY);
+      ctx.rotate(Math.PI / 4);
+      const r = active ? 11 : traveled ? 8 : 6;
+      ctx.fillStyle = active ? PALETTE.goldDisplay
+        : traveled ? PALETTE.gold
+        : rgba('#8CA0AE', 0.5);
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      if (active) {
+        ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.6);
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(-r - 5, -r - 5, (r + 5) * 2, (r + 5) * 2);
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+function mixSoft(hex: string): string {
+  return hex;
+}
+
+function wrapTitle(ctx: CanvasRenderingContext2D, title: string, maxW: number): string[] {
+  const words = title.split(' ');
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const cand = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(cand).width > maxW && cur) {
+      lines.push(cur);
+      cur = w;
+    } else {
+      cur = cand;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 2);
+}
+
+/** Corner watermark: the meridian seal + the channel lockup. */
+export function drawWatermark(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  channelName: string,
+  alpha = 0.85
+): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // the seal — small globe mark, champagne
+  ctx.translate(58, 52);
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, 13, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 6, 13, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-12, 0);
+  ctx.lineTo(12, 0);
+  ctx.stroke();
+  ctx.font = `700 ${TYPE_FLOOR - 6}px ${FONT_UI}`;
+  ctx.fillStyle = rgba(PALETTE.ink, 0.92);
+  ctx.textAlign = 'left';
+  const wn = channelName.toUpperCase();
+  ctx.fillText(wn, 24, 8);
+  const tw = ctx.measureText(wn).width;
+  ctx.restore();
+  registerFixed('watermark', 40, 30, Math.max(240, 42 + tw), 46);
+  void W;
+}
+
+/** Chapter label (top-right, first seconds of each chapter) — glass chip. */
+export function drawChapterLabel(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  label: string,
+  t: number,
+  showFor = 4200
+): void {
+  if (t > showFor) return;
+  const aIn = clamp01(t / 400);
+  const aOut = 1 - clamp01((t - (showFor - 500)) / 500);
+  const a = aIn * aOut;
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a * 0.92;
+  setFont(ctx, TYPE_FLOOR - 6, 600, FONT_UI);
+  const tw = ctx.measureText(label).width;
+  const x = W - 96 - tw - 40;
+  ctx.fillStyle = 'rgba(12, 22, 34, 0.82)';
+  roundRect(ctx, x, 44, tw + 44, 44, 22);
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
+  roundRect(ctx, x, 44, tw + 44, 44, 22);
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.inkSoft;
+  ctx.textAlign = 'left';
+  ctx.fillText(label, x + 22, 73);
+  ctx.restore();
+}
+
+/** The platinum progress rail + gold chapter diamonds (bottom edge). */
+export function drawProgressBar(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  progress: number,
+  chapterFracs: number[]
+): void {
+  const y = H - 8;
+  ctx.save();
+  ctx.fillStyle = rgba('#000000', 0.35);
+  roundRect(ctx, 0, y, W, 8, 0);
+  ctx.fill();
+  ctx.fillStyle = rgba('#DCE4EA', 0.22);
+  roundRect(ctx, 0, y, W, 8, 0);
+  ctx.fill();
+  // the champagne progress with a lit leading edge
+  const pw = W * clamp01(progress);
+  const g = ctx.createLinearGradient(0, 0, pw, 0);
+  g.addColorStop(0, PALETTE.goldDeep);
+  g.addColorStop(0.85, PALETTE.gold);
+  g.addColorStop(1, PALETTE.goldDisplay);
+  ctx.fillStyle = g;
+  roundRect(ctx, 0, y, pw, 8, 0);
+  ctx.fill();
+  ctx.fillStyle = rgba('#FFF6DC', 0.9);
+  roundRect(ctx, Math.max(0, pw - 3), y, 3, 8, 0);
+  ctx.fill();
+  for (const f of chapterFracs) {
+    ctx.save();
+    ctx.translate(f * W, y + 4);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = rgba('#F2E7D0', 0.9);
+    ctx.fillRect(-3.4, -3.4, 6.8, 6.8);
+    ctx.restore();
+  }
+  ctx.restore();
+}

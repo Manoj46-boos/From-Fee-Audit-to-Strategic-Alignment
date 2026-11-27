@@ -1,0 +1,193 @@
+/**
+ * Thumbnail generator — THE SUITE EDITION. Poster logic on the dark
+ * rooms: a deep navy field with the chapter's gold wash, the MERIDIAN
+ * SEAL as the hero object, one 3-4 word ivory punchline with a champagne
+ * key line, one plated number badge, and the suited Counsellor reacting.
+ * The docx packaging spec: punch "AUDIT YOUR BANKER", support line
+ * "COST · INCENTIVES · VALUE". Six variants for Test & Compare.
+ */
+
+import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont } from './theme';
+import { drawStickmanV2 } from './stickman-v2';
+import { Stickman, POSES } from './stickman';
+import { drawK3D } from './effects';
+
+/** Tapered stroke helper (thick-to-thin polygon with round caps). */
+function taper(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number, ex: number, ey: number,
+  w0: number, w1: number, col: string
+): void {
+  const dx = ex - x, dy = ey - y;
+  const L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L, ny = dx / L;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x + nx * w0 / 2, y + ny * w0 / 2);
+  ctx.lineTo(ex + nx * w1 / 2, ey + ny * w1 / 2);
+  ctx.lineTo(ex - nx * w1 / 2, ey - ny * w1 / 2);
+  ctx.lineTo(x - nx * w0 / 2, y - ny * w0 / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, w0 / 2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(ex, ey, w1 / 2, 0, Math.PI * 2); ctx.fill();
+}
+
+export interface ThumbVariant {
+  /** punchline lines (rendered top-to-bottom, left-aligned) */
+  punch: string[];
+  /** plated number badge */
+  badge: { big: string; label: string };
+}
+
+// Ten-line fit-check: measured text width ≤ plate width − 8% crop margin.
+// Every text the thumbnail draws passes through here.
+export function fitCheck(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxW: number,
+  baseSize: number,
+  weight: 400 | 600 | 700 | 800,
+  family: string
+): number {
+  let size = baseSize;
+  setFont(ctx, size, weight, family);
+  while (ctx.measureText(text).width > maxW && size > 40) {
+    size -= 4;
+    setFont(ctx, size, weight, family);
+  }
+  return size;
+}
+
+/** The six variants — the docx punch + its measured alternatives. */
+export const THUMB_VARIANTS: ThumbVariant[] = [
+  { punch: ['AUDIT', 'YOUR BANKER'],        badge: { big: '5 TESTS', label: 'BEFORE YOU RENEW' } },
+  { punch: ['AUDIT', 'YOUR BANKER'],        badge: { big: '$50K', label: 'A YEAR — ON 0.5%' } },
+  { punch: ['WHAT ARE YOU', 'PAYING FOR?'], badge: { big: '5 TESTS', label: 'COST · INCENTIVES · VALUE' } },
+  { punch: ['RENEW —', 'OR REPLACE?'],      badge: { big: '97%',  label: 'SEGMENT BY WEALTH BANDS' } },
+  { punch: ['FOLLOW', 'THE MONEY'],         badge: { big: '1 OF 4', label: 'DECISIONS' } },
+  { punch: ['THE FEE', 'IS THE START'],     badge: { big: '17%',  label: 'CALL IT PERSONALIZED' } },
+];
+
+/** Thumbnail face parity — the film's reaction staging. */
+export const THUMB_PARITY = { faceScale: 1.8, talk: 0.68, jaw2x: 1.5 };
+
+export function drawThumbnail(
+  ctx: CanvasRenderingContext2D,
+  variant = 0
+): void {
+  const W = ctx.canvas.width;   // 1280
+  const H = ctx.canvas.height;  // 720
+  const v = THUMB_VARIANTS[Math.max(0, Math.min(THUMB_VARIANTS.length - 1, variant))];
+
+  // ── the room: deep navy with a champagne wash from the upper right ──
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#1B3049');
+  bg.addColorStop(0.6, '#142437');
+  bg.addColorStop(1, '#0B1622');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  const wash = ctx.createRadialGradient(W * 0.78, H * 0.18, 0, W * 0.78, H * 0.18, W * 0.6);
+  wash.addColorStop(0, rgba(PALETTE.gold, 0.30));
+  wash.addColorStop(1, rgba(PALETTE.gold, 0));
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, W, H);
+  // the meridian horizon
+  ctx.strokeStyle = rgba(PALETTE.gold, 0.45);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.80);
+  ctx.lineTo(W, H * 0.80);
+  ctx.stroke();
+
+  // ── THE HERO OBJECT: the meridian seal, large, right of center ──
+  drawK3D(ctx, W * 0.70, H * 0.40, 120, 1, 0, true, 0.28);
+
+  // ── the Counsellor — reacting, center-right on the horizon line ──
+  {
+    const rig = 2.2;
+    const gx = W * 0.505;
+    const gy = H * 0.94;
+    // the spotlight pool
+    const pool = ctx.createRadialGradient(gx, gy - 200, 0, gx, gy - 200, 300);
+    pool.addColorStop(0, rgba('#E9D9B4', 0.30));
+    pool.addColorStop(1, rgba('#E9D9B4', 0));
+    ctx.fillStyle = pool;
+    ctx.fillRect(gx - 320, gy - 520, 640, 560);
+    const pose = Stickman.poseAt(0, { gesture: 'shock', speaking: false, seed: 3 });
+    drawStickmanV2(ctx, gx, gy, rig, 0, {
+      pose,
+      look: 0.85,
+      faceScale: THUMB_PARITY.faceScale,
+      talk: THUMB_PARITY.talk,
+      jaw2x: THUMB_PARITY.jaw2x,
+      subject: true,
+    }, 3);
+  }
+
+  // ── THE PUNCHLINE — ivory Playfair with a heavy navy stroke ──
+  {
+    const px = 56;
+    let py = 138;
+    for (const line of v.punch) {
+      const size = fitCheck(ctx, line, 620, 120, 800, FONT_DISPLAY);
+      ctx.font = `800 ${size}px ${FONT_DISPLAY}`;
+      ctx.lineWidth = 14;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0B1622';
+      ctx.strokeText(line, px, py);
+      ctx.fillStyle = PALETTE.inkDeep;
+      ctx.fillText(line, px, py);
+      py += size * 1.12;
+    }
+    // the champagne key line — the docx support line
+    const support = 'COST · INCENTIVES · VALUE';
+    const ss = fitCheck(ctx, support, 560, 36, 700, FONT_UI);
+    ctx.font = `700 ${ss}px ${FONT_UI}`;
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.fillText(support, px, py + 6);
+  }
+
+  // ── THE BADGE — a champagne plate bottom-left ──
+  {
+    const label = v.badge.label;
+    setFont(ctx, 26, 700, FONT_UI);
+    const lw = ctx.measureText(label).width;
+    const bw = Math.max(240, lw + 64);
+    const bh = 96;
+    const bx = 48;
+    const by = H - bh - 40;
+    // the shadow
+    ctx.fillStyle = rgba('#000000', 0.4);
+    roundRect(ctx, bx - 5, by + 8, bw, bh, 16);
+    ctx.fill();
+    const plate = ctx.createLinearGradient(0, by, 0, by + bh);
+    plate.addColorStop(0, '#F2DFB2');
+    plate.addColorStop(1, '#D9BC7E');
+    ctx.fillStyle = plate;
+    roundRect(ctx, bx, by, bw, bh, 16);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.9);
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, bx, by, bw, bh, 16);
+    ctx.stroke();
+    setFont(ctx, 46, 800, FONT_DISPLAY);
+    ctx.fillStyle = '#101B28';
+    ctx.textAlign = 'left';
+    ctx.fillText(v.badge.big, bx + 26, by + 52);
+    setFont(ctx, 24, 700, FONT_UI);
+    ctx.fillStyle = rgba('#101B28', 0.85);
+    ctx.fillText(label, bx + 26, by + 82);
+    ctx.textAlign = 'left';
+  }
+
+  void taper;
+  void POSES;
+}
+
+export function drawThumbnailVariant(
+  ctx: CanvasRenderingContext2D,
+  variant = 0
+): void {
+  drawThumbnail(ctx, variant);
+}

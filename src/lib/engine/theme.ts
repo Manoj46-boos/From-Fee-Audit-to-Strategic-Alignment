@@ -1,0 +1,822 @@
+/**
+ * THE MERIDIAN SUITE — the visual identity of "How to Audit Your Private
+ * Banker or Wealth Manager".
+ *
+ * Design language: a private-bank boardroom after hours. Deep slate-navy
+ * rooms (never pure black — the floor carries a blue-grey luminance and a
+ * warm key light always sweeps in from the upper right), glass panels with
+ * platinum hairlines, champagne-gold rules, ivory serif headlines. Jade is
+ * the up signal, garnet the down signal. The brand mark is the MERIDIAN
+ * SEAL — a circled globe with meridian arcs — replacing the previous film's
+ * letterform entirely. Every room, plate and card in this file is new: the
+ * previous film's cream "Morning Ivory" palette shares no pixel vocabulary
+ * with this one.
+ *
+ * The export surface is the engine's contract (scenes, charts, director,
+ * textfx all import from here) — names and signatures match the previous
+ * engine so the spine (collision, composition, scale-law, harness) keeps
+ * working unchanged.
+ */
+
+import { settleSquash } from './easing';
+import { declareHostContact, registerRect } from './collision';
+import { drawStageWorld } from './stage';
+
+export interface Palette {
+  /** room gradient — the deep slate-navy field (never black: blue-toned) */
+  bgTop: string;
+  bgBottom: string;
+  bgSoft: string;
+  /** reading text — warm ivory on the dark rooms */
+  ink: string;
+  inkSoft: string;
+  inkFaint: string;
+  /** the glass panel material + its platinum hairline */
+  card: string;
+  cardBorder: string;
+  shadow: string;
+  grid: string;
+  track: string;
+  sage: string;
+  /** champagne gold family */
+  goldNumeral: string;
+  gold: string;
+  goldDeep: string;
+  goldDisplay: string;
+  goldInk: string;
+  goldWash: string;
+  /** signals — jade (up) and garnet (down) */
+  up: string;
+  upSoft: string;
+  down: string;
+  downSoft: string;
+  /** vivid strokes only — never body text */
+  upVivid: string;
+  downVivid: string;
+  /** the brightest ivory — display numerals on the dark rooms */
+  inkDeep: string;
+  muted: string;
+  chipBg: string;
+  white: string;
+}
+
+export const PALETTE: Palette = {
+  bgTop: '#17293B',
+  bgBottom: '#0B1622',
+  bgSoft: '#1E3247',
+  ink: '#F1ECE1',
+  inkSoft: '#B9BFC6',
+  inkFaint: '#7C8894',
+  card: '#132638',
+  cardBorder: '#33506B',
+  shadow: '#050B12',
+  grid: '#3E5A74',
+  track: '#22394F',
+  sage: '#5E7A8C',
+  goldNumeral: '#8A6F3C',
+  gold: '#C7A566',
+  goldDeep: '#93783F',
+  goldDisplay: '#E4C78C',
+  goldInk: '#DCC084',
+  goldWash: '#243447',
+  up: '#1E8C77',
+  upSoft: '#143339',
+  down: '#B8524C',
+  downSoft: '#37262B',
+  upVivid: '#31CBA0',
+  downVivid: '#EF7263',
+  inkDeep: '#FBF7ED',
+  muted: '#8CA0AE',
+  chipBg: '#132638',
+  white: '#FFFFFF',
+};
+
+export const TYPE_FLOOR = 40;
+export const LABEL_FLOOR = 34;
+const floorWarned = new Set<string>();
+export function typeFloorWarn(site: string, size: number): void {
+  if (floorWarned.has(site)) return;
+  floorWarned.add(site);
+  console.warn(`[type] ${site} at ${size}px is below the ${TYPE_FLOOR}px floor`);
+}
+
+export const FONT_DISPLAY = '"Playfair Display", Georgia, "Times New Roman", serif';
+export const FONT_UI = '"Manrope", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+export const FONT_UI_SEMI = '600 16px "Manrope", "Segoe UI", sans-serif';
+
+export const TONE = (tone?: string): { main: string; soft: string; vivid?: string } => {
+  switch (tone) {
+    case 'up':
+      return { main: PALETTE.up, soft: PALETTE.upSoft, vivid: PALETTE.upVivid };
+    case 'down':
+      return { main: PALETTE.down, soft: PALETTE.downSoft, vivid: PALETTE.downVivid };
+    case 'gold':
+      return { main: PALETTE.goldDisplay, soft: PALETTE.goldWash, vivid: PALETTE.goldDisplay };
+    case 'muted':
+      return { main: PALETTE.sage, soft: rgba(PALETTE.sage, 0.14) };
+    default:
+      return { main: PALETTE.ink, soft: PALETTE.bgSoft };
+  }
+};
+
+// ── Layout metrics (1920×1080 design grid; scenes scale from W/H) ─────────────
+export const M = {
+  marginX: 110,
+  marginTop: 96,
+  titleY: 150,
+  sourceY: 1012,
+  captionY: 952,
+  chapterLabelY: 74,
+};
+
+export const CAPTION_ZONE_TOP = 800;
+
+export function rgba(hex: string, a: number): string {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+export function hexLerp(a: string, b: string, t: number): string {
+  const pa = a.replace('#', '');
+  const pb = b.replace('#', '');
+  const ch = (i: number) =>
+    Math.round(
+      lerpH(parseInt(pa.slice(i, i + 2), 16), parseInt(pb.slice(i, i + 2), 16), t)
+    );
+  return `#${ch(0).toString(16).padStart(2, '0')}${ch(2).toString(16).padStart(2, '0')}${ch(4)
+    .toString(16)
+    .padStart(2, '0')}`;
+}
+const lerpH = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+export function mixHex(a: string, b: string, t: number): string {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (sa: number, sb: number) => Math.round(sa + (sb - sa) * t);
+  const r = ch((pa >> 16) & 255, (pb >> 16) & 255);
+  const g = ch((pa >> 8) & 255, (pb >> 8) & 255);
+  const bl = ch(pa & 255, pb & 255);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+}
+
+// ── Canvas drawing helpers ────────────────────────────────────────────────────
+export function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  if (w < 10 || h < 10) {
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.closePath();
+    return;
+  }
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr); // top-right
+  ctx.arcTo(x + w, y + h, x, y + h, rr); // bottom-right
+  ctx.arcTo(x, y + h, x, y, rr);         // bottom-left
+  ctx.arcTo(x, y, x + w, y, rr);         // top-left
+  ctx.closePath();
+}
+
+/**
+ * THE GLASS PANEL — the Suite's card material. A deep glass plate that
+ * catches the room's upper-right key light: a vertical gradient panel, a
+ * platinum hairline border, a 1px specular highlight along the top edge,
+ * and a soft dark shadow falling lower-LEFT (one light, upper right — the
+ * opposite vector of the previous film, like every material here).
+ */
+export function card(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  opts: { r?: number; alpha?: number; border?: boolean; glow?: string; tint?: string; settle?: { t: number; landT: number } } = {}
+): void {
+  const { r = 18, alpha = 1, border = true, glow, tint } = opts;
+  registerRect(`card@${Math.round(x)},${Math.round(y)}`, x, y, w, h);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (opts.settle) {
+    const sq = settleSquash(opts.settle.t - opts.settle.landT);
+    if (sq.sy !== 1) {
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(sq.sx, sq.sy);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+    }
+  }
+  // the key light falls from the upper right — shadows fall lower-left
+  ctx.fillStyle = rgba(PALETTE.shadow, 0.38);
+  roundRect(ctx, x - 7, y + 13, w, h, r);
+  ctx.fill();
+  ctx.fillStyle = rgba(PALETTE.shadow, 0.26);
+  roundRect(ctx, x - 5, y + 7, w, h, r);
+  ctx.fill();
+  if (glow) {
+    ctx.fillStyle = glow;
+    roundRect(ctx, x - 3, y - 3, w + 6, h + 6, r + 3);
+    ctx.fill();
+  }
+  // the glass body — deep navy, one step lighter at the top (the key light)
+  const body = ctx.createLinearGradient(0, y, 0, y + h);
+  body.addColorStop(0, mixHex(PALETTE.card, '#2A4763', 0.55));
+  body.addColorStop(0.42, PALETTE.card);
+  body.addColorStop(1, mixHex(PALETTE.card, PALETTE.shadow, 0.35));
+  ctx.fillStyle = body;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+  if (border) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = tint ?? rgba(PALETTE.cardBorder, 0.9);
+    roundRect(ctx, x, y, w, h, r);
+    ctx.stroke();
+    // the specular top edge — a 1.5px platinum line inset along the top
+    ctx.strokeStyle = rgba('#DCE4EA', 0.34);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + r * 0.8, y + 1.5);
+    ctx.lineTo(x + w - r * 0.8, y + 1.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function setFont(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  weight: 300 | 400 | 500 | 600 | 700 | 800 = 400,
+  family = FONT_UI
+): void {
+  const s = Math.max(size, 22);
+  if (s !== size) typeFloorWarn('setFont', size);
+  ctx.font = `${weight} ${s}px ${family}`;
+}
+
+export function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxW: number,
+  size: number,
+  weight: 300 | 400 | 500 | 600 | 700 | 800 = 400,
+  family = FONT_UI,
+  fill = PALETTE.ink
+): number {
+  let s = size;
+  setFont(ctx, s, weight, family);
+  while (ctx.measureText(text).width > maxW && s > TYPE_FLOOR) {
+    s -= 2;
+    setFont(ctx, s, weight, family);
+  }
+  if (ctx.measureText(text).width > maxW && s <= TYPE_FLOOR) {
+    typeFloorWarn(`fitText("${text.slice(0, 24)}…")`, s);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y);
+  registerRect(`fitText:${text.slice(0, 18)}`, x, y - s, ctx.measureText(text).width, s * 1.2);
+  return s;
+}
+
+/** Small-caps kicker text — letter-spaced caps in Manrope. */
+export function kicker(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  opts: { size?: number; fill?: string; spacing?: number; align?: CanvasTextAlign; weight?: 400 | 600 | 700 | 800 } = {}
+): number {
+  const { size = 30, fill = PALETTE.goldInk, spacing = 4, align = 'left', weight = 700 } = opts;
+  ctx.save();
+  setFont(ctx, size, weight, FONT_UI);
+  ctx.fillStyle = fill;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'alphabetic';
+  // manual letter-spacing (canvas lacks letterSpacing across runtimes)
+  let total = 0;
+  for (const ch of text) total += ctx.measureText(ch).width + spacing;
+  total -= spacing;
+  let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  const prevAlign = ctx.textAlign;
+  ctx.textAlign = 'left';
+  for (const ch of text) {
+    ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + spacing;
+  }
+  ctx.textAlign = prevAlign;
+  ctx.restore();
+  registerRect(`kicker:${text.slice(0, 14)}`, x - total / 2, y - size, total, size * 1.3);
+  return total;
+}
+
+/** Draws a small pill chip; returns total width. */
+export function chip(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  opts: {
+    size?: number;
+    padX?: number;
+    padY?: number;
+    bg?: string;
+    fg?: string;
+    border?: string;
+    weight?: 400 | 600 | 700;
+    alpha?: number;
+    iconDot?: string;
+    settle?: { t: number; landT: number };
+  } = {}
+): number {
+  const {
+    size = 32,
+    padX = 22,
+    padY = 13,
+    bg = PALETTE.chipBg,
+    fg = PALETTE.goldInk,
+    border = PALETTE.cardBorder,
+    weight = 600,
+    alpha = 1,
+    iconDot,
+  } = opts;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  setFont(ctx, size, weight, FONT_UI);
+  const tw = ctx.measureText(text).width;
+  const dotW = iconDot ? size * 0.9 + 10 : 0;
+  const w = tw + padX * 2 + dotW;
+  const h = size + padY * 2;
+  registerRect(`chip:${text.slice(0, 14)}`, x, y, w, h);
+  if (opts.settle) {
+    const sq = settleSquash(opts.settle.t - opts.settle.landT);
+    if (sq.sy !== 1) {
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(sq.sx, sq.sy);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+    }
+  }
+  ctx.fillStyle = rgba(PALETTE.shadow, 0.3);
+  roundRect(ctx, x - 5, y + 7, w, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = bg;
+  roundRect(ctx, x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = border;
+  roundRect(ctx, x, y, w, h, h / 2);
+  ctx.stroke();
+  if (iconDot) {
+    ctx.fillStyle = iconDot;
+    ctx.beginPath();
+    ctx.arc(x + padX + size * 0.45, y + h / 2, size * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = fg;
+  ctx.fillText(text, x + padX + dotW, y + h / 2 + size * 0.36);
+  ctx.restore();
+  return w;
+}
+
+/** Measures a chip's width without drawing. */
+export function chipWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  opts: { size?: number; padX?: number; iconDot?: boolean } = {}
+): number {
+  const { size = 28, padX = 22, iconDot } = opts;
+  setFont(ctx, size, 600, FONT_UI);
+  return ctx.measureText(text).width + padX * 2 + (iconDot ? size * 0.9 + 10 : 0);
+}
+
+/** A champagne gold rule — the Suite's divider. Draw-on via `grow` (0..1). */
+export function goldRule(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  grow = 1,
+  opts: { h?: number; alpha?: number; color?: string; cap?: boolean } = {}
+): void {
+  const { h = 4, alpha = 1, color = PALETTE.gold } = opts;
+  if (grow <= 0) return;
+  registerRect(`goldRule@${Math.round(x)},${Math.round(y)}`, x, y, Math.max(2, w * grow), h);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // the rule carries a hairline specular above it — engraved metal, not ink
+  const g = ctx.createLinearGradient(x, y, x + w * grow, y);
+  g.addColorStop(0, rgba(color, 0.25));
+  g.addColorStop(0.35, color);
+  g.addColorStop(1, rgba(color, 0.55));
+  ctx.fillStyle = g;
+  roundRect(ctx, x, y, Math.max(2, w * grow), h, h / 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ── THE VALUE-PLANE SYSTEM — three materials a value moment can sit on ───────
+// 'glass' — the Suite's glass panel (kept name 'card' for compatibility);
+// 'room'  — a full-bleed wall-panel slab, architecturally sharp;
+// 'desk'  — no plate: the value set on one champagne ledger rule.
+
+export type ValuePlane = 'card' | 'room' | 'desk';
+
+export function valuePlaneFor(chapterIdx: number): ValuePlane {
+  const rot: ValuePlane[] = ['glass' as ValuePlane, 'room', 'desk'];
+  return rot[((chapterIdx % 3) + 3) % 3];
+}
+
+/** The ROOM plane's field — a navy panel one register deeper than bgSoft. */
+export function roomFill(tone: string): string {
+  const tn = TONE(tone);
+  return tone === 'gold'
+    ? mixHex(PALETTE.goldWash, PALETTE.gold, 0.14)
+    : mixHex(tn.soft, PALETTE.bgSoft, 0.45);
+}
+
+/** The ROOM plane slab — a wall panel: deep field, platinum hairline frame,
+ *  champagne rule at the caller's accent slot, sharp corners. */
+export function toneRoom(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  tone: string,
+  opts: { ruleX?: number; ruleY?: number; ruleW?: number; ruleH?: number; grow?: number; alpha?: number;
+          heroMaterial?: boolean } = {}
+): void {
+  const { ruleX = x + 34, ruleY = y + 26, ruleW = 64, ruleH = 6, grow = 1, alpha = 1,
+          heroMaterial = false } = opts;
+  registerRect(`toneRoom@${Math.round(x)},${Math.round(y)}`, x, y, w, h);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (heroMaterial) {
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.4);
+    roundRect(ctx, x - 7, y + 13, w, h, 10);
+    ctx.fill();
+  }
+  const fill = ctx.createLinearGradient(0, y, 0, y + h);
+  fill.addColorStop(0, mixHex(roomFill(tone), '#2A4763', 0.4));
+  fill.addColorStop(1, mixHex(roomFill(tone), PALETTE.shadow, 0.3));
+  ctx.fillStyle = fill;
+  roundRect(ctx, x, y, w, h, heroMaterial ? 10 : 4);
+  ctx.fill();
+  // the panel's platinum frame
+  ctx.strokeStyle = rgba(PALETTE.cardBorder, heroMaterial ? 0.95 : 0.6);
+  ctx.lineWidth = heroMaterial ? 2 : 1.5;
+  roundRect(ctx, x, y, w, h, heroMaterial ? 10 : 4);
+  ctx.stroke();
+  // the gold rule rides champagne on the deep field
+  ctx.fillStyle = PALETTE.gold;
+  if (grow > 0) roundRect(ctx, ruleX, ruleY, Math.max(2, ruleW * grow), ruleH, ruleH / 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The DESK plane rule — one champagne hairline the value sits on. */
+export function deskRule(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  grow = 1,
+  alpha = 1
+): void {
+  if (grow <= 0) return;
+  registerRect(`deskRule@${Math.round(x)},${Math.round(y)}`, x, y, Math.max(2, w * grow), 4);
+  declareHostContact(`deskRule@${Math.round(x)},${Math.round(y)}`);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+  ctx.lineWidth = LINE_WEIGHTS.rule;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w * grow, y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Soft radial glow blob. */
+export function glowBlob(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  alpha: number
+): void {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgba(color, alpha));
+  g.addColorStop(0.6, rgba(color, alpha * 0.35));
+  g.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ── THE TWO ROOM LOOKS ───────────────────────────────────────────────────────
+// 'suite'  — the navy boardroom (host + statement beats). Kept name 'studio'.
+// 'vault'  — the data vault: deeper, cooler, the data owns the light.
+export type RoomLook = 'studio' | 'lab';
+let roomLook: RoomLook = 'studio';
+export function setRoomLook(look: RoomLook): void { roomLook = look; }
+export function roomLookNow(): RoomLook { return roomLook; }
+/** The vault plate tone — deeper navy-blue for data rooms. */
+export const LAB_PLATE = '#0F2133';
+export const LAB_PLATE_STRENGTH = 0.62;
+/** Reading ink per look — both dark-room looks read ivory text. */
+export function roomInk(): { ink: string; inkSoft: string; inkFaint: string } {
+  if (roomLook !== 'lab') {
+    return { ink: PALETTE.ink, inkSoft: PALETTE.inkSoft, inkFaint: PALETTE.inkFaint };
+  }
+  return { ink: '#F6F2E8', inkSoft: 'rgba(246, 242, 232, 0.84)', inkFaint: 'rgba(246, 242, 232, 0.58)' };
+}
+
+export const LINE_WEIGHTS = {
+  hairline: 1.5,
+  rule: 3,
+  chart: 8,
+  headContour: 4.5,
+} as const;
+
+/**
+ * THE SUITE PLATE — the full-width room a data scene sits on: a deep navy
+ * field with the chapter's tone washed in, a hairline horizon, and the
+ * family's owned architecture. On the dark rooms the "plate" is the room
+ * itself — the strength control now shapes how much DEEPER than the base
+ * gradient the data rooms sit.
+ */
+export function scenePlate(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  tone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral',
+  strength = 0.95,
+  family: string | null = null,
+  opts: { furniture?: boolean } = {}
+): void {
+  const softBase =
+    tone === 'up' ? PALETTE.upSoft
+    : tone === 'down' ? PALETTE.downSoft
+    : tone === 'gold' ? PALETTE.goldWash
+    : PALETTE.bgSoft;
+  // the chapter wash routes through the vivid accents, at dark-room alpha
+  const soft = mixHex(
+    softBase,
+    tone === 'down' ? PALETTE.down
+    : tone === 'gold' ? PALETTE.gold
+    : PALETTE.up,
+    0.22
+  );
+  // the room's deep field: base gradient + one tone wash + a deepening pass
+  ctx.fillStyle = soft;
+  ctx.fillRect(-96, -96, W + 192, H + 192);
+  // the vault deepening — data rooms sit deeper than the host suite
+  const deepen = roomLookNow() === 'lab' ? 0.34 : 0.16;
+  const dg = ctx.createLinearGradient(0, 0, 0, H);
+  dg.addColorStop(0, rgba(PALETTE.shadow, deepen * 0.5));
+  dg.addColorStop(0.75, rgba(PALETTE.shadow, deepen));
+  dg.addColorStop(1, rgba(PALETTE.shadow, deepen * 1.35));
+  ctx.fillStyle = dg;
+  ctx.fillRect(-96, -96, W + 192, H + 192);
+  // the chapter's top-edge architecture: one committed gold rail per family
+  if (family) {
+    ctx.save();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.06, H * 0.055);
+    ctx.lineTo(W * 0.06 + W * 0.14, H * 0.055);
+    ctx.stroke();
+    ctx.restore();
+  }
+  // the stage world still grounds every plate
+  drawStageWorld(ctx, W, H, 0);
+}
+
+/**
+ * THE MERIDIAN RAIL — fixed screen-space architecture on the right flank:
+ * a vertical platinum hairline with five meridian ticks, breathing slowly.
+ * Replaces the previous film's ticker-tag pegboard entirely.
+ */
+export function drawRoomRail(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  family: string,
+  channelName?: string
+): void {
+  void channelName;
+  ctx.save();
+  ctx.lineCap = 'round';
+  const x = W - 64;
+  const top = H * 0.16;
+  const bottom = H * 0.78;
+  const breathe = 0.28 + 0.05 * Math.sin(Date.now() / 4000);
+  ctx.strokeStyle = rgba(PALETTE.ink, breathe * 0.5);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, top);
+  ctx.lineTo(x, bottom);
+  ctx.stroke();
+  const ticks = family === 'data' ? 5 : 3;
+  for (let i = 0; i < ticks; i++) {
+    const ty = top + ((bottom - top) * i) / Math.max(1, ticks - 1);
+    const len = i === Math.floor(ticks / 2) ? 26 : 14;
+    ctx.strokeStyle = rgba(PALETTE.gold, breathe * 0.85);
+    ctx.lineWidth = i === Math.floor(ticks / 2) ? 3 : 2;
+    ctx.beginPath();
+    ctx.moveTo(x, ty);
+    ctx.lineTo(x + len, ty);
+    ctx.stroke();
+  }
+  // the rail's seal: one small ring at the foot
+  ctx.beginPath();
+  ctx.arc(x, bottom + 26, 7, 0, Math.PI * 2);
+  ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+let roomFamily: string | null = null;
+export function setRoomFamily(f: string | null): void { roomFamily = f; }
+export function getRoomFamily(): string | null { return roomFamily; }
+
+let washChapter = 0;
+export function setWashChapter(i: number): void { washChapter = i; }
+
+/** Which room family a chapter belongs to (drives rails + furniture). */
+export function chapterFamily(chapterIdx: number): string | null {
+  const table = ['ledger', 'ledger', 'money', 'mandate', 'map', 'continuity', 'decision'];
+  return table[((chapterIdx % table.length) + table.length) % table.length] ?? null;
+}
+
+const driftY = (t: number): number => Math.sin(t / 5200) * 26;
+
+/**
+ * THE BOARDROOM BG — the Suite's base room. Deep navy vertical gradient,
+ * the chapter's hue breathing in two corners, the warm key light sweeping
+ * from the UPPER RIGHT, a cool counter-wash low-left, then the stage world.
+ * Luminance sits around 14-20% — a lit navy room, never a black void.
+ */
+export function paintBg(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t = 0,
+  chapterTone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral'
+): void {
+  // base gradient, bled past the camera envelope
+  const base = ctx.createLinearGradient(0, -96, 0, H + 96);
+  base.addColorStop(0, mixHex(PALETTE.bgTop, PALETTE.bgSoft, 0.35));
+  base.addColorStop(0.55, PALETTE.bgTop);
+  base.addColorStop(1, PALETTE.bgBottom);
+  ctx.fillStyle = base;
+  ctx.fillRect(-96, -96, W + 192, H + 192);
+
+  const pulse = 0.5 + 0.5 * Math.sin(t / 6000);
+  let wash =
+    chapterTone === 'up' ? PALETTE.up
+    : chapterTone === 'down' ? PALETTE.down
+    : chapterTone === 'gold' ? PALETTE.gold
+    : PALETTE.sage;
+  // per-chapter hue drift so consecutive rooms never read identical
+  {
+    const tint: Record<number, [string, number]> = {
+      0: [PALETTE.gold, 0.34],
+      1: [PALETTE.up, 0.0],
+      2: [PALETTE.gold, 0.24],
+      3: [PALETTE.up, 0.20],
+      4: [PALETTE.gold, 0.18],
+      5: [PALETTE.down, 0.14],
+      6: [PALETTE.gold, 0.30],
+    };
+    const t2 = tint[washChapter];
+    if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);
+  }
+  const strength =
+    chapterTone === 'neutral' ? 0.16
+    : chapterTone === 'gold' ? 0.17
+    : chapterTone === 'down' ? 0.13
+    : 0.17;
+  // the corner washes breathe on a 6s clock — the room is alive
+  glowBlob(ctx, W * 0.86, H * 0.14 + driftY(t), W * 0.52, wash, strength + 0.012 * pulse);
+  glowBlob(ctx, W * 0.08, H * 0.92, W * 0.44, wash, strength * 0.6 + 0.010 * (1 - pulse));
+  // THE KEY LIGHT — warm champagne sweeping from the upper right
+  {
+    const key = ctx.createLinearGradient(W, 0, W * 0.4, H * 0.85);
+    key.addColorStop(0, rgba(PALETTE.goldDisplay, 0.10));
+    key.addColorStop(0.4, rgba(PALETTE.gold, 0.05));
+    key.addColorStop(1, rgba(PALETTE.gold, 0));
+    ctx.fillStyle = key;
+    ctx.fillRect(-96, -96, W + 192, H + 192);
+  }
+  // the cool counter-wash — a whisper of blue light low-left (depth)
+  {
+    const cool = ctx.createRadialGradient(W * 0.06, H * 0.98, 0, W * 0.06, H * 0.98, W * 0.5);
+    cool.addColorStop(0, rgba('#4A78A8', 0.10));
+    cool.addColorStop(1, rgba('#4A78A8', 0));
+    ctx.fillStyle = cool;
+    ctx.fillRect(-96, -96, W + 192, H + 192);
+  }
+  // the stage world — floor, meridian inlay, architecture, desk edge
+  drawStageWorld(ctx, W, H, t);
+}
+
+/** Rounded line helper for strokes. */
+export function inkStroke(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  width: number
+): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+}
+
+/**
+ * THE BOARDROOM ROOM — fixed screen-space furniture per family: the desk
+ * surface trapezoid with a champagne front edge, and the family's low
+ * console silhouette. Replaces the previous film's wall plaques.
+ */
+export function drawChapterRoom(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  family: string
+): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // ── the desk surface ──
+  {
+    const hy = H * 0.645;
+    const fy = H * 0.80;
+    const g = ctx.createLinearGradient(0, hy, 0, fy);
+    g.addColorStop(0, rgba('#3A5878', 0.10));
+    g.addColorStop(1, rgba('#16273A', 0.42));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.03, fy);
+    ctx.lineTo(W * 0.115, hy);
+    ctx.lineTo(W * 0.885, hy);
+    ctx.lineTo(W * 0.97, fy);
+    ctx.closePath();
+    ctx.fill();
+    // the champagne front edge — the boardroom table catches the light
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.34);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.03, fy);
+    ctx.lineTo(W * 0.97, fy);
+    ctx.stroke();
+    // two receding seams
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.05);
+    ctx.lineWidth = 2;
+    for (const u of [0.3, 0.62]) {
+      const y0 = hy + (fy - hy) * u;
+      const half = W * (0.425 - 0.085 * u);
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - half, y0);
+      ctx.lineTo(W * 0.5 + half, y0);
+      ctx.stroke();
+    }
+  }
+  // ── the family's low console (left floor edge) ──
+  {
+    const cy = H * 0.735;
+    const cw = W * 0.115;
+    ctx.fillStyle = rgba('#0E1C2C', 0.5);
+    roundRect(ctx, W * 0.055, cy, cw, H * 0.05, 6);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.5);
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, W * 0.055, cy, cw, H * 0.05, 6);
+    ctx.stroke();
+    // one family mark on the console
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
+    ctx.lineWidth = 2;
+    const mx = W * 0.055 + cw / 2;
+    ctx.beginPath();
+    ctx.arc(mx, cy + H * 0.025, 8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(mx, cy + H * 0.025, 8, 3.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    void family;
+  }
+  ctx.restore();
+}

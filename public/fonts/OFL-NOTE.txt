@@ -1,0 +1,5 @@
+Playfair Display — SIL Open Font License 1.1
+Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair)
+
+Manrope — SIL Open Font License 1.1
+Copyright 2019 The Manrope Project Authors (https://github.com/sharonlinel/Manrope)
