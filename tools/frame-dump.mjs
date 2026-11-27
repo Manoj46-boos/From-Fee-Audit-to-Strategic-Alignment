@@ -112,7 +112,7 @@ SCRIPT_SOURCE.forEach((chapter, ci) => {
 });
 const tl = buildTimeline(manifest, 30);
 const OPTS = {
-  captions: 'karaoke', channelName: 'The Data Desk',
+  captions: 'karaoke', channelName: 'The Private-Wealth Review',
   nextVideoTitle: 'The 7 Companies That ARE the Market',
   watermark: true, progressBar: true,
 };

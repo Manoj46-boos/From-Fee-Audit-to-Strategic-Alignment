@@ -86,7 +86,7 @@ SCRIPT.forEach((ch, ci) => {
   });
 });
 const tl = buildTimeline(manifest, 30);
-const OPTS = { captions: 'off', channelName: 'The Data Desk', nextVideoTitle: 'x', watermark: false, progressBar: false };
+const OPTS = { captions: 'off', channelName: 'The Private-Wealth Review', nextVideoTitle: 'x', watermark: false, progressBar: false };
 
 // ── the gate ─────────────────────────────────────────────────────────────────
 const W = 1920, H = 1080;

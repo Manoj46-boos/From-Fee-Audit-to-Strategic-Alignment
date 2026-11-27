@@ -84,7 +84,7 @@ SCRIPT.forEach((chapter, ci) => {
   });
 });
 const tl = buildTimeline(manifest, 30);
-const OPTS = { captions: 'karaoke', channelName: 'The Data Desk', nextVideoTitle: 'The 7 Companies That ARE the Market', watermark: true, progressBar: true };
+const OPTS = { captions: 'karaoke', channelName: 'The Private-Wealth Review', nextVideoTitle: 'The 7 Companies That ARE the Market', watermark: true, progressBar: true };
 
 // film face: the host lead at the certified reaction register (rig 2.65 face 1.8 close-up family)
 const film = createCanvas(W, H);

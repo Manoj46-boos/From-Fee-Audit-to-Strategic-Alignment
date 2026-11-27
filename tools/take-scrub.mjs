@@ -73,7 +73,7 @@ const PREFIX = process.argv.includes('--before') ? 'TAKEBEFORE' : 'TAKEAFTER';
 for (const off of OFFSETS) {
   drawFrame(ctx, tl, r0 + off, {
     captions: 'karaoke',
-    channelName: 'The Data Desk',
+    channelName: 'The Private-Wealth Review',
     nextVideoTitle: 'The 7 Companies That ARE the Market',
     watermark: true,
     progressBar: true,

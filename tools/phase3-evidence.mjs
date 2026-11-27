@@ -72,7 +72,7 @@ SCRIPT.forEach((chapter, ci) => chapter.beats.forEach((beat, bi) => {
   });
 }));
 const tl = buildTimeline(manifest, 30);
-const OPTS = { captions: 'karaoke', channelName: 'The Data Desk', nextVideoTitle: 'x', watermark: true, progressBar: true };
+const OPTS = { captions: 'karaoke', channelName: 'The Private-Wealth Review', nextVideoTitle: 'x', watermark: true, progressBar: true };
 const W = 1920, H = 1080;
 const canvas = createCanvas(W, H);
 const ctx = canvas.getContext('2d');

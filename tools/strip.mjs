@@ -65,7 +65,7 @@ console.log(`strip: ${type}#${nth} key=${b.beat.scene.sceneKey} start=${b.startM
 
 const OPTS = {
   captions: arg('captions', 'off') === 'karaoke' ? 'karaoke' : 'off',
-  channelName: 'The Data Desk',
+  channelName: 'The Private-Wealth Review',
   nextVideoTitle: 'x',
   watermark: false,
   progressBar: false,

@@ -47,7 +47,7 @@ for (const b of tl.beats){
 if (!target) target = tl.beats.find(b => b.beat.scene.type === 'host');
 console.log('walk beat at', target.startMs, 'key', target.beat.scene.sceneKey, 'entrance', target.beat.scene.entrance);
 
-const OPTS = { captions:'off', channelName:'The Data Desk', nextVideoTitle:'x', watermark:false, progressBar:false };
+const OPTS = { captions:'off', channelName:'The Private-Wealth Review', nextVideoTitle:'x', watermark:false, progressBar:false };
 const W = 1920, H = 1080;
 
 const frames = [];

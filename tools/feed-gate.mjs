@@ -41,7 +41,7 @@ SCRIPT.forEach((ch, ci) => ch.beats.forEach((beat, bi) => {
   });
 }));
 const tl = buildTimeline(manifest, 30);
-const OPTS = { captions: 'karaoke', channelName: 'The Data Desk', nextVideoTitle: 'x', watermark: true, progressBar: false };
+const OPTS = { captions: 'karaoke', channelName: 'The Private-Wealth Review', nextVideoTitle: 'x', watermark: true, progressBar: false };
 
 // the representative sample: hero close-up, data rooms, walkers, reactions,
 // the card land, the cold open, the flip

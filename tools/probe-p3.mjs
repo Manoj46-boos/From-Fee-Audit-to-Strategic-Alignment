@@ -73,7 +73,7 @@ const canvas = createCanvas(W, H);
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingQuality = 'high';
 const OPTS = {
-  captions: 'karaoke', channelName: 'The Data Desk',
+  captions: 'karaoke', channelName: 'The Private-Wealth Review',
   nextVideoTitle: 'The 7 Companies That ARE the Market',
   watermark: true, progressBar: true,
 };

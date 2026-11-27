@@ -186,7 +186,7 @@ function feedContentPct() {
 
 const OPTS = {
   captions: 'karaoke',
-  channelName: 'The Data Desk',
+  channelName: 'The Private-Wealth Review',
   nextVideoTitle: 'The 7 Companies That ARE the Market',
   watermark: true,
   progressBar: true,
