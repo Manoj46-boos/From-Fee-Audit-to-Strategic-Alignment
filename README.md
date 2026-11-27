@@ -7,7 +7,9 @@ Renders the complete YouTube script — **"How to Audit Your Private Banker or W
 - **Original score "Marble Hall"** composed by code (D-minor, 68 BPM — felt piano, choir-warm pad, upright bass, brush pulse; royalty-free, fully monetizable) with automatic ducking under the voice
 - **Karaoke captions** synced word-by-word — dark glass pill, champagne punch words, jade underline sweep
 - **The Meridian Suite design** — deep navy boardrooms (never black: the floor carries blue-grey luminance and a warm key light), glass panels with platinum hairlines, champagne-gold rules, Playfair Display + Manrope, jade = up / garnet = down. Completely different visual grammar from the previous film: new palette, new type family, new brand mark, new transitions, new character, new music.
-- **The Counsellor** — the presenter: a tailored navy suit with shirt V, champagne silk tie, lapel edges, silver hair, polished oxfords. The suited silhouette reads at feed scale.
+- **The Counsellor** — the presenter: a tailored navy suit (jacket-navy sleeves with an ivory shirt cuff at every wrist, trouser-navy legs), shirt-collar wings around the one champagne tie knot, notch lapels with a button stance and a closed body below the button, the slate-silver hair crest drawn as a shape, polished oxford blacks. The suited silhouette reads at feed scale, and the face — the film's highest-contrast zone — carries every frame.
+- **The locked character contract** — `docs/model-sheet.png` is the committed reference of truth: one head-to-body ratio (`HEAD_LOCK` in `stickman-v2.ts`) at every staging, one readable hand per scale band (open ≥ 1.5, pre-inked fist 1.0–1.5, clean mitten below), per-character life clocks (`lifeClocks(seed)` — no shared metronome). Re-render the sheet BEFORE touching any of those constants: `node tools/pose-sheet.mjs --out docs/model-sheet.png`.
+- **The Market-Standard Visual Audit round** — `node tools/audit-c-fixes.mjs --prefix <before|after> --out <dir>` renders the C1-C10 evidence set (suit, face, proportions, hands, crest, collar, jacket, value ladder, ground, life clocks) with the numeric probes (head-to-figure %, zone-luma ranking, oxford-black mass, measured blink periods). Run it twice — once on any candidate engine, once on the shipped one — and compare like for like.
 - **The Meridian Seal** — the brand object: a champagne globe seal with spinning meridians (a real 3D read on chapter cards), replacing the previous film's letterform
 - **The Gilded Shutter** — the signature transition: six staggered champagne panels sweep every chapter change
 - The **Vault Plate** chapter cards (giant outline numeral, spinning seal, meridian diamond rail), the **audit spine**, the **relationship P&L** ledger, the **fee waterfall**, the **constraint map**, the **continuity map**, the **renewal brief** and the **four doors** (RENEW / RENEGOTIATE / RESTRUCTURE / REPLACE)
@@ -65,7 +67,9 @@ src/lib/engine/script-data.ts ← the full audit script: 7 chapters · 72 beats
 src/lib/engine/director.ts    ← draws any frame at any time (the "camera")
 src/lib/engine/scenes-suite.ts  ← the Counsellor + statement/closing scenes
 src/lib/engine/scenes-audit.ts  ← the 24 data scenes (ledger, stacks, maps, doors)
-src/lib/engine/stickman-v2.ts ← the Counsellor renderer (suit, tie, oxfords)
+src/lib/engine/stickman-v2.ts ← the Counsellor renderer (the locked character contract)
+docs/model-sheet.png          ← the committed model sheet (the proportion/suit reference of truth)
+tools/audit-c-fixes.mjs       ← the Market-Standard Visual Audit evidence harness (C1-C10 before/after + probes)
 src/lib/engine/theme.ts       ← the Meridian Suite palette + materials
 src/lib/engine/effects.ts     ← the Meridian Seal, gilded shutter, light grammar
 src/lib/engine/score.ts       ← "Marble Hall" — the score as note data

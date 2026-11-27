@@ -1,6 +1,8 @@
-/* Phase 1 character pose sheet — draws the five key poses + hand/face
- * close-ups at hero rig scale on plain cards, for BEFORE/AFTER craft
- * comparison. Deterministic; run: node tools/pose-sheet.mjs --out x.png */
+/* THE LOCKED CHARACTER MODEL SHEET (Market-Standard Visual Audit C3).
+ * docs/model-sheet.png — rendered from THIS tool — is the committed
+ * reference of truth for the character's proportions, suit, face and
+ * hand glyphs. Any HEAD_LOCK / SUIT change re-renders this sheet FIRST
+ * and re-commits it. Deterministic; run: node tools/pose-sheet.mjs --out docs/model-sheet.png */
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -20,7 +22,7 @@ ctx.fillStyle = '#DCE9E3';
 ctx.fillRect(0, 0, W, H);
 ctx.fillStyle = '#0F2733';
 ctx.font = '700 34px Inter, sans-serif';
-ctx.fillText('PHASE 1 CHARACTER SHEET — climb / leanOnK / shock / crossed / sitBack', 40, 52);
+ctx.fillText('THE COUNSELLOR — THE LOCKED MODEL SHEET (Market-Standard Visual Audit C3) — climb / leanOnK / shock / crossed / sitBack', 40, 52);
 
 const POSE_LIST = ['climb', 'leanOnK', 'shock', 'crossed', 'sitBack'];
 const cardW = 432, cardH = 620, gap = 20, x0 = 40, y0 = 90;
@@ -52,7 +54,7 @@ POSE_LIST.forEach((name, i) => {
     alpha: 1,
     look: name === 'leanOnK' ? -0.6 : 0,
     talk: 0.0,
-    faceScale: name === 'shock' ? 1.5 : 1,
+    faceScale: name === 'shock' ? 1.1 : 1, // C3: the HEAD_LOCK staging cap
     satchel: false,
   }, 100 + i * 7);
   ctx.restore();
@@ -60,7 +62,7 @@ POSE_LIST.forEach((name, i) => {
 
 ctx.fillStyle = '#0F2733';
 ctx.font = '700 34px Inter, sans-serif';
-ctx.fillText('HAND GLYPHS — point / pinch / grip (5x, drawn on the real limb endpoint)', 40, 780);
+ctx.fillText('HAND GLYPHS — point / pinch / grip (5x craft zoom, drawn on the real limb endpoint)', 40, 780);
 const handModes = [['point', 'point'], ['pinch', 'pinch'], ['grip', 'fist']];
 handModes.forEach(([mode, glyphArg], i) => {
   const x = 40 + i * 760, y = 820;
@@ -77,8 +79,8 @@ handModes.forEach(([mode, glyphArg], i) => {
   ctx.rect(x, y, 720, 480);
   ctx.clip();
   // the forearm reaches down-right; limb2 returns the true hand position
-  const hp = limb2(ctx, x + 120, y + 90, 55, 62, 190, 180, 24, 28, 16, '#16211F', 0, 0.92);
-  handGlyph(ctx, hp.ex, hp.ey, 62, 30, '#16211F', 3.4, glyphArg, 1);
+  const hp = limb2(ctx, x + 120, y + 100, 55, 62, 150, 140, 26, 30, 18, '#16211F', 0, 0.92);
+  handGlyph(ctx, hp.ex, hp.ey, 62, 88, '#16211F', 3.4, glyphArg, 1);
   ctx.restore();
 });
 

@@ -284,7 +284,12 @@ export function hostScene(g: SceneCtx): void {
   if (pt >= 0) pose = take(basePose, g.t, pt);
   // the reaction window — the held close-up read
   const rP = reactionAt(s.sceneKey as string, g.t, g.d);
-  const faceScale = 1 + rP * 0.45;
+  // C3 (Market-Standard Visual Audit — THE LOCKED RATIO): the reaction
+  // window's faceScale rode 1.45 — a third of the frame's figure height
+  // was head (the bobblehead read). The window now pushes to the HEAD_LOCK
+  // staging cap (1.10) — the close-up read survives, the ratio stays in
+  // the caricature band at every camera.
+  const faceScale = 1 + rP * 0.10;
 
   // the walk smear + accent pulses ride the draw
   const smear = walkSmear(walkPhase);

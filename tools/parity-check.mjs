@@ -50,7 +50,7 @@ else bad('thumbnail draws its own face glyphs — identity split restored');
 
 // ── 2. PARAM PARITY ────────────────────────────────────────────────────────────
 const { THUMB_PARITY } = require(path.join(BUILD, 'thumbnail.js'));
-const CERT = { faceScale: 1.8, talk: 0.68, jaw2x: 1.5 };
+const CERT = { faceScale: 1.1, talk: 0.68, jaw2x: 1.5 }; // C3: the locked staging cap
 const same = CERT.faceScale === THUMB_PARITY?.faceScale
   && CERT.talk === THUMB_PARITY?.talk
   && CERT.jaw2x === THUMB_PARITY?.jaw2x;

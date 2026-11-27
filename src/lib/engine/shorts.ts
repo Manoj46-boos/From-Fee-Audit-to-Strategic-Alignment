@@ -1264,7 +1264,7 @@ export function drawShortFrame(
         const pose = reactK > 0.02 ? blendPose(pose0, POSES.shock, clamp01(reactK * 1.1)) : pose0;
         // panel round note: "consider 1.5x head scale" — the faceScale rig
         // exists for exactly this; the swipe-stop face gets 35% more face.
-        drawStickmanV2(ctx, 540, 1660, 2.6, tMs, { pose, alpha: ap, look: 0.2, faceScale: 1.35, talk: Math.max(0, 0.85 * reactK), jaw2x: reactK > 0.3 ? 1.6 : 1 }, 41);
+        drawStickmanV2(ctx, 540, 1660, 2.6, tMs, { pose, alpha: ap, look: 0.2, faceScale: 1.1, talk: Math.max(0, 0.85 * reactK), jaw2x: reactK > 0.3 ? 1.6 : 1 }, 41);
       } else {
         const wp = clamp01((rel - 1400) / 1200);
         // the settle — 2.6 → 2.3 in place (no walk; the composition never
@@ -1277,7 +1277,7 @@ export function drawShortFrame(
           sentenceT: Math.min(rel, 420), wordTimes: [],
         });
         const pose = reactK > 0.02 ? blendPose(pose0, POSES.shock, clamp01(reactK * 1.1)) : pose0;
-        drawStickmanV2(ctx, 540, gy, sc, tMs, { pose, alpha: 1, look: 0.4, faceScale: 1.35, talk: Math.max(0, 0.85 * reactK), jaw2x: reactK > 0.3 ? 1.6 : 1 }, 41);
+        drawStickmanV2(ctx, 540, gy, sc, tMs, { pose, alpha: 1, look: 0.4, faceScale: 1.1, talk: Math.max(0, 0.85 * reactK), jaw2x: reactK > 0.3 ? 1.6 : 1 }, 41);
       }
     }
   }

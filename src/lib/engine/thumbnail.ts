@@ -70,7 +70,10 @@ export const THUMB_VARIANTS: ThumbVariant[] = [
 ];
 
 /** Thumbnail face parity — the film's reaction staging. */
-export const THUMB_PARITY = { faceScale: 1.8, talk: 0.68, jaw2x: 1.5 };
+// C3 (Market-Standard Visual Audit — THE LOCKED RATIO): the thumbnail
+// pushed the gasp face to 1.8 — part of the head-ratio drift the audit
+// convicted. The parity staging now runs at the HEAD_LOCK staging cap.
+export const THUMB_PARITY = { faceScale: 1.1, talk: 0.68, jaw2x: 1.5 };
 
 export function drawThumbnail(
   ctx: CanvasRenderingContext2D,
