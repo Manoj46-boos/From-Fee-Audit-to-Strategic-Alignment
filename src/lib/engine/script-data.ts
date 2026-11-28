@@ -87,6 +87,13 @@ export const SCRIPT: ChapterSpec[] = [
           stage: 'spot',
           gesture: 'present',
           entrance: 'walk',
+          // S8 (Market-Standard Visual Audit): the fee card in hand — the
+          // beat presents "what the fee might buy" while he holds the fee
+          // itself (the $50,000 arithmetic the film already wrote), ledger-
+          // governed like every prop.
+          prop: 'holdCard',
+          cardValue: '$50,000',
+          cardLabel: 'the direct fee, a year at 0.5%',
           headline: 'WHAT THE FEE MIGHT BUY',
           sub: 'Coordinated tax planning · structured financing · concentrated-stock risk management · specialists who actually work together.',
           kicker: 'the case for paying it',
@@ -99,6 +106,15 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('host', 'hook-value', {
           stage: 'spot',
           gesture: 'wry',
+          // S8: the wry sit — "a very good lunch" plays seated: the Counsellor
+          // settles onto the Suite plinth (sitBack) and rises into the ask
+          // (sitRise) at the beat's turn. The shipped pose pair, staged.
+          // The fee card of beat 1 is explicitly SET DOWN here (undefined
+          // overrides the group-prop inheritance — he sits without it).
+          stageStyle: 'perch',
+          prop: undefined,
+          cardValue: undefined,
+          cardLabel: undefined,
           headline: 'OR A VERY GOOD LUNCH',
           sub: 'The percentage alone cannot tell you which.',
           kicker: 'the case for asking',
@@ -195,6 +211,10 @@ export const SCRIPT: ChapterSpec[] = [
           gesture: 'present',
           expression: 'warm',
           entrance: 'walk',
+          // S8: the data-chapter signature — the slim chart satchel rides the
+          // chapter walk-ins (ledger-governed; the journeyman presenter on
+          // the road through the audit chapters).
+          satchel: true,
           headline: 'TWELVE MONTHS.\nTHREE DOCUMENTS.',
           sub: 'Statements · the signed fee schedule · the investment agreement.',
           kicker: 'test one · the real cost',
@@ -407,6 +427,12 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('host', 'c3-independent', {
           stage: 'kclimb',
           gesture: 'calm',
+          // S8: the measured sit — "independent is a claim to investigate"
+          // plays seated (entrance none: the cut lands him on the perch), the
+          // rise at the beat's turn. A considered verdict gets a considered
+          // staging.
+          stageStyle: 'perch',
+          entrance: 'none',
           headline: '"INDEPENDENT" IS A CLAIM —',
           sub: '…not a certificate of purity. In-house can be competitive; external can be expensive.',
         }),
@@ -504,6 +530,8 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('host', 'c4-open', {
           stage: 'chartstand',
           gesture: 'present',
+          // S8: the satchel rides this chapter walk-in too
+          satchel: true,
           headline: 'THE REAL ASSIGNMENT',
           sub: 'Fund an acquisition in 18 months · reduce single-stock dependence · provide income in another currency.',
         }),
@@ -893,6 +921,10 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('host', 'c7-transition', {
           stage: 'spot',
           gesture: 'serious',
+          // S8: the counsel sit — the replace-transition warning plays
+          // seated, the rise at the turn ("check in-kind transfers…")
+          stageStyle: 'perch',
+          entrance: 'none',
           headline: 'COMPARE THE TRANSITION.',
           sub: 'In-kind transfers · unrealized gains · exit restrictions · custody · lending covenants. A lower fee is not a saving if the switch costs more.',
         }),
@@ -903,6 +935,10 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('host', 'c7-save', {
           stage: 'spot',
           gesture: 'warm',
+          // S8: the discount arithmetic — the retention-discount math plays
+          // as a coin stack balanced on the palm (the counting beat the rig
+          // certifies), ledger-governed.
+          prop: 'coinStack',
           headline: 'SAVE IT. SEND IT.',
           sub: 'To the person who joins you in that meeting — so you are not auditing different things.',
         }),

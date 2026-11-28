@@ -92,6 +92,13 @@ interface Group {
   startMs: number;
   endMs: number;
   beatIdx: number; // index into timeline.beats
+  /** S4 (Market-Standard Visual Audit): the sceneKey RUN's span — every
+   *  group of a multi-beat scene (the 12s cap re-splits long runs) shares
+   *  the run's start/end, so the scenes' BUILD entrances can key on one
+   *  continuous run clock (g.sceneT) and one run duration (g.sceneDur).
+   *  The build never resets at a beat or re-split seam. */
+  runStartMs: number;
+  runEndMs: number;
 }
 
 function computeGroups(tl: Timeline): Group[] {
@@ -159,7 +166,7 @@ function computeGroups(tl: Timeline): Group[] {
     const runStart = seams[0];
     const runEnd = tl.beats[end].endMs;
     if (noCap) {
-      groups.push({ startMs: runStart, endMs: runEnd, beatIdx: i });
+      groups.push({ startMs: runStart, endMs: runEnd, beatIdx: i, runStartMs: runStart, runEndMs: runEnd });
       i = end + 1;
       continue;
     }
@@ -184,7 +191,7 @@ function computeGroups(tl: Timeline): Group[] {
         // terminates the loop when the tail fits
         gTo = runEnd;
       }
-      groups.push({ startMs: gFrom, endMs: gTo, beatIdx: i });
+      groups.push({ startMs: gFrom, endMs: gTo, beatIdx: i, runStartMs: runStart, runEndMs: runEnd });
       gFrom = gTo;
     }
     i = end + 1;
@@ -812,10 +819,17 @@ export function drawFrame(
     // 55% of its beat, the +44% bar a stub at 55%, pills re-landing over
     // chart titles. beatT (t - beat.startMs) runs the whole scene run
     // continuously (traced 238 -> 13738 without a reset): entrances fire
-    // ONCE, loops never snap. sceneT stays for the few callers that
-    // genuinely want the re-split-local clock.
+    // ONCE, loops never snap. sceneT stays for the callers that genuinely
+    // want the run clock — S4 (Market-Standard Visual Audit): the multi-beat
+    // builds (costStack, hook-invoice) key their ROW entrances on it, so a
+    // five-beat scene builds ONCE, continuously, one row per beat — never
+    // resetting at a beat boundary. sceneDur carries the run's duration for
+    // that schedule; beatDurMs carries the beat's own span (the host body
+    // events key on it).
     t: bt,
     sceneT: bt + (beat.startMs - tl.beats[group.beatIdx].startMs),
+    sceneDur: group.runEndMs - group.runStartMs,
+    beatDurMs: beatDur,
     d: groupDur,
     p: clamp01(gt / groupDur),
     beatP: clamp01(bt / beatDur),

@@ -622,13 +622,29 @@ export function chapterAccent(
  *  radial gradient placed behind a scene's subject (the host, the K
  *  formation) that lifts it off the flat white background. The v8 frames
  *  read as "subject drawn on paper"; a halo reads as "subject lit in a
- *  room". Pure add, drawn BEFORE the subject, zero cost. */
+ *  room". Pure add, drawn BEFORE the subject, zero cost.
+ *
+ *  S9 (Market-Standard Visual Audit — THE SPOTLIGHT IS NOT A DECAL): the
+ *  fixed 430-500px pool at a fixed offset "never connects the presenter to
+ *  what he presents — atmosphere as wallpaper". With a `dataRect` the halo
+ *  becomes the scene's KEY LIGHT: the presenter keeps his warm core, and a
+ *  second pool falls ON the presented object's face (its near edge), plus a
+ *  low floor wash bridging figure and object along the ground line — the
+ *  light now stages the relationship (presenter → data), not the presenter
+ *  alone. Same warm register, same alpha discipline, scrub-safe. */
+export interface HaloTarget {
+  /** the presented object's rect, design space */
+  x: number; y: number; w: number; h: number;
+  /** the room's ground line (the floor wash rides it) */
+  groundY?: number;
+}
 export function subjectHalo(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   r: number,
-  strength = 0.5
+  strength = 0.5,
+  target?: HaloTarget
 ): void {
   // THE SPOTLIGHT — on the dark rooms the subject-halo becomes the key
   // light's pool: warm champagne light falling on the presenter, the
@@ -641,6 +657,38 @@ export function subjectHalo(
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
+  if (!target) return;
+  // the light falls ON the presented object — one soft pool anchored on the
+  // object's near edge (the side facing the presenter), so the panel's face
+  // reads as lit, not adjacent to a lit figure
+  const objCx = target.x + target.w / 2;
+  const nearX = cx <= objCx ? target.x + Math.min(target.w * 0.34, 260) : target.x + target.w - Math.min(target.w * 0.34, 260);
+  const objCy = target.y + target.h * 0.42;
+  const objR = Math.max(180, Math.min(target.w, target.h) * 0.62);
+  const og = ctx.createRadialGradient(nearX, objCy, objR * 0.15, nearX, objCy, objR);
+  og.addColorStop(0, rgba('#E9D9B4', 0.20 * strength));
+  og.addColorStop(0.55, rgba('#D8C79E', 0.10 * strength));
+  og.addColorStop(1, rgba('#D8C79E', 0));
+  ctx.fillStyle = og;
+  ctx.beginPath();
+  ctx.ellipse(nearX, objCy, objR, objR * 0.82, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // the floor wash bridging figure and object — the pool's pool of light on
+  // the ground between them (the presenter stands IN his light's path)
+  if (target.groundY !== undefined) {
+    const fy = target.groundY - 26;
+    const spanL = Math.min(cx, nearX) - 130;
+    const spanR = Math.max(cx, nearX) + 130;
+    const fg = ctx.createLinearGradient(spanL, 0, spanR, 0);
+    const a = 0.14 * strength;
+    fg.addColorStop(0, rgba('#D8C79E', 0));
+    fg.addColorStop(0.5, rgba('#E9D9B4', a));
+    fg.addColorStop(1, rgba('#D8C79E', 0));
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.ellipse((spanL + spanR) / 2, fy, (spanR - spanL) / 2, 92, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 /**

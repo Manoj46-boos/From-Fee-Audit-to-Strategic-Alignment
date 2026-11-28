@@ -19,6 +19,7 @@ import { wrapText } from './charts';
 import { registerRect, registerText, declareHostContact } from './collision';
 import { registerFigure, hostScaleRig } from './scale-law';
 import { registerHeroObject } from './composition';
+import { resolveProp } from './scene-props';
 
 // ── THE COUNSELLOR'S STAGE ───────────────────────────────────────────────────
 export const HOST_GROUND = 1080 * 0.655;
@@ -115,14 +116,25 @@ function headlineBlock(
   return { bottomY: cy, headlineH: lines.length * (size + 14) };
 }
 
-/** The side-host staging helper — the smaller figure beside data scenes. */
+/** The side-host staging helper — the smaller figure beside data scenes.
+ *  S1+S2+S9 (Market-Standard Visual Audit): the helper carries the contact
+ *  verb (the fingertip/palm lands on the presented panel's clearance band),
+ *  the key-light target (the halo's pool falls ON the panel's face), and
+ *  the S1 law — call sites stage the figure INSIDE the frame with air
+ *  around the gesture, never off the W*0.855 edge anchor. */
 function suiteHostSmall(
   g: SceneCtx,
   x: number,
   gesture: string,
   groundY: number,
   rigScale: number,
-  opts: { look?: number; contact?: { x: number; y: number; hand?: 'palm' | 'point' | 'fist'; easeAt?: number }; alpha?: number } = {}
+  opts: {
+    look?: number;
+    contact?: { x: number; y: number; hand?: 'palm' | 'point' | 'fist'; easeAt?: number };
+    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; strength?: number };
+    dataRect?: { x: number; y: number; w: number; h: number };
+    alpha?: number;
+  } = {}
 ): void {
   const ctx = g.ctx;
   const tier: 'subject' | 'participant' | 'marker' = rigScale >= 2.0 ? 'subject' : rigScale >= 1.4 ? 'participant' : 'marker';
@@ -138,7 +150,7 @@ function suiteHostSmall(
     wordTimes: g.wordTimes,
     words: g.wordTexts,
   });
-  subjectHalo(ctx, x, groundY - 250 * rigScale, 430, 0.85);
+  subjectHalo(ctx, x, groundY - 250 * rigScale, 430, 0.85, opts.dataRect ? { ...opts.dataRect, groundY } : undefined);
   drawStickmanV2(ctx, x, groundY, rig, g.t, {
     pose,
     alpha: opts.alpha ?? 1,
@@ -148,6 +160,7 @@ function suiteHostSmall(
     wordTimes: g.wordTimes,
     beatT: g.beatT,
     contact: opts.contact,
+    pointAt: opts.pointAt,
     subject: tier === 'subject',
   }, seed % 13);
   if (tier === 'subject') {
@@ -168,12 +181,33 @@ export function hostScene(g: SceneCtx): void {
   const hy = HOST_GROUND;
   const entrance = (s.entrance as string) ?? 'walk';
   const gesture = (s.gesture as string) ?? 'present';
+  // S8 (Market-Standard Visual Audit — TWO STAGING STATES FOR A FEATURE
+  // FILM): the rig ships sitBack/sitRise, the chart satchel, holdCard and
+  // coinStack — the Suite script starved them all, and 25 host beats read
+  // as a presenter parked at a mark for 21 minutes. The perch staging
+  // routes the sit-pair in: the Counsellor settles onto a Suite plinth and
+  // rises into the point when the beat turns. Props resolve through the
+  // ledger (the sanctioned mechanism — a prop that fires where the ledger
+  // denies it fails the harness gate, so every staging decision is
+  // inspectable).
+  const stageStyle = (s.stageStyle as string) ?? 'stand';
+  const perch = stageStyle === 'perch';
+  const perchX = HOST_BLOCKS[1];
+  const propReq = (s.prop as 'coffee' | 'thumb' | 'holdCard' | 'coinStack') ?? undefined;
+  const prop = propReq
+    ? (resolveProp(String(s.sceneKey ?? 'host'), propReq, true) ? propReq : undefined)
+    : undefined;
+  const satchel = resolveProp(String(s.sceneKey ?? 'host'), 'satchel', s.satchel === true);
 
   // the spotlight pool — the key light finds the presenter
-  subjectHalo(ctx, hxTarget, hy - 260, 500, 0.95);
+  subjectHalo(ctx, perch ? perchX : hxTarget, hy - 260, 500, 0.95);
 
-  // walk-in + blocking: the trapezoid walk the engine certifies
-  let x = hxTarget;
+  // walk-in + blocking: the trapezoid walk the engine certifies.
+  // S4 (Market-Standard Visual Audit): the walk-in keys on the RUN clock —
+  // a host group of two beats (hook-value, c4-open) used to teleport the
+  // presenter off-frame and re-walk him at every beat seam; a character
+  // arrives ONCE per scene.
+  let x = perch ? perchX : hxTarget;
   let walkPhase: number | undefined;
   let arrivePose = Stickman.poseAt(g.t, {
     gesture,
@@ -186,15 +220,13 @@ export function hostScene(g: SceneCtx): void {
     words: g.wordTexts,
   });
   let walking = false;
-  if (entrance === 'walk' && g.t < 1500) {
-    const w = walkIn(g.t, -110, hxTarget, 1500, arrivePose, HOST_SCALE, 7);
+  if (!perch && entrance === 'walk' && g.sceneT < 1500) {
+    const w = walkIn(g.sceneT, -110, hxTarget, 1500, arrivePose, HOST_SCALE, 7);
     x = w.x;
     arrivePose = w.pose;
     walking = w.walking;
     if (w.walking) walkPhase = w.phase;
-  } else if (entrance === 'none') {
-    // stay put
-  } else if (entrance === 'walk') {
+  } else if (!perch && entrance === 'walk') {
     // post-entrance blocking: mid-sentence repositions from the pivot plan
     const moves = stageMoves(g.sentenceId);
     let from = hxTarget;
@@ -218,6 +250,35 @@ export function hostScene(g: SceneCtx): void {
       }
     } else {
       x = to;
+    }
+    // S10 (Market-Standard Visual Audit — THE BODY MOTION BUDGET): the
+    // motion budget was spent on camera events while the body stood at its
+    // mark between the entrance and the 12s seam — moving photographs of a
+    // standing man. A beat the plan leaves QUIET (no boundary move, no
+    // mid-sentence walks, over the static budget) earns ONE body event: a
+    // two-step reposition at the beat's 52% seam, on the certified walk
+    // grammar (stride squash, contact dust, smear). Pure function of
+    // (sceneKey, beatT) — scrub-safe, deterministic.
+    if (!walking && g.beatDurMs >= 8000
+        && stageMoves(g.sentenceId).length === 0
+        && stageStartIdx(g.sentenceId) === stageRestIdx(g.sentenceId)) {
+      const seam = g.beatDurMs * 0.52;
+      const curIdx = HOST_BLOCKS.reduce((best, bx, i) => (Math.abs(bx - x) < Math.abs(HOST_BLOCKS[best] - x) ? i : best), 0);
+      const dir = hashStr(String(s.sceneKey) + ':step') < 0.5 ? -1 : 1;
+      const toIdx = Math.max(0, Math.min(2, curIdx + dir));
+      if (toIdx !== curIdx) {
+        const from = HOST_BLOCKS[curIdx];
+        const to = HOST_BLOCKS[toIdx];
+        const mvT = g.beatT - seam;
+        if (mvT >= 0 && mvT < 1100) {
+          const wp = walkIn(mvT, from, to, 1100, arrivePose, HOST_SCALE, 7);
+          x = wp.x;
+          walking = wp.walking;
+          if (wp.walking) walkPhase = wp.phase;
+        } else if (mvT >= 1100) {
+          x = to;
+        }
+      }
     }
   }
   const finalX = x;
@@ -282,6 +343,16 @@ export function hostScene(g: SceneCtx): void {
   const pt = pivotTakeStart(s.sceneKey as string, g.sentenceId, g.sentenceT, g.t, g.sceneT, 150, g.chapterIdx, g.sentenceDurMs);
   let pose = basePose;
   if (pt >= 0) pose = take(basePose, g.t, pt);
+  // S8: the perch — the sit pair the rig ships, keyed to the beat: the
+  // settle (idle → sitBack) runs on the beat's first 700ms when the beat
+  // follows a standing beat of the same run; the rise (sitBack → sitRise,
+  // the push-up off the edge) lands at the beat's 55% turn and HOLDS.
+  let sitP = 0;
+  if (perch) {
+    sitP = entrance === 'none' ? 1 : easeOutCubic(clamp01(g.beatT / 700));
+    const riseP = easeInOutSine(clamp01((g.beatT - g.beatDurMs * 0.55) / 900));
+    pose = blendPose(POSES.idle, blendPose(POSES.sitBack, POSES.sitRise, riseP), sitP);
+  }
   // the reaction window — the held close-up read
   const rP = reactionAt(s.sceneKey as string, g.t, g.d);
   // C3 (Market-Standard Visual Audit — THE LOCKED RATIO): the reaction
@@ -293,6 +364,25 @@ export function hostScene(g: SceneCtx): void {
 
   // the walk smear + accent pulses ride the draw
   const smear = walkSmear(walkPhase);
+  // S8: the Suite plinth — the perch's furniture, drawn under the sitter
+  // (the sitter's hips land at groundY − 38·scale; the block's top sits just
+  // above that line). The Suite's raised glass (the card material — the
+  // flat card tone vanishes against the room) with its gold hairline.
+  if (perch) {
+    const plinthA = entrance === 'none' ? 1 : sitP;
+    if (plinthA > 0.01) {
+      const top = hy + 8 - 46 * HOST_SCALE;
+      ctx.save();
+      ctx.globalAlpha = plinthA;
+      // the block runs wider than the sitter's spread so its edges + top
+      // hairline read around the figure (furniture, not a shadow)
+      card(ctx, perchX - 170, top, 340, hy + 18 - top, { r: 12, glow: rgba(PALETTE.gold, 0.10) });
+      ctx.fillStyle = rgba(PALETTE.gold, 0.55);
+      roundRect(ctx, perchX - 150, top + 8, 300, 4, 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
   drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, {
     pose,
     look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
@@ -305,7 +395,9 @@ export function hostScene(g: SceneCtx): void {
     smear,
     subject: true,
     hostBody: true,
-    prop: (s.prop as 'coffee' | 'thumb' | 'holdCard' | 'coinStack') ?? undefined,
+    prop,
+    satchel,
+    holdCardData: s.cardValue ? { value: String(s.cardValue), label: String(s.cardLabel ?? '') } : undefined,
   }, 7);
   registerFigure(String(s.sceneKey ?? 'host'), 'host', 'subject', HOST_SCALE, g.H, true);
   declareHostContact(`host@${Math.round(finalX)}`);
@@ -336,10 +428,25 @@ export function invoiceHook(g: SceneCtx): void {
   const ledgerX = W * 0.30;
   const ledgerY = H * 0.30;
   const colW2 = ledgerW / cols.length;
-  const appear = (i: number) => easeOutCubic(clamp01((g.t - 400 - i * 480) / 520));
+  // S4 (Market-Standard Visual Audit): the cold open's build keys on the RUN
+  // clock — the five columns land once, in the opening choreography, and
+  // NEVER replay at the beat seams (the old beat-local clock re-faded the
+  // whole plate at every boundary of the three-beat run).
+  const appear = (i: number) => easeOutCubic(clamp01((g.sceneT - 400 - i * 480) / 520));
+  // the fee example the film already wrote for the $50,000 card — routed
+  // into the plate it belongs to (S3): the direct-fee column carries the
+  // worked arithmetic, the other four carry their line items as mini
+  // ledger rows, and every column carries its own weight bar.
+  const colItems = [
+    ['advisory fees', 'custody & planning'],
+    ['fund expenses', 'performance fees', 'feeder layers'],
+    ['commissions', 'bond markups', 'FX spreads'],
+    ['distribution', 'trailing', 'placement'],
+    ['cash spread', 'credit margin', 'conditions'],
+];
   // the glass plate
   {
-    const rise = slideUp(g.t, 620, 44);
+    const rise = slideUp(g.sceneT, 620, 44);
     ctx.save();
     ctx.translate(0, rise.dy);
     ctx.globalAlpha = rise.a;
@@ -386,6 +493,39 @@ export function invoiceHook(g: SceneCtx): void {
       setFont(ctx, 23, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.85);
       ctx.fillText(['debited', 'deducted', 'embedded', 'received', 'cash & lending'][i], cx + 20, ledgerY + 268);
+      // S3: the interior carries the evidence — the direct-fee column holds
+      // the film's own worked example ($10,000,000 × 0.5% = $50,000/yr, the
+      // hook-50k arithmetic), the other four hold their line items as mini
+      // ledger rows, and every column's weight bar anchors its base.
+      const iy = ledgerY + 112;
+      if (i === 0) {
+        setFont(ctx, 34, 700, FONT_DISPLAY);
+        ctx.fillStyle = PALETTE.goldDisplay;
+        ctx.fillText('$50,000', cx + 20, iy + 28);
+        setFont(ctx, 19, 600, FONT_UI);
+        ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
+        ctx.fillText('a year — at 0.5%', cx + 20, iy + 54);
+        setFont(ctx, 19, 500, FONT_UI);
+        ctx.fillStyle = rgba(PALETTE.inkFaint, 0.9);
+        ctx.fillText('on $10,000,000', cx + 20, iy + 80);
+      } else {
+        (colItems[i] ?? []).slice(0, 3).forEach((it, li) => {
+          const ly = iy + 12 + li * 30;
+          setFont(ctx, 20, 600, FONT_UI);
+          ctx.fillStyle = PALETTE.ink;
+          ctx.fillText(it, cx + 20, ly);
+          ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.55);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx + 20, ly + 10);
+          ctx.lineTo(cx + colW2 - 30, ly + 10);
+          ctx.stroke();
+        });
+      }
+      // the weight bar — the column's own mass line
+      ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.75);
+      roundRect(ctx, cx + 20, ledgerY + 244, colW2 - 54, 5, 2.5);
+      ctx.fill();
       ctx.restore();
     });
     ctx.restore();
@@ -396,7 +536,6 @@ export function invoiceHook(g: SceneCtx): void {
   // THE COUNSELLOR — left, presenting the ledger as it builds
   const hy = H * 0.72;
   const hx = W * 0.16;
-  subjectHalo(ctx, hx, hy - 250, 460, 0.9);
   const pose = Stickman.poseAt(g.t, {
     gesture: g.t > 2600 ? 'present' : 'talkA',
     speaking: g.speaking,
@@ -409,6 +548,12 @@ export function invoiceHook(g: SceneCtx): void {
   });
   const pt = pivotTakeStart('hook-invoice', g.sentenceId, g.sentenceT, g.t, g.sceneT, 150, g.chapterIdx, g.sentenceDurMs);
   const drawn = pt >= 0 ? take(pose, g.t, pt) : pose;
+  // S2: the cold open's presenter POINTS ONTO the relationship P&L — the
+  // declared conviction point holds his presenting arm on the plate's
+  // clearance band while the ledger builds (the machinery shipped and idle;
+  // the frames showed him gesturing beside his panels, never onto them).
+  const plateRect = { x: ledgerX - 30, y: ledgerY - 86, w: ledgerW + 60, h: 420 };
+  subjectHalo(ctx, hx, hy - 250, 460, 0.9, { ...plateRect, groundY: hy });
   drawStickmanV2(ctx, hx, hy, HOST_SCALE * 0.98, g.t, {
     pose: drawn,
     look: 0.75,
@@ -418,6 +563,7 @@ export function invoiceHook(g: SceneCtx): void {
     beatT: g.beatT,
     subject: true,
     hostBody: true,
+    pointAt: { ...plateRect, hand: 'point', strength: 1 },
   }, 11);
   registerFigure('hook-invoice', 'hook-host', 'subject', HOST_SCALE * 0.98, g.H, true);
   declareHostContact('invoice-host');
@@ -511,17 +657,40 @@ export function statPlate(g: SceneCtx): void {
   if (g.t > 850 && g.t < 1800) {
     impactRing(ctx, cx + 200, cy + 200, g.t, 850, 190, 1.2, PALETTE.gold);
   }
-  // the side note — the arithmetic caveat (the script's discipline)
+  // S5 (Market-Standard Visual Audit): the arithmetic caveat — the film's
+  // own discipline beat — moves UNDER the vault card, into its own clear
+  // band above the caption zone. The old slot (cx+cw+60) ran the note into
+  // the figure's head zone at exactly the moment the film was being most
+  // careful about arithmetic.
   if (note) {
-    setFont(ctx, 27, 500, FONT_UI);
-    ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-    wrapText(ctx, note, W * 0.3, 27, 500).slice(0, 3).forEach((ln, i) => {
-      ctx.fillText(ln, cx + cw + 60, cy + 120 + i * 38);
-    });
-    registerText('stat-note', cx + cw + 60, cy + 90, W * 0.3, 120);
+    const a = easeOutCubic(clamp01((g.t - 1100) / 600));
+    if (a > 0) {
+      ctx.save();
+      ctx.globalAlpha = a;
+      setFont(ctx, 27, 500, FONT_UI);
+      ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
+      wrapText(ctx, note, cw - 80, 27, 500).slice(0, 2).forEach((ln, i) => {
+        ctx.fillText(ln, cx + 36, cy + ch + 46 + i * 38);
+      });
+      ctx.restore();
+      // registered as plain content, NOT registerText: the cardPad assert
+      // models reading text that lives INSIDE a card() plate (min 14px
+      // bottom padding) — this caveat is a standalone band BELOW the vault
+      // card, so the in-plate rule does not model it. The rect still joins
+      // every pill/fixed/edge/caption-clearance check.
+      registerRect('stat-note', cx + 36, cy + ch + 20, cw - 80, 100);
+    }
   }
-  // the Counsellor presents right
-  suiteHostSmall(g, W * 0.855, 'present', H * 0.665, 1.55, { look: -0.6 });
+  // S1+S2 (Market-Standard Visual Audit): the Counsellor steps INSIDE the
+  // frame beside the vault card and his palm RESTS ON the card's edge — the
+  // held-object verb the prop ledger sanctions (the statCards perch
+  // pattern). The old staging parked him at W*0.855, half off-frame, with
+  // the note text running into his head.
+  suiteHostSmall(g, cx + cw + 130, 'present', H * 0.665, 1.55, {
+    look: -0.75,
+    contact: { x: cx + cw, y: cy + ch * 0.55, hand: 'palm' },
+    dataRect: { x: cx, y: cy, w: cw, h: ch },
+  });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -823,13 +992,29 @@ export function endScreen(g: SceneCtx): void {
   ctx.translate(0, pop.dy);
   ctx.globalAlpha = pop.a;
   card(ctx, cardX, cardY, cardW, cardH, { r: 22, glow: rgba(PALETTE.gold, 0.18) });
-  drawK3D(ctx, cardX + cardW - 90, cardY + 110, 66, easeOutCubic(clamp01(g.t / 800)), g.t, false, Math.min(1, g.t / 2200));
+  // S6 (Market-Standard Visual Audit): the seal is the brand — parking it on
+  // the card's own text was the one place it should never sit (the gold ring
+  // rode directly behind the teaser title's words). It re-homes to the
+  // card's lower-right as the banknote seal: the brand mark, clear of every
+  // text line by construction (the title block clamps to three lines and
+  // auto-shrinks to keep the seal zone text-free).
+  drawK3D(ctx, cardX + cardW - 86, cardY + cardH - 96, 48, easeOutCubic(clamp01(g.t / 800)), g.t, false, Math.min(1, g.t / 2200));
   kickText(ctx, 'NEXT WEEK', cardX + 36, cardY + 74, { size: 30, fill: PALETTE.goldInk, spacing: 6 });
-  setFont(ctx, 40, 700, FONT_DISPLAY);
-  ctx.fillStyle = PALETTE.ink;
-  wrapText(ctx, g.nextVideoTitle, cardW - 80, 40, 700).slice(0, 4).forEach((ln, i) => {
-    ctx.fillText(ln, cardX + 38, cardY + 150 + i * 52);
-  });
+  // the teaser title — auto-shrink to three wrapped lines (the seal's zone
+  // below stays text-free at every title length)
+  {
+    let size = 40;
+    let lines = wrapText(ctx, g.nextVideoTitle, cardW - 80, size, 700);
+    while (lines.length > 3 && size > 30) {
+      size -= 2;
+      lines = wrapText(ctx, g.nextVideoTitle, cardW - 80, size, 700);
+    }
+    setFont(ctx, size, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.ink;
+    lines.slice(0, 3).forEach((ln, i) => {
+      ctx.fillText(ln, cardX + 38, cardY + 150 + i * (size + 12));
+    });
+  }
   ctx.restore();
   registerRect('end-card', cardX, cardY, cardW, cardH);
   registerHeroObject('end-card', 'end-card', cardW, cardH, W, H);

@@ -14,11 +14,20 @@ import { lineChart } from './charts';
 import { wrapText } from './charts';
 import { registerRect, registerText, registerPill } from './collision';
 import { registerHeroObject } from './composition';
-import { Stickman, POSES } from './stickman';
+import { Stickman, walkIn } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { hostScaleRig } from './scale-law';
 
 type Tone = 'up' | 'down' | 'gold' | 'neutral';
+
+// S1 (Market-Standard Visual Audit): the Suite's ONE stage line — the side
+// hosts stand on the same floor plane as the editorial host, one step
+// deeper in the room (HOST_GROUND − the depth step). The old per-scene
+// H*0.70–0.72 grounds planted the side hosts ~60px lower — straight into
+// the caption pill's band once their staging came inside the frame; one
+// room reads one floor, and the shadow tails clear the two-row pill under
+// the worst certified camera.
+const SUITE_STAGE = 1080 * 0.64 + 8;
 
 // ── THE AUDIT KIT ────────────────────────────────────────────────────────────
 
@@ -49,7 +58,10 @@ function titleRow(
   registerText('scene-title', x, bottom, Math.min(maxW, ctx.measureText(title).width + 10), 62);
   declareOnScreenHeadline(title);
   bottom += 46;
-  goldRule(ctx, x, bottom - 6, 120, clamp01(g.t / 600), { h: 4 });
+  // S4: the rule wipes once per RUN (the scene clock), not once per beat —
+  // single-beat scenes are unchanged (sceneT == beatT there), multi-beat
+  // scenes stop re-wiping the divider at every seam.
+  goldRule(ctx, x, bottom - 6, 120, clamp01(g.sceneT / 600), { h: 4 });
   if (source) {
     setFont(ctx, 23, 500, FONT_UI);
     ctx.fillStyle = rgba(PALETTE.inkFaint, 0.85);
@@ -109,14 +121,29 @@ function ledgerRow(
   registerRect(`row:${label.slice(0, 12)}`, x, y, w, h);
 }
 
-/** The suite side-host (a light copy so this file owns its staging). */
+/** The suite side-host (a light copy so this file owns its staging).
+ *  S1+S2 (Market-Standard Visual Audit): the Suite's edge-anchored staging
+ *  put the presenter in the doorway of his own film (the body cut by the
+ *  frame edge) and the contact machinery — armIk, pointAt, the clearance
+ *  band — shipped and idle. auditHost now stages the S1 law (the presenter
+ *  fully inside the frame with air around the gesture — call sites derive x
+ *  from the panel's edge, never from W-170) and wires the S2 verbs: the
+ *  contact/pointAt solve lands the near hand ON the panel's 40-60px
+ *  clearance band while the figure keeps talking. The entrance is a real
+ *  walk-in (the motion vocabulary the rig certifies), keyed to the scene
+ *  clock so the arrival happens ONCE per scene. */
 function auditHost(
   g: SceneCtx,
   x: number,
   gesture: string,
   groundY: number,
   rig: number,
-  opts: { look?: number; contact?: { x: number; y: number; hand?: 'palm' | 'point' | 'fist'; easeAt?: number } } = {}
+  opts: {
+    look?: number;
+    contact?: { x: number; y: number; hand?: 'palm' | 'point' | 'fist'; easeAt?: number };
+    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; strength?: number };
+    dataRect?: { x: number; y: number; w: number; h: number };
+  } = {}
 ): void {
   const ctx = g.ctx;
   const seed = (hash01(g.t / 1000 + x) * 13) | 0;
@@ -131,15 +158,29 @@ function auditHost(
     wordTimes: g.wordTimes,
     words: g.wordTexts,
   });
-  subjectHalo(ctx, x, groundY - 240 * (rig / 2.6), 400, 0.8);
-  drawStickmanV2(ctx, x, groundY, rig, g.t, {
-    pose,
+  subjectHalo(ctx, x, groundY - 240 * (rig / 2.6), 400, 0.8, opts.dataRect ? { ...opts.dataRect, groundY } : undefined);
+  // the walk-in — the presenter arrives ONCE per scene (scene clock), then
+  // holds his contact verb; during the walk the pose rides the stride
+  let drawX = x;
+  let walkPhase: number | undefined;
+  let drawn = pose;
+  const walkMs = 950;
+  if (g.sceneT < walkMs) {
+    const w = walkIn(g.sceneT, x + 190, x, walkMs, pose, rig, 9);
+    drawX = w.x;
+    drawn = w.pose;
+    if (w.walking) walkPhase = w.phase;
+  }
+  drawStickmanV2(ctx, drawX, groundY, rig, g.t, {
+    pose: drawn,
     look: opts.look ?? 0.1,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
     contact: opts.contact,
+    pointAt: opts.pointAt,
+    walkPhase,
     subject: tier === 'subject',
   }, 9);
   if (tier === 'subject') {
@@ -161,7 +202,11 @@ export function ledgerBuild(g: SceneCtx): void {
   const cols = (s.columns as Array<{ label: string; sub: string; tone?: Tone }>) ?? [];
   const n = Math.max(1, cols.length);
   const gap = 18;
-  const cw = (W - 220 - gap * (n - 1)) / n;
+  // S1: the column band holds the camera-safe width so the presenter stands
+  // inside the frame at its edge (the old W-190 anchor overlapped the fifth
+  // column AND the frame edge)
+  const bandW = Math.min(W - 220, W * 0.56);
+  const cw = (bandW - gap * (n - 1)) / n;
   const y0 = bottom + 26;
   const chh = 330;
   cols.forEach((c, i) => {
@@ -202,9 +247,14 @@ export function ledgerBuild(g: SceneCtx): void {
     ctx.restore();
     registerRect(`ledger-col-${i}`, cx, y0, cw, chh);
   });
-  registerHeroObject(String(s.sceneKey ?? 'ledger'), 'ledger-cols', W - 220, chh, W, H);
-  // the counsellor walks the columns' edge
-  auditHost(g, W - 190, 'present', H * 0.70, 1.5, { look: -0.75 });
+  const ledgerRect = { x: 110, y: y0, w: bandW, h: chh };
+  registerHeroObject(String(s.sceneKey ?? 'ledger'), 'ledger-cols', bandW, chh, W, H);
+  // the counsellor walks the columns' edge — pointing ONTO the plate
+  auditHost(g, 110 + bandW + 240, 'present', SUITE_STAGE, 1.5, {
+    look: -0.75,
+    pointAt: { ...ledgerRect, hand: 'point', strength: 1 },
+    dataRect: ledgerRect,
+  });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -280,38 +330,59 @@ export function costStack(g: SceneCtx): void {
   auditBg(g, { strength: 0.88 });
   titleRow(g, (s.title as string) ?? 'The five layers', { kicker: 'ask for them separately', source: s.source as string });
 
+  // S1 (Market-Standard Visual Audit): the rows narrow to the editorial
+  // column so the presenter can STAND INSIDE the frame beside them — the
+  // old W-170 edge anchor parked him in the doorway of his own film.
   const layers = (s.layers as Array<{ label: string; sub: string; tone?: Tone }>) ?? [];
   const x = 150;
-  const w = W * 0.52;
+  const w = W * 0.44;
   const rowH = Math.min(96, (H * 0.56) / Math.max(1, layers.length));
   const y0 = H * 0.235;
   layers.forEach((l, i) => {
-    const a = easeOutCubic(clamp01((g.t - 300 - i * 300) / 500));
+    // S4 (Market-Standard Visual Audit): the build is CONTINUOUS across the
+    // scene run — the rows already introduced stand (the scene clock never
+    // resets), and each beat's own new row enters on the beat clock, once.
+    // The old beat-local entrance replayed the whole build at every seam.
+    const a = i < layers.length - 1
+      ? clamp01(g.sceneT / 320)
+      : easeOutCubic(clamp01((g.beatT - 320) / 500));
     const tone: Tone = l.tone ?? (i === layers.length - 1 ? 'gold' : 'neutral');
     ledgerRow(g, x, y0 + i * (rowH + 12), w, rowH, l.label, String(i + 1).padStart(2, '0'), tone, a, { sub: l.sub });
   });
-  registerHeroObject(String(s.sceneKey ?? 'stack'), 'cost-stack', w, layers.length * (rowH + 12), W, H);
-  // the side rule: recurring vs one-off
+  const stackH = layers.length * (rowH + 12);
+  registerHeroObject(String(s.sceneKey ?? 'stack'), 'cost-stack', w, stackH, W, H);
+  const rowsRect = { x, y: y0, w, h: stackH };
+  // the side rule: recurring vs one-off — re-homed to the annotation column
+  // above the presenter (the old x+w+70 slot is the presenter's own stage
+  // now), entering ONCE on the run clock.
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 1500) / 600));
+    const a = easeOutCubic(clamp01((g.sceneT - 1500) / 600));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
-      const nx = x + w + 70;
-      const ny = y0 + 30;
-      card(ctx, nx, ny, W * 0.24, 190, { r: 16, glow: rgba(PALETTE.gold, 0.1) });
+      const nx = W * 0.655;
+      const ny = 150;
+      card(ctx, nx, ny, W * 0.224, 190, { r: 16, glow: rgba(PALETTE.gold, 0.1) });
       kickText(ctx, 'KEEP SEPARATE', nx + 28, ny + 56, { size: 24, fill: PALETTE.goldInk, spacing: 4 });
       setFont(ctx, 25, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
-      wrapText(ctx, note, W * 0.24 - 60, 25, 600).slice(0, 4).forEach((ln, li) => {
+      wrapText(ctx, note, W * 0.224 - 60, 25, 600).slice(0, 4).forEach((ln, li) => {
         ctx.fillText(ln, nx + 28, ny + 100 + li * 30);
       });
       ctx.restore();
-      registerRect('stack-note', nx, ny, W * 0.24, 190);
+      registerRect('stack-note', nx, ny, W * 0.224, 190);
     }
   }
-  auditHost(g, W - 170, 'pointR', H * 0.72, 1.45, { look: -0.85 });
+  // S2: the presenter stands at his column's edge and POINTS ONTO the stack
+  // — the fingertip parks in the panel's 40-60px clearance band while he
+  // talks (armIk, the built-and-idle contact machinery). The +205 anchor
+  // puts the clearance point inside the arm's honest reach.
+  auditHost(g, x + w + 205, 'pointR', SUITE_STAGE, 1.5, {
+    look: -0.85,
+    pointAt: { ...rowsRect, hand: 'point', strength: 1 },
+    dataRect: rowsRect,
+  });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -402,13 +473,16 @@ export function auditSpine(g: SceneCtx): void {
   const tests = (s.tests as Array<{ n: string; label: string; sub?: string }>) ?? [];
   const focus = (s.focus as number) ?? -1;
   const y0 = H * 0.245;
+  // S1: the spine narrows to its editorial column — the presenter stands
+  // INSIDE the frame at the column's edge (the old W-175 anchor clipped him).
+  const colW = W * 0.44;
   const rowH = Math.min(102, (H * 0.55) / Math.max(1, tests.length));
   tests.forEach((t, i) => {
     const a = easeOutCubic(clamp01((g.t - 300 - i * 260) / 500));
     if (a <= 0) return;
     const active = i === focus - 1;
     const x = 130;
-    const w = W * 0.52;
+    const w = colW;
     const y = y0 + i * (rowH + 12);
     ctx.save();
     ctx.globalAlpha = a;
@@ -437,13 +511,15 @@ export function auditSpine(g: SceneCtx): void {
     ctx.restore();
     registerRect(`spine-${i}`, x, y, w, rowH);
   });
-  registerHeroObject(String(s.sceneKey ?? 'spine'), 'audit-spine', W * 0.52, tests.length * (rowH + 12), W, H);
-  // the decision brief chip — the spine's promise
+  registerHeroObject(String(s.sceneKey ?? 'spine'), 'audit-spine', colW, tests.length * (rowH + 12), W, H);
+  const spineRect = { x: 130, y: y0, w: colW, h: tests.length * (rowH + 12) };
+  // the decision brief chip — the spine's promise (annotation column, above
+  // the presenter's head band)
   const brief = s.brief as string | undefined;
   if (brief) {
     const a = easeOutCubic(clamp01((g.t - 1600) / 600));
     if (a > 0) {
-      chip(ctx, brief, W * 0.52 + 210, y0 + 40, {
+      chip(ctx, brief, 130 + colW + 110, 150, {
         bg: rgba(PALETTE.card, 0.85),
         fg: PALETTE.goldInk,
         border: rgba(PALETTE.gold, 0.7),
@@ -452,7 +528,12 @@ export function auditSpine(g: SceneCtx): void {
       });
     }
   }
-  auditHost(g, W - 175, 'present', H * 0.71, 1.5, { look: -0.8 });
+  // S2: the presenter points ONTO the spine while it builds
+  auditHost(g, 130 + colW + 250, 'present', SUITE_STAGE, 1.5, {
+    look: -0.8,
+    pointAt: { ...spineRect, hand: 'point', strength: 1 },
+    dataRect: spineRect,
+  });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -536,8 +617,10 @@ export function checklistPlate(g: SceneCtx): void {
   titleRow(g, (s.title as string) ?? 'The fee base', { kicker: 'ask each one, in writing' });
 
   const items = (s.items as string[]) ?? [];
+  // S1: the checklist narrows to its editorial column — the presenter stands
+  // inside the frame beside it (the old W-180 anchor clipped him)
   const x = 170;
-  const w = W * 0.56;
+  const w = W * 0.44;
   const y0 = H * 0.245;
   const rowH = Math.min(88, (H * 0.55) / Math.max(1, items.length));
   items.forEach((it, i) => {
@@ -567,7 +650,13 @@ export function checklistPlate(g: SceneCtx): void {
     registerRect(`check-${i}`, x, y, w, rowH);
   });
   registerHeroObject(String(s.sceneKey ?? 'check'), 'checklist', w, items.length * (rowH + 10), W, H);
-  auditHost(g, W - 180, 'pointR', H * 0.72, 1.45, { look: -0.8 });
+  // S2: the presenter's fingertip parks on the checklist's clearance band
+  const checkRect = { x, y: y0, w, h: items.length * (rowH + 10) };
+  auditHost(g, x + w + 200, 'pointR', SUITE_STAGE, 1.45, {
+    look: -0.8,
+    pointAt: { ...checkRect, hand: 'point', strength: 1 },
+    dataRect: checkRect,
+  });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -581,14 +670,21 @@ export function moneyFlow(g: SceneCtx): void {
   auditBg(g, { strength: 0.9 });
   titleRow(g, (s.title as string) ?? 'Follow the money', { kicker: 'who gets paid if you say yes', source: s.source as string });
 
+  // S7 (Market-Standard Visual Audit): the chain lays out inside the
+  // camera-safe band — the old full-width row put the last node (YOU) under
+  // the chapter truck, half off-frame at the push peak. Cards narrow to 250
+  // and the row starts at 170: at the certified camera worst case
+  // (truck 90 + drift 52 + reframe 18 at scale ≤ 1.12) every card holds
+  // ~30px of frame-edge margin at every sample of the beat.
   const nodes = (s.nodes as Array<{ label: string; sub?: string; tone?: Tone }>) ?? [];
   const y = H * 0.42;
   const ndW = 250;
-  const gap = (W - 220 - ndW * nodes.length) / Math.max(1, nodes.length - 1);
+  const gap = nodes.length > 1 ? 110 : 0;
+  const nodeRects: Array<{ x: number; y: number; w: number; h: number; a: number }> = [];
   nodes.forEach((nd, i) => {
     const a = easeOutCubic(clamp01((g.t - 340 - i * 420) / 520));
-    if (a <= 0) return;
-    const nx = 110 + i * (ndW + gap);
+    if (a <= 0) { nodeRects.push({ x: 0, y: 0, w: 0, h: 0, a: 0 }); return; }
+    const nx = 170 + i * (ndW + gap);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 22);
@@ -607,27 +703,66 @@ export function moneyFlow(g: SceneCtx): void {
     }
     ctx.restore();
     registerRect(`flow-${i}`, nx, y - 80, ndW, 160);
-    // the coin travels to the next node as this one lands
-    if (i < nodes.length - 1) {
-      const coinA = clamp01((g.t - 340 - i * 420 - 300) / 420);
-      if (coinA > 0 && coinA < 1) {
-        const cx0 = nx + ndW;
-        const cx1 = nx + ndW + gap;
-        const cxp = cx0 + (cx1 - cx0) * coinA;
-        ctx.save();
-        ctx.globalAlpha = Math.sin(coinA * Math.PI) * 0.9;
-        ctx.fillStyle = PALETTE.goldDisplay;
-        ctx.beginPath();
-        ctx.arc(cxp, y - 10 - Math.sin(coinA * Math.PI) * 34, 13, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = PALETTE.goldDeep;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
+    nodeRects.push({ x: nx, y: y - 80, w: ndW, h: 160, a });
   });
-  registerHeroObject(String(s.sceneKey ?? 'flow'), 'money-flow', W - 220, 160, W, H);
+  // S3 (Market-Standard Visual Audit): the four node cards floated with NO
+  // connectors and no flow — the film's whole point is the chain. One
+  // persistent gold rail per gap (under-shadow + rail + receiving chevron)
+  // and a continuous coin flow riding it: the money visibly TRAVELS bank →
+  // fund → trade → you for the life of the scene, not a 420ms blip.
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const a0 = nodeRects[i]?.a ?? 0;
+    const a1 = nodeRects[i + 1]?.a ?? 0;
+    const ra = Math.min(a0, a1);
+    if (ra <= 0.01) continue;
+    const gx0 = 170 + i * (ndW + gap) + ndW + 4;
+    const gx1 = gx0 + gap - 8;
+    const ry = y - 10;
+    ctx.save();
+    ctx.globalAlpha = ra;
+    // under-shadow, then the rail
+    ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.5);
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(gx0, ry + 2.5); ctx.lineTo(gx1 - 10, ry + 2.5); ctx.stroke();
+    ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.85);
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(gx0, ry); ctx.lineTo(gx1 - 10, ry); ctx.stroke();
+    // the receiving chevron
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(gx1 - 16, ry - 9);
+    ctx.lineTo(gx1 - 4, ry);
+    ctx.lineTo(gx1 - 16, ry + 9);
+    ctx.stroke();
+    ctx.restore();
+    // the traveling coins — two per rail, phase-locked, scrub-safe
+    for (let c = 0; c < 2; c++) {
+      const ph = ((g.t / 1500 + i * 0.37 + c * 0.5) % 1 + 1) % 1;
+      const cxp = gx0 + (gx1 - 12 - gx0) * ph;
+      const cyp = ry - 2 - Math.sin(ph * Math.PI) * 16;
+      ctx.save();
+      ctx.globalAlpha = ra * Math.sin(ph * Math.PI) * 0.95;
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.beginPath();
+      ctx.arc(cxp, cyp, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.goldDeep;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  registerHeroObject(String(s.sceneKey ?? 'flow'), 'money-flow', nodes.length * ndW + Math.max(0, nodes.length - 1) * gap, 160, W, H);
+  const flowRect = { x: 170, y: y - 80, w: nodes.length * ndW + Math.max(0, nodes.length - 1) * gap, h: 160 };
+  // S2: the presenter walks in and POINTS ONTO the chain's last node — the
+  // recommendation lands where he is pointing
+  if (nodes.length) {
+    auditHost(g, flowRect.x + flowRect.w + 78, 'pointR', SUITE_STAGE, 1.5, {
+      look: -0.85,
+      pointAt: { ...flowRect, hand: 'point', strength: 1 },
+      dataRect: flowRect,
+    });
+  }
   // the two-level question chip
   const q = s.question as string | undefined;
   if (q) {
@@ -1277,7 +1412,9 @@ export function trendBars(g: SceneCtx): void {
       registerRect('trend-note', nx, H * 0.28, W * 0.22, 210);
     }
   }
-  auditHost(g, W - 165, 'present', H * 0.72, 1.4, { look: -0.85 });
+  // S9: the key light lands on the trend panel — the halo carries the rect
+  const trendRect = { x: chartX, y: H * 0.24, w: chartW + 120, h: baseY - H * 0.24 };
+  auditHost(g, W - 165, 'present', SUITE_STAGE, 1.4, { look: -0.85, dataRect: trendRect });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1601,7 +1738,9 @@ export function renewalBrief(g: SceneCtx): void {
     registerRect(`brief-${i}`, cx, cy, cw, chh);
   });
   registerHeroObject(String(s.sceneKey ?? 'brief'), 'renewal-brief', W * 0.56, Math.ceil(items.length / cols) * (chh + 20), W, H);
-  auditHost(g, W - 175, 'present', H * 0.72, 1.5, { look: -0.8 });
+  // S9: the halo carries the brief panel — the light lands on the data
+  const briefRect = { x: 130, y: H * 0.245, w: W * 0.56, h: Math.ceil(items.length / cols) * (chh + 20) };
+  auditHost(g, W - 175, 'present', SUITE_STAGE, 1.5, { look: -0.8, dataRect: briefRect });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1615,12 +1754,21 @@ export function fourDoors(g: SceneCtx): void {
   auditBg(g, { strength: 0.9 });
   titleRow(g, (s.title as string) ?? 'One of four decisions', { kicker: 'the renewal meeting' });
 
+  // S7 (Market-Standard Visual Audit): the four doors lay out CENTERED in
+  // the camera-safe band — the old full-width row (110..1810) put REPLACE
+  // under the entry whip and the tripod push, clipped at the frame edge on
+  // the film's payoff beat. Centered at 350px doors, the row holds ≥90px of
+  // edge margin at every certified camera state, and the chapter pullback
+  // now reveals breathing room instead of a crop.
   const doors = (s.doors as Array<{ label: string; because: string; tone: Tone }>) ?? [];
-  const dw = (W - 220 - 18 * (doors.length - 1)) / Math.max(1, doors.length);
+  const dw = 350;
+  const dgap = 18;
+  const rowW = doors.length * dw + Math.max(0, doors.length - 1) * dgap;
+  const dx0 = (W - rowW) / 2;
   doors.forEach((d, i) => {
     const a = easeOutCubic(clamp01((g.t - 360 - i * 340) / 540));
     if (a <= 0) return;
-    const dx = 110 + i * (dw + 18);
+    const dx = dx0 + i * (dw + dgap);
     const dy = H * 0.27;
     const dh = 330;
     ctx.save();
@@ -1655,7 +1803,7 @@ export function fourDoors(g: SceneCtx): void {
     ctx.restore();
     registerRect(`door-${i}`, dx, dy, dw, dh);
   });
-  registerHeroObject(String(s.sceneKey ?? 'doors'), 'four-doors', W - 220, 330, W, H);
+  registerHeroObject(String(s.sceneKey ?? 'doors'), 'four-doors', rowW, 330, W, H);
   if (g.t > 1900) microShake(g.t, 1900, 7);
   const note = s.note as string | undefined;
   if (note) {
@@ -1709,7 +1857,6 @@ export function suiteJourney(g: SceneCtx): void {
 }
 
 // silence the unused-import lint while keeping the kit available
-void POSES;
 void landPulse;
 void easeInOutSine;
 void registerPill;

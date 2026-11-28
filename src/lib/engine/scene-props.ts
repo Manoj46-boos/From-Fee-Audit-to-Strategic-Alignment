@@ -20,7 +20,8 @@ import { SCRIPT } from './script-data';
  */
 export const SCENE_PROPS: Record<string, string[]> = {
   host: ['stage', 'gesture', 'expression', 'entrance', 'headline', 'sub',
-         'kicker', 'ribbon', 'chip', 'lookRight', 'lookLeft', 'walkMs', 'prop'],
+         'kicker', 'ribbon', 'chip', 'lookRight', 'lookLeft', 'walkMs', 'prop',
+         'stageStyle', 'satchel', 'cardValue', 'cardLabel'],
   invoiceHook: ['opening'],
   statPlate: ['big', 'label', 'tag', 'tone', 'note'],
   bigLine: ['lines', 'dotPayoff'],
@@ -217,11 +218,14 @@ export const PROP_LEDGER: Record<string, string[]> = {
   // presenter ON the road through data chapters — journey charts, the
   // pump/gauge/datacenter field trips, the portfolio splits. NOT the
   // statement/presenting stagings (chartTwin, pieChart) and not the
-  // closing talk-to-camera scenes.
+  // closing talk-to-camera scenes. S8 (Market-Standard Visual Audit): the
+  // Suite's data-chapter chapter walk-ins join the ledger (c2-open,
+  // c3-open, c4-open — the audit chapters' openers; the decision chapter's
+  // opener stays clean, the closing act sheds the road prop).
   satchel: [
     'chartJourney', 'gasPump', 'recessionGauge', 'aiDatacenter',
     'fundSplit', 'barsCompare', 'oddsSpread', 'dotGrid', 'magChips',
-    'statCards',
+    'statCards', 'c2-open', 'c3-open', 'c4-open',
   ],
   // commuter capital — WORK chapters only (the audit's frame-05 defect:
   // "a commuter prop in a boardroom moment")
@@ -233,8 +237,11 @@ export const PROP_LEDGER: Record<string, string[]> = {
   // P2 (Verdict report — CARRIED-PROP VERBS): the host holds a stat card's
   // edge (the statCards perch) and balances a coin stack on his palm (the
   // dotGrid counting beat) — silhouette events, ledger-governed.
-  holdCard: ['statCards'],
-  coinStack: ['dotGrid'],
+  // S8 (Market-Standard Visual Audit): the Suite joins the ledger — the
+  // fee card in hand on the "what the fee might buy" beat, the coin stack
+  // on the retention-discount arithmetic (c7-save).
+  holdCard: ['statCards', 'hook-value'],
+  coinStack: ['dotGrid', 'c7-save'],
 };
 
 export interface PropUsage {

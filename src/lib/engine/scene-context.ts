@@ -16,8 +16,18 @@ export interface SceneCtx {
    *  re-splits long runs into new groups whose gt resets by design (camera,
    *  exit, bokeh machinery) — entrance alphas keyed to the group clock
    *  replayed the host's fade mid-scene at every such seam. The scene clock
-   *  never resets inside the run: a character arrives ONCE per scene. */
+   *  never resets inside the run: a character arrives ONCE per scene.
+   *  S4 (Market-Standard Visual Audit): THE BUILD CLOCK — the multi-beat
+   *  scenes' builds key on this clock with a run-scaled schedule, so the
+   *  build is continuous across beats (one row per beat, zero resets). */
   sceneT: number;
+  /** S4 (Market-Standard Visual Audit): the sceneKey run's total duration
+   *  (ms) — the run-scaled build schedules derive from it. */
+  sceneDur: number;
+  /** S10 (Market-Standard Visual Audit): the current beat's duration (ms) —
+   *  the host body-event scheduler keys on it (a beat over the static
+   *  budget gets its mid-beat reposition at the 52% seam). */
+  beatDurMs: number;
   /** scene group duration ms */
   d: number;
   /** scene group progress 0..1 */
@@ -118,7 +128,15 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // engine clocks, new scenes, Suite amplitudes.
   'hook-50k': { atFrac: 0.34, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.paradox, px: 350, py: 550 },
   'c3-flow': { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 1420, py: 560 },
-  'c7-doors': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 500, py: 560 },
+  // S7 (Market-Standard Visual Audit): the four-decision moment's push used
+  // the film's near-max amplitude (0.32) pivoting at x=500 — at the peak it
+  // swung the centered payoff row ~160px past the frame edge, cropping
+  // REPLACE mid-card (a retention bug on the film's payoff beat; the guard's
+  // exact-camera pass exempts reaction windows, so the content clip slipped
+  // every sweep). The push now leans INTO the decision row, centered on it
+  // (px 960, py 470 — the doors' own band) at 0.20: the held beat reads, and
+  // every option holds ≥70px of frame-edge margin at the peak.
+  'c7-doors': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: 0.20, px: 960, py: 470 },
 };
 
 /**
