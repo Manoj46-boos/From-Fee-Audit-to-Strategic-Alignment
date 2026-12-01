@@ -1807,3 +1807,29 @@ export function sceneTitle(
   // variant 2: no underline — type only
   ctx.restore();
 }
+
+/**
+ * U1c (Counsellor fix pack — SOURCE LINES LEAVE CAMERA SPACE): the film's
+ * research-discipline layer (the per-scene source line) drew INSIDE camera
+ * space, right-anchored at W−110 — the moneyFlow chapter's ±180px truck
+ * pushed it past the frame edge and clipped it mid-word. The source now
+ * draws in SCREEN space (identity transform, like the watermark), at 26px
+ * — above the 23px sub-floor the audit convicted (D1) — in inkSoft (6.8:1
+ * on navy, not inkFaint's 3.2:1). One helper, every data scene fixed at
+ * once. Deterministic; registered as screen-space reading text so the
+ * guard keeps tracking it.
+ */
+export function drawScreenSource(ctx: CanvasRenderingContext2D, source: string | undefined): void {
+  if (!source) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  setFont(ctx, 26, 500, FONT_UI);
+  ctx.fillStyle = rgba(PALETTE.inkSoft, 0.85);
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  const txt = `Source: ${source}`;
+  const tw = Math.min(ctx.measureText(txt).width, 1660);
+  ctx.fillText(txt, 1810, 1014, 1660);
+  registerText('source-tag', 1810 - tw, 1014 - 26, tw, 34, true);
+  ctx.restore();
+}

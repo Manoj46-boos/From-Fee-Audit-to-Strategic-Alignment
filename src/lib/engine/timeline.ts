@@ -71,7 +71,9 @@ const BEAT_LEAD_IN = 70;
 // v2 (PATCH 8): 1250ms hid the host while the next VO had already started —
 // words with no face. 900ms + the built-in 380ms fade keeps the pace up and
 // the presenter visible sooner.
-const CHAPTER_CARD_DUR = 900;
+// U5c (Counsellor fix pack): 900ms was too short to parse kicker+title+rail
+// (the audit's D8) — the vault plate now holds 1.3s.
+const CHAPTER_CARD_DUR = 1300;
 const END_SCREEN_HOLD = 6500;
 
 /**
@@ -89,11 +91,14 @@ export function gapAfter(sentence: string): number {
     gap += 90; // clause: half a beat
   }
   // dramatic landings: the lines the script built for payoff
+  // U5b (Counsellor fix pack): the dramatic bonus halves (+240 → +120) —
+  // the beats stay marked, ~35–45s of dead air leaves the film with zero
+  // content loss (the audit's own lever).
   if (
     /[.!?]$/.test(s) &&
     /\b(decision|default|invoice|rounding|benchmark|purity|strategy|fails|rounded|earn|carefully|job)\b/i.test(s)
   ) {
-    gap += 240;
+    gap += 120;
   }
   return gap;
 }
@@ -192,6 +197,18 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
   });
 
   const durationMs = Math.ceil(now + 400); // breathing room
+
+  // U5d (Counsellor fix pack — THE RUNTIME CONTRACT): the render pipeline
+  // itself enforces the market length the research prescribes (12–16 min
+  // for the niche's proven band) instead of discipline-by-memory. A warn,
+  // not an error: the film still renders, but no one can ship a 21-minute
+  // cut past this gate without seeing the flag in the build log.
+  if (durationMs > 16 * 60_000) {
+    console.warn(
+      `[timeline] RUNTIME CONTRACT: ${(durationMs / 60000).toFixed(1)} min exceeds the 16-minute market band — ` +
+      'trim script pauses/beats or cut VO lines (see docs/fixpack-rubric.md, U5).'
+    );
+  }
 
   // ── v2 (PATCH 8): export hard-cut + data-moment times for the mixer ──
   // hard cuts = the start of every scene GROUP (consecutive beats sharing a

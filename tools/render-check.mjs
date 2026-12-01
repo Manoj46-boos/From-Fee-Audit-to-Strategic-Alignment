@@ -721,12 +721,21 @@ for (const p of targets) {
   const sc = createCanvas(1080, 1920);
   const off = createCanvas(1920, 1080);
   const spec = specs[1] ?? specs[0];
-  drawShortFrame(sc.getContext('2d'), off, tl, spec, spec.startMs + 12000, OPTS);
-  const shortPct = nearWhitePct(sc);
-  console.log(`  [metric] Shorts frame near-white: ${shortPct.toFixed(1)}% (ceiling ${NEAR_WHITE_CEILING}%)`);
-  if (shortPct > NEAR_WHITE_CEILING) {
-    metricViolations++;
-    console.error(`  !! NEAR-WHITE short-9x16: ${shortPct.toFixed(1)}% > ${NEAR_WHITE_CEILING}% ceiling`);
+  // FIX (Counsellor fix pack, tooling): pickShortMoments keys on the PREVIOUS
+  // film's scene types (divergeK/bigText/statCards/…) — on the Suite script
+  // it returns an empty list and this block crashed (`spec.startMs` of
+  // undefined), which meant the whole --guard sweep died mid-run at HEAD.
+  // The shorts check skips when no Short exists for the current script.
+  if (spec) {
+    drawShortFrame(sc.getContext('2d'), off, tl, spec, spec.startMs + 12000, OPTS);
+    const shortPct = nearWhitePct(sc);
+    console.log(`  [metric] Shorts frame near-white: ${shortPct.toFixed(1)}% (ceiling ${NEAR_WHITE_CEILING}%)`);
+    if (shortPct > NEAR_WHITE_CEILING) {
+      metricViolations++;
+      console.error(`  !! NEAR-WHITE short-9x16: ${shortPct.toFixed(1)}% > ${NEAR_WHITE_CEILING}% ceiling`);
+    }
+  } else {
+    console.log('  [metric] Shorts frame check skipped — pickShortMoments has no cut for this script');
   }
   // stroke + face at feed scale on a host-bearing frame (cold open = the
   // biggest host render; fall back to chartJourney's climber, then any)

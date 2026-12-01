@@ -6,17 +6,18 @@
  * g.s; entrances stagger; every plate registers with the guard.
  */
 
-import { clamp01, easeOutCubic, easeOutQuad, easeInOutSine, hash01, landPulse } from './easing';
+import { clamp01, easeOutCubic, easeOutQuad, easeInOutSine, hash01, hashStr, springTo, landPulse } from './easing';
 import { PALETTE, TONE, card, chip, rgba, roundRect, setFont, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, goldRule, kicker as kickText, toneRoom, deskRule } from './theme';
 import { bokehField, drawK3D, sparkles, impactRing, microShake, depthShift, subjectHalo } from './effects';
-import { SceneCtx, declareOnScreenHeadline } from './scene-context';
+import { SceneCtx, declareOnScreenHeadline, reactionAt } from './scene-context';
 import { lineChart } from './charts';
 import { wrapText } from './charts';
 import { registerRect, registerText, registerPill } from './collision';
 import { registerHeroObject } from './composition';
-import { Stickman, walkIn } from './stickman';
+import { Stickman, POSES, blendPose, walkIn } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { hostScaleRig } from './scale-law';
+import { microPulse, pulseItem } from './micropulse';
 
 type Tone = 'up' | 'down' | 'gold' | 'neutral';
 
@@ -62,14 +63,13 @@ function titleRow(
   // single-beat scenes are unchanged (sceneT == beatT there), multi-beat
   // scenes stop re-wiping the divider at every seam.
   goldRule(ctx, x, bottom - 6, 120, clamp01(g.sceneT / 600), { h: 4 });
-  if (source) {
-    setFont(ctx, 23, 500, FONT_UI);
-    ctx.fillStyle = rgba(PALETTE.inkFaint, 0.85);
-    ctx.textAlign = 'right';
-    ctx.fillText(source, g.W - 110, g.H - 66);
-    ctx.textAlign = 'left';
-    registerText('source-tag', g.W - 110 - 620, g.H - 92, 620, 40);
-  }
+  // U1c (Counsellor fix pack): the inline camera-space source draw is
+  // RETIRED — the director draws the beat's source in SCREEN space via
+  // charts.drawScreenSource after ctx.restore(), so the hero trucks can
+  // never clip it again (the moneyFlow ±180px truck did). The `source`
+  // option stays in the signature for call-site compatibility; the props
+  // carry the string to the director.
+  if (source) void source;
   return bottom + 18;
 }
 
@@ -143,12 +143,15 @@ function auditHost(
     contact?: { x: number; y: number; hand?: 'palm' | 'point' | 'fist'; easeAt?: number };
     pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; strength?: number };
     dataRect?: { x: number; y: number; w: number; h: number };
+    /** F15 (Counsellor fix pack): blend toward a shipped emotion key — the
+     *  reaction close-ups act on the face, not only the arms. */
+    emotion?: { key: string; amp: number };
   } = {}
 ): void {
   const ctx = g.ctx;
   const seed = (hash01(g.t / 1000 + x) * 13) | 0;
   const tier: 'subject' | 'participant' | 'marker' = rig >= 2.0 ? 'subject' : rig >= 1.4 ? 'participant' : 'marker';
-  const pose = Stickman.poseAt(g.t, {
+  let pose = Stickman.poseAt(g.t, {
     gesture,
     speaking: g.speaking,
     seed: 9,
@@ -158,6 +161,10 @@ function auditHost(
     wordTimes: g.wordTimes,
     words: g.wordTexts,
   });
+  if (opts.emotion) {
+    const ek = POSES[opts.emotion.key];
+    if (ek) pose = blendPose(pose, ek, clamp01(opts.emotion.amp));
+  }
   subjectHalo(ctx, x, groundY - 240 * (rig / 2.6), 400, 0.8, opts.dataRect ? { ...opts.dataRect, groundY } : undefined);
   // the walk-in — the presenter arrives ONCE per scene (scene clock), then
   // holds his contact verb; during the walk the pose rides the stride
@@ -174,6 +181,9 @@ function auditHost(
   drawStickmanV2(ctx, drawX, groundY, rig, g.t, {
     pose: drawn,
     look: opts.look ?? 0.1,
+    // F15: the reaction jaw — the emotion key drives the 2x jaw register
+    // the face rig already ships (the gasp/half-smile reads at distance).
+    jaw2x: opts.emotion ? 1 + 0.9 * clamp01(opts.emotion.amp) : 1,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
@@ -274,7 +284,7 @@ export function gapBars(g: SceneCtx): void {
     const a = easeOutCubic(clamp01((g.t - 380 - i * 480) / 560));
     if (a <= 0) return;
     const bx = 110 + i * (barW + W * 0.08);
-    const by = H * 0.27;
+    const by = H * 0.255;
     const tn = TONE(b.tone);
     ctx.save();
     ctx.globalAlpha = a;
@@ -303,6 +313,7 @@ export function gapBars(g: SceneCtx): void {
   });
   registerHeroObject(String(s.sceneKey ?? 'gap'), 'gap-bars', barW * 2 + W * 0.08, 330, W, H);
   // the connecting verdict — the "both true" line between the cards
+  // U2: moved from H*0.695/0.72 into the shared band above the caption zone.
   const verdict = s.verdict as string | undefined;
   if (verdict) {
     const a = easeOutCubic(clamp01((g.t - 1400) / 600));
@@ -312,9 +323,11 @@ export function gapBars(g: SceneCtx): void {
       setFont(ctx, 34, 600, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.textAlign = 'center';
-      ctx.fillText(verdict, W / 2, H * 0.695);
-      goldRule(ctx, W / 2 - 190, H * 0.72, 380, a, { h: 3 });
+      ctx.fillText(verdict, W / 2, 696);
+      goldRule(ctx, W / 2 - 190, 720, 380, a, { h: 3 });
       ctx.restore();
+      setFont(ctx, 34, 600, FONT_DISPLAY);
+      registerRect('gap-verdict', W / 2 - ctx.measureText(verdict).width / 2 - 8, 696 - 34, ctx.measureText(verdict).width + 16, 46);
     }
   }
 }
@@ -334,18 +347,25 @@ export function costStack(g: SceneCtx): void {
   // column so the presenter can STAND INSIDE the frame beside them — the
   // old W-170 edge anchor parked him in the doorway of his own film.
   const layers = (s.layers as Array<{ label: string; sub: string; tone?: Tone }>) ?? [];
+  // U5a: `prevLayers` (from the script) says how many rows the RUN already
+  // showed before this beat — those persist on the scene clock; this beat's
+  // new rows land one per SENTENCE (narration-locked, deterministic).
+  const prevLayers = (s.prevLayers as number | undefined) ?? Math.max(0, layers.length - 1);
+  const sentIdx = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
   const x = 150;
   const w = W * 0.44;
-  const rowH = Math.min(96, (H * 0.56) / Math.max(1, layers.length));
+  // U2: rows clamp so five layers clear the caption band's 40px clearance
+  // law at the certified camera worst case (design end ≤ 700).
+  const rowH = Math.min(74, (H * 0.40) / Math.max(1, layers.length));
   const y0 = H * 0.235;
   layers.forEach((l, i) => {
-    // S4 (Market-Standard Visual Audit): the build is CONTINUOUS across the
-    // scene run — the rows already introduced stand (the scene clock never
-    // resets), and each beat's own new row enters on the beat clock, once.
-    // The old beat-local entrance replayed the whole build at every seam.
-    const a = i < layers.length - 1
-      ? clamp01(g.sceneT / 320)
-      : easeOutCubic(clamp01((g.beatT - 320) / 500));
+    let a: number;
+    if (i < prevLayers) {
+      a = clamp01(g.sceneT / 320);
+    } else {
+      const slot = i - prevLayers;
+      a = sentIdx > slot ? 1 : sentIdx === slot ? easeOutCubic(clamp01((g.sentenceT ?? 0) / 500)) : 0;
+    }
     const tone: Tone = l.tone ?? (i === layers.length - 1 ? 'gold' : 'neutral');
     ledgerRow(g, x, y0 + i * (rowH + 12), w, rowH, l.label, String(i + 1).padStart(2, '0'), tone, a, { sub: l.sub });
   });
@@ -365,24 +385,33 @@ export function costStack(g: SceneCtx): void {
       const ny = 150;
       card(ctx, nx, ny, W * 0.224, 190, { r: 16, glow: rgba(PALETTE.gold, 0.1) });
       kickText(ctx, 'KEEP SEPARATE', nx + 28, ny + 56, { size: 24, fill: PALETTE.goldInk, spacing: 4 });
-      setFont(ctx, 25, 600, FONT_UI);
+      // D1 (Counsellor fix pack): the note was 25px — below the film's own
+      // readability line. 27px, three lines max, same card.
+      setFont(ctx, 27, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
-      wrapText(ctx, note, W * 0.224 - 60, 25, 600).slice(0, 4).forEach((ln, li) => {
-        ctx.fillText(ln, nx + 28, ny + 100 + li * 30);
+      wrapText(ctx, note, W * 0.224 - 60, 27, 600).slice(0, 3).forEach((ln, li) => {
+        ctx.fillText(ln, nx + 28, ny + 100 + li * 34);
       });
       ctx.restore();
       registerRect('stack-note', nx, ny, W * 0.224, 190);
     }
   }
-  // S2: the presenter stands at his column's edge and POINTS ONTO the stack
-  // — the fingertip parks in the panel's 40-60px clearance band while he
-  // talks (armIk, the built-and-idle contact machinery). The +205 anchor
-  // puts the clearance point inside the arm's honest reach.
-  auditHost(g, x + w + 205, 'pointR', SUITE_STAGE, 1.5, {
-    look: -0.85,
-    pointAt: { ...rowsRect, hand: 'point', strength: 1 },
-    dataRect: rowsRect,
-  });
+  // S2 + U3c: the presenter stands at his column's edge and points at the
+  // ROW THE NARRATION IS ON — the newest layer of the beat (the audit's
+  // "at the stack, not the layer" conviction), blending between rows over
+  // ~450ms with the shared spring so the arm sweeps instead of teleporting.
+  {
+    const rowIdx = Math.max(0, layers.length - 1);
+    const targetRow = { x, y: y0 + rowIdx * (rowH + 12), w, h: rowH };
+    const prevIdx = Math.max(0, rowIdx - 1);
+    const prevRow = rowIdx > 0 ? { x, y: y0 + prevIdx * (rowH + 12), w, h: rowH } : null;
+    const pt = pointBlend(targetRow, prevRow, g.beatT);
+    auditHost(g, x + w + 205, 'pointR', SUITE_STAGE, 1.5, {
+      look: -0.85,
+      pointAt: { ...pt, hand: 'point', strength: 1 },
+      dataRect: rowsRect,
+    });
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -437,26 +466,79 @@ export function caseFile(g: SceneCtx): void {
   registerRect('case-folder', fx, fy, fw, fh);
   registerHeroObject(String(s.sceneKey ?? 'case'), 'case-file', fw, fh, W, H);
 
-  // the lesson line
+  // the lesson line — U2: in the shared band above the caption zone (was
+  // fy+fh+92/138, tight against the pill's reach)
   const lesson = s.lesson as string | undefined;
   if (lesson) {
-    const a = easeOutCubic(clamp01((g.t - 1600) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 34, 600, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.textAlign = 'center';
-      wrapText(ctx, lesson, W * 0.8, 34, 600).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, fy + fh + 92 + li * 46);
-      });
-      ctx.restore();
-    }
+    bandNote(g, lesson, { at: 1600, size: 34, display: true, maxW: W * 0.8, fill: PALETTE.ink, weight: 600 });
   }
 }
 
 function ctxOf(g: SceneCtx): CanvasRenderingContext2D {
   return g.ctx;
+}
+
+/**
+ * U2 (Counsellor fix pack — THE BOTTOM-NOTE BAND): every scene's ask /
+ * verdict / note lands in ONE shared band ABOVE the caption zone the pill
+ * owns — two lines max, bottom baseline 756, cleared of the band at
+ * CAPTION_ZONE_TOP − 28 = 772 with margin. The convicted placements sat at
+ * H*0.72–0.83 (777–896), inside the pill's reach. Registered so the
+ * caption-zone guard rule sees it. Deterministic; entry keyed per scene.
+ */
+function bandNote(
+  g: SceneCtx,
+  text: string,
+  opts: { at?: number; size?: number; display?: boolean; maxW?: number; fill?: string; weight?: 400 | 500 | 600 | 700 } = {}
+): void {
+  const a = easeOutCubic(clamp01((g.t - (opts.at ?? 1600)) / 600));
+  if (a <= 0) return;
+  const ctx = g.ctx;
+  const size = opts.size ?? 27;
+  const lineH = Math.round(size * 1.36);
+  const maxW = opts.maxW ?? g.W * 0.68;
+  const font = opts.display ? FONT_DISPLAY : FONT_UI;
+  const lines = wrapText(ctx, text, maxW, size, opts.weight ?? 500).slice(0, 2);
+  if (!lines.length) return;
+  // U2: the band's bottom clears the repo's own 40px caption-clearance law
+  // at the certified camera worst case (reframe scale 1.12 + drift) — the
+  // raw design floor is the pill band minus camera growth.
+  const bottomBase = 696;
+  const y0 = bottomBase - (lines.length - 1) * lineH;
+  ctx.save();
+  ctx.globalAlpha = a;
+  setFont(ctx, size, opts.weight ?? 500, font);
+  ctx.fillStyle = opts.fill ?? rgba(PALETTE.inkFaint, 0.95);
+  ctx.textAlign = 'center';
+  lines.forEach((ln, li) => {
+    ctx.fillText(ln, g.W / 2, y0 + li * lineH);
+  });
+  ctx.restore();
+  setFont(ctx, size, opts.weight ?? 500, font);
+  const tw = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
+  registerRect('band-note', g.W / 2 - tw / 2 - 8, y0 - size, tw + 16, (lines.length - 1) * lineH + size + 10);
+}
+
+/**
+ * U3c (Counsellor fix pack — THE TARGET BLEND): narration-tracked pointing
+ * needs the arm to POP between items without teleporting. Blends the
+ * previous item's center into the current one over ~450ms with the same
+ * closed-form spring the gestures use (springTo) — a pure function of the
+ * slot-local time, so scrub-determinism holds. Pass prev=null on first slot.
+ */
+function pointBlend(
+  cur: { x: number; y: number; w: number; h: number },
+  prev: { x: number; y: number; w: number; h: number } | null,
+  localT: number
+): { x: number; y: number; w: number; h: number } {
+  if (!prev || localT >= 450) return cur;
+  const k = clamp01(springTo(0, 1, localT, 170, 21));
+  return {
+    x: prev.x + (cur.x - prev.x) * k,
+    y: prev.y + (cur.y - prev.y) * k,
+    w: prev.w + (cur.w - prev.w) * k,
+    h: prev.h + (cur.h - prev.h) * k,
+  };
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -472,11 +554,15 @@ export function auditSpine(g: SceneCtx): void {
 
   const tests = (s.tests as Array<{ n: string; label: string; sub?: string }>) ?? [];
   const focus = (s.focus as number) ?? -1;
-  const y0 = H * 0.245;
+  // U2 (Counsellor fix pack): the spine's five rows ended at ~823 — row 05
+  // shipped UNDER the caption pill. The block clamps so the fifth row's
+  // bottom edge clears the caption band's clearance law at the certified
+  // camera worst case (design end ≤ 700).
+  const y0 = H * 0.27;
   // S1: the spine narrows to its editorial column — the presenter stands
   // INSIDE the frame at the column's edge (the old W-175 anchor clipped him).
   const colW = W * 0.44;
-  const rowH = Math.min(102, (H * 0.55) / Math.max(1, tests.length));
+  const rowH = Math.min(72, (H * 0.46) / Math.max(1, tests.length));
   tests.forEach((t, i) => {
     const a = easeOutCubic(clamp01((g.t - 300 - i * 260) / 500));
     if (a <= 0) return;
@@ -502,11 +588,13 @@ export function auditSpine(g: SceneCtx): void {
     // the label
     setFont(ctx, 33, 700, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(t.label, x + 108, y + rowH / 2 + (t.sub ? -4 : 0), w - 260);
+    ctx.fillText(t.label, x + 108, y + rowH / 2 + (t.sub ? -6 : 2), w - 260);
     if (t.sub) {
-      setFont(ctx, 23, 500, FONT_UI);
+      // D1: the spine's sub-line was 23px dust — 24px, the smallest the
+      // feed still reads.
+      setFont(ctx, 24, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      ctx.fillText(t.sub, x + 108, y + rowH / 2 + 28);
+      ctx.fillText(t.sub, x + 108, y + rowH / 2 + 24);
     }
     ctx.restore();
     registerRect(`spine-${i}`, x, y, w, rowH);
@@ -528,12 +616,20 @@ export function auditSpine(g: SceneCtx): void {
       });
     }
   }
-  // S2: the presenter points ONTO the spine while it builds
-  auditHost(g, 130 + colW + 250, 'present', SUITE_STAGE, 1.5, {
-    look: -0.8,
-    pointAt: { ...spineRect, hand: 'point', strength: 1 },
-    dataRect: spineRect,
-  });
+  // S2 + U3c: the presenter points at the TEST THE SENTENCE IS ABOUT — one
+  // narrated row per sentence (deterministic hash pick, per the audit's
+  // prescription), blending between rows over ~450ms on the sentence clock.
+  {
+    const curIdx = Math.min(tests.length - 1, Math.floor(hashStr(String(g.sentenceId ?? 'd')) * tests.length));
+    const prevIdx = Math.min(tests.length - 1, Math.floor(hashStr(String(g.prevSentenceId ?? g.sentenceId ?? 'd')) * tests.length));
+    const rowAt = (i: number) => ({ x: 130, y: y0 + i * (rowH + 12), w: colW, h: rowH });
+    const pt = pointBlend(rowAt(curIdx), curIdx !== prevIdx ? rowAt(prevIdx) : null, g.sentenceT ?? 9999);
+    auditHost(g, 130 + colW + 250, 'present', SUITE_STAGE, 1.5, {
+      look: -0.8,
+      pointAt: { ...pt, hand: 'point', strength: 1 },
+      dataRect: spineRect,
+    });
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -590,18 +686,8 @@ export function nuancePanel(g: SceneCtx): void {
   if (g.t > 1500) microShake(g.t, 1500, 7);
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 1800) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 27, 500, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      ctx.textAlign = 'center';
-      wrapText(ctx, note, W * 0.72, 27, 500).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.72 + li * 38);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.72 — inside the pill band; now the shared band.
+    bandNote(g, note, { at: 1800, size: 27 });
   }
 }
 
@@ -621,8 +707,9 @@ export function checklistPlate(g: SceneCtx): void {
   // inside the frame beside it (the old W-180 anchor clipped him)
   const x = 170;
   const w = W * 0.44;
-  const y0 = H * 0.245;
-  const rowH = Math.min(88, (H * 0.55) / Math.max(1, items.length));
+  // U2: rows clamp for the caption band (six-item beats must clear too).
+  const y0 = H * 0.235;
+  const rowH = Math.min(68, (H * 0.36) / Math.max(1, items.length));
   items.forEach((it, i) => {
     const a = easeOutCubic(clamp01((g.t - 320 - i * 280) / 480));
     if (a <= 0) return;
@@ -649,6 +736,27 @@ export function checklistPlate(g: SceneCtx): void {
     ctx.restore();
     registerRect(`check-${i}`, x, y, w, rowH);
   });
+  // U3d (Counsellor fix pack): the checklist held its build and then sat
+  // still — the micro-pulse re-glints one checkbox tick per ~6s so the
+  // plate keeps the 5–7s visible-event cadence the retention bar asks for.
+  if (items.length && g.t > 2400) {
+    const p = microPulse(String(s.sceneKey ?? 'check'), g.t);
+    if (p > 0) {
+      const it = pulseItem(String(s.sceneKey ?? 'check'), g.t, 6000, items.length);
+      const gy = y0 + it * (rowH + 10) + rowH / 2;
+      ctx.save();
+      ctx.globalAlpha = p * 0.95;
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x + 9, gy);
+      ctx.lineTo(x + 17, gy + 9);
+      ctx.lineTo(x + 30, gy - 10);
+      ctx.stroke();
+      ctx.restore();
+      goldRule(ctx, x + 52, gy + 26, Math.min(220, w - 80), p, { h: 3 });
+    }
+  }
   registerHeroObject(String(s.sceneKey ?? 'check'), 'checklist', w, items.length * (rowH + 10), W, H);
   // S2: the presenter's fingertip parks on the checklist's clearance band
   const checkRect = { x, y: y0, w, h: items.length * (rowH + 10) };
@@ -754,30 +862,40 @@ export function moneyFlow(g: SceneCtx): void {
   }
   registerHeroObject(String(s.sceneKey ?? 'flow'), 'money-flow', nodes.length * ndW + Math.max(0, nodes.length - 1) * gap, 160, W, H);
   const flowRect = { x: 170, y: y - 80, w: nodes.length * ndW + Math.max(0, nodes.length - 1) * gap, h: 160 };
-  // S2: the presenter walks in and POINTS ONTO the chain's last node — the
-  // recommendation lands where he is pointing
+  // S2 + U1d + U3c: the presenter walks in and POINTS ONTO the chain — at
+  // the NODE the narration is on (one node per 3.5s slot, per the audit's
+  // schedule), blending between nodes with the shared spring. The anchor
+  // clamps against the frame edge (U1d): the raised fist stays inside
+  // [24, W−24] in every certified camera state — the shipped beat's fist
+  // exited the top-right corner under the ±180px truck.
   if (nodes.length) {
-    auditHost(g, flowRect.x + flowRect.w + 78, 'pointR', SUITE_STAGE, 1.5, {
+    const slotLen = 3500;
+    const slot = Math.floor(g.t / slotLen);
+    const curIdx = Math.min(nodes.length - 1, slot % nodes.length);
+    const prevIdx = Math.min(nodes.length - 1, Math.max(0, slot - 1) % nodes.length);
+    const nodeAt = (i: number) => ({ x: 170 + i * (ndW + gap), y: y - 80, w: ndW, h: 160 });
+    const pt = pointBlend(nodeAt(curIdx), slot > 0 ? nodeAt(prevIdx) : null, g.t - slot * slotLen);
+    const hostX = Math.min(flowRect.x + flowRect.w + 78, 1424);
+    // U1d: the anchor bound is the CAMERA-MEASURED worst case, not the
+    // report's raw W−250: the certified reframe (scale 1.12) plus the ±180
+    // truck measured dx 132 at the swing peak — the host's feet band stays
+    // inside [24, W−24] in every sampled camera state only below design
+    // anchor 1424 (the report's intent: "host anchors never at the edge").
+    // F15: the c3-flow reaction window acts on the face (the shipped wry
+    // key — the knowing half-smile the paradox line earns) on the SAME
+    // reactionAt() clock the camera push consumes.
+    const rP = reactionAt(String(s.sceneKey ?? ''), g.t, g.d);
+    auditHost(g, hostX, 'pointR', SUITE_STAGE, 1.5, {
       look: -0.85,
-      pointAt: { ...flowRect, hand: 'point', strength: 1 },
+      pointAt: { ...pt, hand: 'point', strength: 1 },
       dataRect: flowRect,
+      emotion: { key: 'wry', amp: rP * 0.85 },
     });
   }
-  // the two-level question chip
+  // the two-level question chip — U2: was H*0.72, inside the pill band
   const q = s.question as string | undefined;
   if (q) {
-    const a = easeOutCubic(clamp01((g.t - 2100) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 31, 600, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.textAlign = 'center';
-      wrapText(ctx, q, W * 0.72, 31, 600).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.72 + li * 44);
-      });
-      ctx.restore();
-    }
+    bandNote(g, q, { at: 2100, size: 31, display: true, fill: PALETTE.goldDisplay, weight: 600, maxW: W * 0.72 });
   }
 }
 
@@ -828,18 +946,8 @@ export function standardCompare(g: SceneCtx): void {
   registerHeroObject(String(s.sceneKey ?? 'std'), 'standard-compare', cw * 2 + W * 0.06, 350, W, H);
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 1500) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 28, 500, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      ctx.textAlign = 'center';
-      wrapText(ctx, note, W * 0.7, 28, 500).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.75 + li * 38);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.75 — inside the pill band; now the shared band.
+    bandNote(g, note, { at: 1500, size: 28 });
   }
 }
 
@@ -903,13 +1011,15 @@ export function noteAnatomy(g: SceneCtx): void {
   registerHeroObject(String(s.sceneKey ?? 'note'), 'note-bars', bw, 200, W, H);
 
   // the four questions row — upside / barrier / dividends / issuer risk
+  // U2 + U1d: the row sat at 0.585H (its bottom in the caption band) and
+  // the fourth chip crossed the frame edge under the reframe camera.
   const risks = (s.risks as string[]) ?? [];
-  const rw = (W - 260 - 16 * (risks.length - 1)) / Math.max(1, risks.length);
+  const rw = (W - 300 - 16 * (risks.length - 1)) / Math.max(1, risks.length);
   risks.forEach((r, i) => {
     const a = easeOutCubic(clamp01((g.t - 1500 - i * 220) / 460));
     if (a <= 0) return;
     const rx = 130 + i * (rw + 16);
-    const ry = H * 0.585;
+    const ry = H * 0.545;
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 20);
@@ -955,6 +1065,15 @@ export function waterfall(g: SceneCtx): void {
     ledgerRow(g, x, y0 + i * (rowH + 10), w, rowH, f.label, `${i + 1}`, f.tone ?? 'neutral', a);
   });
   registerHeroObject(String(s.sceneKey ?? 'wf'), 'waterfall', w, fees.length * (rowH + 10), W, H);
+  // U3d (Counsellor fix pack): the fee rows landed once and held — the
+  // micro-pulse re-underscores one row per ~6s (the ledger stays alive).
+  if (fees.length && g.t > 2400) {
+    const p = microPulse(String(s.sceneKey ?? 'wf'), g.t);
+    if (p > 0) {
+      const it = pulseItem(String(s.sceneKey ?? 'wf'), g.t, 6000, fees.length);
+      goldRule(ctx, x, y0 + it * (rowH + 10) + rowH + 1, w, p, { h: 3 });
+    }
+  }
   // the terms column — lock-ups, gates, suspensions
   const a = easeOutCubic(clamp01((g.t - 1300) / 600));
   if (a > 0 && steps.length) {
@@ -995,7 +1114,7 @@ export function twinPortfolios(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 26);
-    card(ctx, cx, cy, cw, 380, { r: 18, glow: i === 1 ? rgba(PALETTE.gold, 0.12) : undefined });
+    card(ctx, cx, cy, cw, 360, { r: 18, glow: i === 1 ? rgba(PALETTE.gold, 0.12) : undefined });
     setFont(ctx, 34, 700, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(tw.name, cx + 28, cy + 56);
@@ -1028,23 +1147,13 @@ export function twinPortfolios(g: SceneCtx): void {
       ctx.restore();
     });
     ctx.restore();
-    registerRect(`twin-${i}`, cx, cy, cw, 380);
+    registerRect(`twin-${i}`, cx, cy, cw, 360);
   });
   registerHeroObject(String(s.sceneKey ?? 'twins'), 'twin-portfolios', cw * 2 + W * 0.06, 380, W, H);
   const verdict = s.verdict as string | undefined;
   if (verdict) {
-    const a = easeOutCubic(clamp01((g.t - 1900) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 33, 600, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.textAlign = 'center';
-      wrapText(ctx, verdict, W * 0.7, 33, 600).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.78 + li * 44);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.78 — deep inside the pill band.
+    bandNote(g, verdict, { at: 1900, size: 33, display: true, fill: PALETTE.goldDisplay, weight: 600, maxW: W * 0.7 });
   }
 }
 
@@ -1095,20 +1204,20 @@ export function twrMwr(g: SceneCtx): void {
     registerRect(`twr-${i}`, cx, cy, cw, 340);
   });
   registerHeroObject(String(s.sceneKey ?? 'twrmwr'), 'twr-mwr', cw * 2 + W * 0.06, 340, W, H);
+  // U3d: the two cards held still after landing — one answers-line re-glint
+  // per ~6s keeps the comparison breathing.
+  if (cols.length && g.t > 2400) {
+    const p = microPulse(String(s.sceneKey ?? 'twr'), g.t);
+    if (p > 0) {
+      const it = pulseItem(String(s.sceneKey ?? 'twr'), g.t, 6000, cols.length);
+      const cx = 150 + it * (cw + W * 0.06);
+      goldRule(ctx, cx + 30, H * 0.245 + 186, cw - 60, p, { h: 3 });
+    }
+  }
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 1600) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 27, 500, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      ctx.textAlign = 'center';
-      wrapText(ctx, note, W * 0.66, 27, 500).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.75 + li * 38);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.75 — inside the pill band.
+    bandNote(g, note, { at: 1600, size: 27 });
   }
 }
 
@@ -1126,8 +1235,10 @@ export function attributionBars(g: SceneCtx): void {
   const bars = (s.bars as Array<{ label: string; pct: number; tone?: Tone }>) ?? [];
   const x = 170;
   const w = W * 0.56;
-  const y0 = H * 0.25;
-  const rowH = Math.min(92, (H * 0.52) / Math.max(1, bars.length));
+  // U2: rows lift so the band note clears the caption band at the camera
+  // worst case.
+  const y0 = H * 0.235;
+  const rowH = Math.min(84, (H * 0.50) / Math.max(1, bars.length));
   bars.forEach((b, i) => {
     const a = easeOutCubic(clamp01((g.t - 320 - i * 300) / 520));
     if (a <= 0) return;
@@ -1143,32 +1254,33 @@ export function attributionBars(g: SceneCtx): void {
     roundRect(ctx, x, y + 40, w, 26, 13);
     ctx.fill();
     const grow = easeOutQuad(clamp01((g.t - 400 - i * 300) / 700));
+    const barW2 = Math.max(8, w * (b.pct / 100) * grow);
     ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.85);
-    roundRect(ctx, x, y + 40, Math.max(8, w * (b.pct / 100) * grow), 26, 13);
+    roundRect(ctx, x, y + 40, barW2, 26, 13);
     ctx.fill();
-    setFont(ctx, 27, 700, FONT_DISPLAY);
+    // D1 (Counsellor fix pack): the % label rode 27px at the FAR end of the
+    // track, away from its bar — tiny at feed and detached at 1080p. It now
+    // rides the bar's own tip, at the bar's tone, 30px.
+    setFont(ctx, 30, 700, FONT_DISPLAY);
     ctx.fillStyle = tn.vivid ?? tn.main;
-    ctx.textAlign = 'right';
-    ctx.fillText(`${b.pct}%`, x + w, y + 26);
+    ctx.fillText(`${b.pct}%`, Math.min(x + barW2 + 16, x + w - 70), y + 26);
     ctx.textAlign = 'left';
     ctx.restore();
     registerRect(`attr-${i}`, x, y, w, rowH);
   });
   registerHeroObject(String(s.sceneKey ?? 'attr'), 'attribution', w, bars.length * (rowH + 10), W, H);
+  // U3d: one bar re-underline per ~6s (the attribution beat held still).
+  if (bars.length && g.t > 2400) {
+    const p = microPulse(String(s.sceneKey ?? 'attr'), g.t);
+    if (p > 0) {
+      const it = pulseItem(String(s.sceneKey ?? 'attr'), g.t, 6000, bars.length);
+      goldRule(ctx, x, y0 + it * (rowH + 10) + rowH + 1, w, p, { h: 3 });
+    }
+  }
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 1800) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 27, 500, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      ctx.textAlign = 'center';
-      wrapText(ctx, note, W * 0.6, 27, 500).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.79 + li * 38);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.79 — inside the pill band.
+    bandNote(g, note, { at: 1800, size: 27 });
   }
 }
 
@@ -1235,18 +1347,8 @@ export function strongWeak(g: SceneCtx): void {
   registerHeroObject(String(s.sceneKey ?? 'sw'), 'strong-weak', cw * 2 + W * 0.06, 360, W, H);
   const verdict = s.verdict as string | undefined;
   if (verdict) {
-    const a = easeOutCubic(clamp01((g.t - 1700) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 32, 600, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.textAlign = 'center';
-      wrapText(ctx, verdict, W * 0.7, 32, 600).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.76 + li * 44);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.76 — inside the pill band.
+    bandNote(g, verdict, { at: 1700, size: 32, display: true, fill: PALETTE.ink, weight: 600, maxW: W * 0.7 });
   }
 }
 
@@ -1263,27 +1365,46 @@ export function siloedAdvisers(g: SceneCtx): void {
 
   const roles = (s.roles as Array<{ label: string; does: string }>) ?? [];
   const n = Math.max(1, roles.length);
-  const aw = 210;
-  const gap = (W - 240 - aw * n) / Math.max(1, n - 1);
+  // U1b (Counsellor fix pack — THE ROW CAN NEVER TOUCH THE EDGE): the fixed
+  // 120..W-120 runway computed a gap that threw the fourth card past the
+  // frame edge (its label truncated to two lines, "MANAGER" dropped). The
+  // row is now CENTERED from its own measured width; the gap clamps to
+  // [48, 300] so four cards always hold both margins at every camera state.
+  const aw = 230;
+  // U1b: the gap clamp carries the certified camera worst case (reframe
+  // scale 1.12 + drift) — the report's 300-clamp row ends at design 1800,
+  // which the reframe pushes to ~1944 on screen (the probe measured it).
+  const gap = Math.max(48, Math.min(233, (W - 240 - aw * n) / Math.max(1, n - 1)));
+  const rowW = aw * n + gap * (n - 1);
+  const x0 = (W - rowW) / 2;
   const ay = H * 0.40;
   roles.forEach((r, i) => {
     const a = easeOutCubic(clamp01((g.t - 340 - i * 380) / 520));
     if (a <= 0) return;
-    const ax = 120 + i * (aw + gap);
+    const ax = x0 + i * (aw + gap);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 22);
     // the silo — a glass column with the role
     card(ctx, ax, ay - 90, aw, 190, { r: 16 });
-    setFont(ctx, 29, 700, FONT_UI);
+    // U1b + D1: the label SHRINKS TO FIT over up to three lines instead of
+    // being dropped at two ("YOUR INVESTMENT MANAGER" lost its noun); the
+    // sub-line rises from 22px dust to 24px.
+    let labSize = 29;
+    let labLines = wrapText(ctx, r.label, aw - 44, labSize, 700);
+    while (labLines.length > 3 && labSize > 24) {
+      labSize -= 2;
+      labLines = wrapText(ctx, r.label, aw - 44, labSize, 700);
+    }
+    setFont(ctx, labSize, 700, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
-    wrapText(ctx, r.label, aw - 44, 29, 700).slice(0, 2).forEach((ln, li) => {
-      ctx.fillText(ln, ax + 22, ay - 34 + li * 34);
+    labLines.slice(0, 3).forEach((ln, li) => {
+      ctx.fillText(ln, ax + 22, ay - 52 + li * (labSize + 6));
     });
-    setFont(ctx, 22, 500, FONT_UI);
+    setFont(ctx, 24, 500, FONT_UI);
     ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-    wrapText(ctx, r.does, aw - 44, 22, 500).slice(0, 2).forEach((ln, li) => {
-      ctx.fillText(ln, ax + 22, ay + 34 + li * 26);
+    wrapText(ctx, r.does, aw - 44, 24, 500).slice(0, 2).forEach((ln, li) => {
+      ctx.fillText(ln, ax + 22, ay + 46 + li * 26);
     });
     ctx.restore();
     registerRect(`silo-${i}`, ax, ay - 90, aw, 190);
@@ -1305,21 +1426,10 @@ export function siloedAdvisers(g: SceneCtx): void {
     }
   });
   registerHeroObject(String(s.sceneKey ?? 'silo'), 'silos', W - 240, 190, W, H);
-  // the ask: who owns the list?
+  // the ask: who owns the list? — U2: was H*0.72, inside the pill band
   const ask = s.ask as string | undefined;
   if (ask) {
-    const a = easeOutCubic(clamp01((g.t - 1900) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 34, 600, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.textAlign = 'center';
-      wrapText(ctx, ask, W * 0.66, 34, 600).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.72 + li * 46);
-      });
-      ctx.restore();
-    }
+    bandNote(g, ask, { at: 1900, size: 34, display: true, fill: PALETTE.goldDisplay, weight: 600, maxW: W * 0.66 });
   }
 }
 
@@ -1413,8 +1523,10 @@ export function trendBars(g: SceneCtx): void {
     }
   }
   // S9: the key light lands on the trend panel — the halo carries the rect
+  // U1d: the anchor derives from the panel + note card, never from W−165 —
+  // the raised gesture holds ≥90px of frame margin at every camera state.
   const trendRect = { x: chartX, y: H * 0.24, w: chartW + 120, h: baseY - H * 0.24 };
-  auditHost(g, W - 165, 'present', SUITE_STAGE, 1.4, { look: -0.85, dataRect: trendRect });
+  auditHost(g, Math.min(chartX + chartW + 150 + W * 0.22 + 80, 1424), 'present', SUITE_STAGE, 1.4, { look: -0.85, dataRect: trendRect });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1436,7 +1548,9 @@ export function constraintMap(g: SceneCtx): void {
     const a = easeOutCubic(clamp01((g.t - 320 - i * 220) / 500));
     if (a <= 0) return;
     const cx = 110 + (i % cols) * (cw + 24);
-    const cy = H * 0.25 + Math.floor(i / cols) * (chh + 24);
+    // U2: rows lift so the band note below clears the caption band's
+    // 40px clearance law at the camera worst case.
+    const cy = H * 0.24 + Math.floor(i / cols) * (chh + 24);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 20);
@@ -1463,18 +1577,8 @@ export function constraintMap(g: SceneCtx): void {
   registerHeroObject(String(s.sceneKey ?? 'cm'), 'constraint-map', W - 220, Math.ceil(constraints.length / cols) * (chh + 24), W, H);
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 2000) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 31, 600, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.ink;
-      ctx.textAlign = 'center';
-      wrapText(ctx, note, W * 0.7, 31, 600).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.80 + li * 42);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.80 — deep inside the pill band; the shared band instead.
+    bandNote(g, note, { at: 2000, size: 31, display: true, fill: PALETTE.ink, weight: 600, maxW: W * 0.7 });
   }
 }
 
@@ -1490,8 +1594,12 @@ export function continuityMap(g: SceneCtx): void {
   titleRow(g, (s.title as string) ?? 'The continuity map', { kicker: 'test it before you need it', source: s.source as string });
 
   // the hub — "THE RELATIONSHIP" in the center, five spokes
-  const hubX = W * 0.42;
-  const hubY = H * 0.48;
+  // U2 (Counsellor fix pack): the bottom spoke shipped at H*0.72 — its card
+  // crossed into the caption band and the pill hid it. The map now sits on
+  // a symmetric ring whose lowest card bottom is 744 — every spoke above
+  // the band, below the title, at every camera state.
+  const hubX = W * 0.5;
+  const hubY = H * 0.426; // 460
   const hubA = easeOutCubic(clamp01((g.t - 340) / 560));
   ctx.save();
   ctx.globalAlpha = hubA;
@@ -1510,9 +1618,9 @@ export function continuityMap(g: SceneCtx): void {
 
   const spokes = (s.spokes as Array<{ label: string; sub?: string }>) ?? [];
   const positions: Array<[number, number]> = [
-    [W * 0.14, H * 0.26], [W * 0.14, H * 0.62],
-    [W * 0.72, H * 0.26], [W * 0.72, H * 0.62],
-    [W * 0.44, H * 0.72],
+    [W * 0.29, H * 0.287], [W * 0.71, H * 0.287],   // 310 — the top pair
+    [W * 0.225, H * 0.50], [W * 0.775, H * 0.50],   // 540 — the mid pair
+    [W * 0.5, H * 0.611],                           // 660 — the bottom spoke (card floor 704 ≤ the band's clearance law)
   ];
   spokes.forEach((sp, i) => {
     const a = easeOutCubic(clamp01((g.t - 700 - i * 260) / 480));
@@ -1533,24 +1641,25 @@ export function continuityMap(g: SceneCtx): void {
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 18);
     ctx.fillStyle = rgba(PALETTE.card, 0.85);
-    roundRect(ctx, px, py - 44, 220, 88, 12);
+    roundRect(ctx, px - 110, py - 44, 220, 88, 12);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
     ctx.lineWidth = 1.2;
-    roundRect(ctx, px, py - 44, 220, 88, 12);
+    roundRect(ctx, px - 110, py - 44, 220, 88, 12);
     ctx.stroke();
     setFont(ctx, 26, 700, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
     wrapText(ctx, sp.label, 196, 26, 700).slice(0, 2).forEach((ln, li) => {
-      ctx.fillText(ln, px + 18, py - 10 + li * 30);
+      ctx.fillText(ln, px - 92, py - 10 + li * 30);
     });
     if (sp.sub) {
-      setFont(ctx, 20, 500, FONT_UI);
+      // D1: the spoke sub-label was 20px dust — 24px.
+      setFont(ctx, 24, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.92);
-      ctx.fillText(sp.sub, px + 18, py + 26, 196);
+      ctx.fillText(sp.sub, px - 92, py + 26, 196);
     }
     ctx.restore();
-    registerRect(`spoke-${i}`, px, py - 44, 220, 88);
+    registerRect(`spoke-${i}`, px - 110, py - 44, 220, 88);
   });
 }
 
@@ -1568,8 +1677,10 @@ export function redFlags(g: SceneCtx): void {
   const flags = (s.flags as string[]) ?? [];
   const x = 160;
   const w = W * 0.56;
-  const y0 = H * 0.235;
-  const rowH = Math.min(86, (H * 0.56) / Math.max(1, flags.length));
+  // U2: the rows clamp higher so the band note below stays clear of the
+  // caption band at every flag count.
+  const y0 = H * 0.215;
+  const rowH = Math.min(72, (H * 0.46) / Math.max(1, flags.length));
   flags.forEach((f, i) => {
     const a = easeOutCubic(clamp01((g.t - 320 - i * 260) / 480));
     if (a <= 0) return;
@@ -1601,20 +1712,30 @@ export function redFlags(g: SceneCtx): void {
     registerRect(`flag-${i}`, x, y, w, rowH);
   });
   registerHeroObject(String(s.sceneKey ?? 'flags'), 'red-flags', w, flags.length * (rowH + 8), W, H);
+  // U3d: the garnet pennant re-glints one flag per ~6s (the pattern beat
+  // held still after its build).
+  if (flags.length && g.t > 2400) {
+    const p = microPulse(String(s.sceneKey ?? 'flags'), g.t);
+    if (p > 0) {
+      const it = pulseItem(String(s.sceneKey ?? 'flags'), g.t, 6000, flags.length);
+      const fy2 = y0 + it * (rowH + 8);
+      ctx.save();
+      ctx.globalAlpha = p * 0.9;
+      ctx.fillStyle = rgba(PALETTE.downVivid, 0.95);
+      ctx.beginPath();
+      ctx.moveTo(x + 22, fy2 + 14);
+      ctx.lineTo(x + 44, fy2 + 22);
+      ctx.lineTo(x + 22, fy2 + 30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      goldRule(ctx, x + 52, fy2 + rowH + 1, Math.min(240, w - 80), p, { h: 3 });
+    }
+  }
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 2100) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 27, 500, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      ctx.textAlign = 'center';
-      wrapText(ctx, note, W * 0.62, 27, 500).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.83 + li * 36);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.83 — deep inside the pill band.
+    bandNote(g, note, { at: 2100, size: 27 });
   }
 }
 
@@ -1636,7 +1757,7 @@ export function greenFlags(g: SceneCtx): void {
     if (a <= 0) return;
     const cx = 150 + i * (cw + W * 0.06);
     const cy = H * 0.225;
-    const chh = Math.min(420, 90 + c.items.length * 52);
+    const chh = Math.min(380, 90 + c.items.length * 52);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 24);
@@ -1670,20 +1791,19 @@ export function greenFlags(g: SceneCtx): void {
     registerRect(`gf-${i}`, cx, cy, cw, chh);
   });
   registerHeroObject(String(s.sceneKey ?? 'gf'), 'green-flags', cw * 2 + W * 0.06, 420, W, H);
+  // U3d: the column's verdict marker re-glints once per ~6s.
+  if (cols.length && g.t > 2400) {
+    const p = microPulse(String(s.sceneKey ?? 'gf'), g.t);
+    if (p > 0) {
+      const it = pulseItem(String(s.sceneKey ?? 'gf'), g.t, 6000, cols.length);
+      const cx = 150 + it * (cw + W * 0.06);
+      goldRule(ctx, cx, H * 0.225, cw, p, { h: 5 });
+    }
+  }
   const verdict = s.verdict as string | undefined;
   if (verdict) {
-    const a = easeOutCubic(clamp01((g.t - 2000) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 31, 600, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.textAlign = 'center';
-      wrapText(ctx, verdict, W * 0.72, 31, 600).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.80 + li * 42);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.80 — deep inside the pill band.
+    bandNote(g, verdict, { at: 2000, size: 31, display: true, fill: PALETTE.goldDisplay, weight: 600, maxW: W * 0.72 });
   }
 }
 
@@ -1701,12 +1821,14 @@ export function renewalBrief(g: SceneCtx): void {
   const items = (s.items as Array<{ label: string; sub?: string }>) ?? [];
   const cols = 2;
   const cw = (W * 0.56 - 24) / cols;
-  const chh = Math.min(150, (H * 0.52) / Math.ceil(Math.max(1, items.length) / cols));
+  // U2: rows clamp so the brief's third row clears the caption band's
+  // clearance law at the camera worst case.
+  const chh = Math.min(140, (H * 0.42) / Math.ceil(Math.max(1, items.length) / cols));
   items.forEach((it, i) => {
     const a = easeOutCubic(clamp01((g.t - 340 - i * 260) / 500));
     if (a <= 0) return;
     const cx = 130 + (i % cols) * (cw + 24);
-    const cy = H * 0.245 + Math.floor(i / cols) * (chh + 20);
+    const cy = H * 0.215 + Math.floor(i / cols) * (chh + 20);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 20);
@@ -1737,10 +1859,22 @@ export function renewalBrief(g: SceneCtx): void {
     ctx.restore();
     registerRect(`brief-${i}`, cx, cy, cw, chh);
   });
+  // U3d: one brief row re-underline per ~6s (the six-card page held still).
+  if (items.length && g.t > 2400) {
+    const p = microPulse(String(s.sceneKey ?? 'brief'), g.t);
+    if (p > 0) {
+      const it = pulseItem(String(s.sceneKey ?? 'brief'), g.t, 6000, items.length);
+      const cx = 130 + (it % cols) * (cw + 24);
+      const cy = H * 0.245 + Math.floor(it / cols) * (chh + 20);
+      goldRule(ctx, cx, cy + chh + 2, cw, p, { h: 3 });
+    }
+  }
   registerHeroObject(String(s.sceneKey ?? 'brief'), 'renewal-brief', W * 0.56, Math.ceil(items.length / cols) * (chh + 20), W, H);
   // S9: the halo carries the brief panel — the light lands on the data
   const briefRect = { x: 130, y: H * 0.245, w: W * 0.56, h: Math.ceil(items.length / cols) * (chh + 20) };
-  auditHost(g, W - 175, 'present', SUITE_STAGE, 1.5, { look: -0.8, dataRect: briefRect });
+  // U1d: the anchor derives from the brief panel's edge — never W−175 (the
+  // shipped staging parked him half into the frame's right margin).
+  auditHost(g, briefRect.x + briefRect.w + 205, 'present', SUITE_STAGE, 1.5, { look: -0.8, dataRect: briefRect });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1765,15 +1899,25 @@ export function fourDoors(g: SceneCtx): void {
   const dgap = 18;
   const rowW = doors.length * dw + Math.max(0, doors.length - 1) * dgap;
   const dx0 = (W - rowW) / 2;
+  // U3b (Counsellor fix pack — THE NARRATED DOOR STANDS UP): the decision
+  // climax held ONE framing for ~27s while the narration walked
+  // RENEW→RENEGOTIATE→RESTRUCTURE→REPLACE — a slide, not a sequence. The
+  // sentence now PICKS its door (deterministic hash, per the audit's
+  // prescription): the picked door lifts 10px with a gold rule sweep, the
+  // other three dim to 0.55 — four acts, one per sentence.
+  const activeIdx = Math.min(doors.length - 1, Math.floor(hashStr(String(g.sentenceId ?? 'd')) * doors.length));
   doors.forEach((d, i) => {
     const a = easeOutCubic(clamp01((g.t - 360 - i * 340) / 540));
     if (a <= 0) return;
     const dx = dx0 + i * (dw + dgap);
     const dy = H * 0.27;
     const dh = 330;
+    const active = i === activeIdx;
+    const lift = active ? -10 * easeOutCubic(clamp01(g.beatT / 700)) : 0;
+    const dim = active ? 1 : 0.55;
     ctx.save();
-    ctx.globalAlpha = a;
-    ctx.translate(0, (1 - a) * 28);
+    ctx.globalAlpha = a * dim;
+    ctx.translate(0, (1 - a) * 28 + lift);
     // the door — a tall glass panel with the word set large
     card(ctx, dx, dy, dw, dh, { r: 16, glow: d.tone === 'gold' ? rgba(PALETTE.gold, 0.16) : undefined });
     const tn = TONE(d.tone);
@@ -1788,6 +1932,10 @@ export function fourDoors(g: SceneCtx): void {
       ctx.fillText(ln, dx + dw / 2, dy + 96 + li * 48);
     });
     goldRule(ctx, dx + dw / 2 - 60, dy + 152, 120, a, { h: 3 });
+    if (active) {
+      // the narrated door's rule sweeps in the door's own tone
+      goldRule(ctx, dx, dy + dh + 12, dw, clamp01(g.beatT / 900), { h: 4, color: tn.vivid ?? tn.main });
+    }
     setFont(ctx, 23, 500, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'left';
@@ -1801,24 +1949,14 @@ export function fourDoors(g: SceneCtx): void {
     ctx.fill();
     ctx.textAlign = 'left';
     ctx.restore();
-    registerRect(`door-${i}`, dx, dy, dw, dh);
+    registerRect(`door-${i}`, dx, dy + lift, dw, dh);
   });
   registerHeroObject(String(s.sceneKey ?? 'doors'), 'four-doors', rowW, 330, W, H);
   if (g.t > 1900) microShake(g.t, 1900, 7);
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 2100) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 27, 500, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      ctx.textAlign = 'center';
-      wrapText(ctx, note, W * 0.66, 27, 500).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, W / 2, H * 0.78 + li * 38);
-      });
-      ctx.restore();
-    }
+    // U2: was H*0.78 — inside the pill band.
+    bandNote(g, note, { at: 2100, size: 27 });
   }
 }
 

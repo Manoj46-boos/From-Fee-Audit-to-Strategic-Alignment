@@ -314,7 +314,13 @@ export function kicker(
   }
   ctx.textAlign = prevAlign;
   ctx.restore();
-  registerRect(`kicker:${text.slice(0, 14)}`, x - total / 2, y - size, total, size * 1.3);
+  // D4 (Counsellor fix pack): the registered rect ALWAYS assumed center
+  // alignment (x − total/2) — for left-aligned kickers it sat up to ~190px
+  // left of the glyphs, so the guard flagged phantom frame-edge violations
+  // that the pixels never shipped (the QA story vs the shipped pixels
+  // disagreed). The rect now follows the real alignment.
+  const rx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  registerRect(`kicker:${text.slice(0, 14)}`, rx, y - size, total, size * 1.3);
   return total;
 }
 
@@ -583,7 +589,10 @@ export function scenePlate(
   ctx.fillStyle = soft;
   ctx.fillRect(-96, -96, W + 192, H + 192);
   // the vault deepening — data rooms sit deeper than the host suite
-  const deepen = roomLookNow() === 'lab' ? 0.34 : 0.16;
+  // U6b/D10: the pale rooms (ch4 gold, ch6 silver) keep deepen ≥ 0.22 so
+  // navy cards always hang on a dark mass (the audit's U6b floor).
+  const paleRoom = washChapter === 4 || washChapter >= 6;
+  const deepen = roomLookNow() === 'lab' ? 0.34 : paleRoom ? Math.max(0.22, 0.16) : 0.16;
   const dg = ctx.createLinearGradient(0, 0, 0, H);
   dg.addColorStop(0, rgba(PALETTE.shadow, deepen * 0.5));
   dg.addColorStop(0.75, rgba(PALETTE.shadow, deepen));
@@ -609,13 +618,17 @@ export function scenePlate(
  * THE MERIDIAN RAIL — fixed screen-space architecture on the right flank:
  * a vertical platinum hairline with five meridian ticks, breathing slowly.
  * Replaces the previous film's ticker-tag pegboard entirely.
+ * U7/D2 (Counsellor fix pack): the breathe phase keys on FILM TIME (tMs),
+ * not the wall clock — Date.now() decoupled the breathing from the video
+ * and broke the scrub-determinism contract every other system obeys.
  */
 export function drawRoomRail(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
   family: string,
-  channelName?: string
+  channelName?: string,
+  tMs = 0
 ): void {
   void channelName;
   ctx.save();
@@ -623,7 +636,7 @@ export function drawRoomRail(
   const x = W - 64;
   const top = H * 0.16;
   const bottom = H * 0.78;
-  const breathe = 0.28 + 0.05 * Math.sin(Date.now() / 4000);
+  const breathe = 0.28 + 0.05 * Math.sin(tMs / 4000);
   ctx.strokeStyle = rgba(PALETTE.ink, breathe * 0.5);
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -656,6 +669,7 @@ export function getRoomFamily(): string | null { return roomFamily; }
 
 let washChapter = 0;
 export function setWashChapter(i: number): void { washChapter = i; }
+export function getWashChapter(): number { return washChapter; }
 
 /** Which room family a chapter belongs to (drives rails + furniture). */
 export function chapterFamily(chapterIdx: number): string | null {
@@ -699,9 +713,14 @@ export function paintBg(
       1: [PALETTE.up, 0.0],
       2: [PALETTE.gold, 0.24],
       3: [PALETTE.up, 0.20],
-      4: [PALETTE.gold, 0.18],
+      // U6b/D10 (Counsellor fix pack): the pale-gold (ch4) and washed-silver
+      // (ch6) rooms washed the navy cards out — the one-dark-mass value law
+      // the composition system itself demands. The gold wash caps at 0.10
+      // (the audit's U6b number; D10 names ch4 alongside ch6, so ch4 rides
+      // the same cap), and the plate's deepening pass restores the dark floor.
+      4: [PALETTE.gold, 0.10],
       5: [PALETTE.down, 0.14],
-      6: [PALETTE.gold, 0.30],
+      6: [PALETTE.gold, 0.10],
     };
     const t2 = tint[washChapter];
     if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);

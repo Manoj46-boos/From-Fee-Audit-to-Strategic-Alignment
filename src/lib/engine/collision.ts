@@ -52,7 +52,7 @@ export interface CollisionViolation {
    *  v10.1 (panel 11 re-review): 'host' — a side-host body envelope plating
    *  scene content (statCards host over the 12.4% card, aiDatacenter host
    *  in the scrolling rack field). */
-  kind: 'pill' | 'fixed' | 'edge' | 'text' | 'host' | 'cardPad' | 'hand' | 'captionClearance';
+  kind: 'pill' | 'fixed' | 'edge' | 'text' | 'host' | 'cardPad' | 'hand' | 'captionClearance' | 'captionZone';
 }
 
 /** PHASE-0 (panel report §7-D6): the ONE bottom-padding floor for text that
@@ -583,6 +583,102 @@ export function collectViolations(): CollisionViolation[] {
           pill: { x: ts2.x, y: ts2.y, w: ts2.w, h: ts2.h },
           depth: Math.round(Math.min(oxH, oyH)),
           kind: 'hand',
+        });
+      }
+    }
+  }
+
+  // ── U2 (Counsellor fix pack — THE CAPTION-ZONE LAW): the karaoke pill is
+  // good design; the defect class was scene content parked INSIDE the band
+  // the pill owns (auditSpine row 05, caseFile lesson, constraintMap note,
+  // continuityMap's bottom spoke). One rule, runs per frame: any reading
+  // plate/chip/text whose rect enters the band above the caption zone
+  // (CAPTION_ZONE_TOP − 28 = 772, the pill's highest reach plus the AA
+  // epsilon) is a violation. Figures stay governed by the existing
+  // pill/clearance rules (they legitimately stand on stages that graze the
+  // band during certified walks); plates, chips, text rows and hub/spoke
+  // furniture all assert here — camera-exact, like the passes above.
+  {
+    const ZONE_TOP = 772; // CAPTION_ZONE_TOP (800) − 28
+    // the zone's bottom is the caption pill's own floor (+8): the bottom
+    // margin strip UNDER the pill (the screen-space source footnote at
+    // y≈1014) is legitimate fixed chrome, not pill-covered content.
+    const ZONE_BOTTOM = (g.pill && !g.overlay) ? g.pill.y + g.pill.h + 8 : 964;
+    const cam3 = g.camera;
+    const inZone = (r: GuardRect & { id: string }): number => {
+      const oy = Math.min(r.y + r.h, ZONE_BOTTOM) - Math.max(r.y, ZONE_TOP);
+      return Math.max(0, oy);
+    };
+    for (const r0 of g.content) {
+      if (r0.cls === 'host' || r0.cls === 'contact' || r0.id.startsWith('stickman@')) continue;
+      if (g.contactIds.has(r0.id)) continue;
+      if (r0.h > 200) continue; // room architecture, same class as the clearance law
+      let r: GuardRect & { id: string } = r0;
+      if (cam3) {
+        const x2 = (r0.x - 960) * cam3.scale + 960 + cam3.dx;
+        const y2 = (r0.y - 540) * cam3.scale + 540 + cam3.dy;
+        r = { ...r0, x: x2, y: y2, w: r0.w * cam3.scale, h: r0.h * cam3.scale };
+      }
+      const d = inZone(r);
+      if (d >= 12) {
+        out.push({
+          frame: g.frame,
+          id: r.id,
+          rect: { x: r.x, y: r.y, w: r.w, h: r.h },
+          pill: { x: r.x, y: ZONE_TOP, w: r.w, h: d },
+          depth: Math.round(d),
+          kind: 'captionZone',
+        });
+      }
+    }
+    // screen-space reading text too (the screen-space source tag sits above
+    // the band by construction, but the assert keeps every future call site
+    // honest without a camera transform)
+    for (const t of g.texts) {
+      const d = inZone(t);
+      if (d >= 12) {
+        out.push({
+          frame: g.frame,
+          id: t.id,
+          rect: { x: t.x, y: t.y, w: t.w, h: t.h },
+          pill: { x: t.x, y: ZONE_TOP, w: t.w, h: d },
+          depth: Math.round(d),
+          kind: 'captionZone',
+        });
+      }
+    }
+  }
+
+  // ── U1d (Counsellor fix pack — HOST ANCHORS NEVER AT THE EDGE): the
+  // shipped moneyFlow beat exited the frame's top-right corner with the
+  // host's raised pointing fist (the guard's fixed-furniture checks never
+  // covered the contact rect under the hero truck). One rule: a solved
+  // contact rect must hold ≥24px of horizontal frame margin in EVERY camera
+  // state. Mid-walk figures whose anchor is still off-grid stay exempt (the
+  // same staging exemption the edge rule uses — a figure arriving from
+  // off-frame is staging, not a crop).
+  {
+    const PAD = 24;
+    const cam4 = g.camera;
+    for (const r0 of g.content) {
+      if (r0.cls !== 'contact') continue;
+      let r: GuardRect & { id: string } = r0;
+      if (cam4) {
+        const x2 = (r0.x - 960) * cam4.scale + 960 + cam4.dx;
+        const y2 = (r0.y - 540) * cam4.scale + 540 + cam4.dy;
+        r = { ...r0, x: x2, y: y2, w: r0.w * cam4.scale, h: r0.h * cam4.scale };
+      }
+      const overL = PAD - r.x;
+      const overR = r.x + r.w - (1920 - PAD);
+      const depth = Math.max(overL, overR);
+      if (depth >= MIN_DEPTH && !(r0.id.startsWith('stickman@') && (r0.x < 0 || r0.x + r0.w > 1920))) {
+        out.push({
+          frame: g.frame,
+          id: r.id,
+          rect: { x: r.x, y: r.y, w: r.w, h: r.h },
+          pill: { x: overL >= overR ? 0 : 1920, y: r.y, w: 0, h: 0 },
+          depth: Math.round(depth),
+          kind: 'edge',
         });
       }
     }

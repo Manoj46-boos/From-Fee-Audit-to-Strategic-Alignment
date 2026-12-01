@@ -7,6 +7,7 @@
 
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic } from './easing';
 import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
+import { drawScreenSource } from './charts';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
@@ -992,7 +993,7 @@ export function drawFrame(
     if (rf) {
       ctx.save();
       if (chromeA < 1) ctx.globalAlpha = chromeA;
-      drawRoomRail(ctx, 1920, 1080, rf, opts.channelName);
+      drawRoomRail(ctx, 1920, 1080, rf, opts.channelName, t);
       // P2 U12 (ONE DESIGNED ROOM PER CHAPTER FAMILY): the wall object, the
       // horizon prop and the desk surface — the fundSplit grade — land right
       // after the rail, same screen-space call site, same fixed relationship
@@ -1002,6 +1003,10 @@ export function drawFrame(
       ctx.restore();
     }
   }
+  // U1c (Counsellor fix pack): the beat's research source draws here, in
+  // SCREEN space after the camera restore — the moneyFlow truck clipped the
+  // camera-space tag mid-word. One call site, every data scene fixed.
+  drawScreenSource(ctx, (beat.beat.scene as { source?: string }).source);
   // BLUEPRINT Phase 5 (report §11 — the reaction close-up's CONTENT
   // RECEDE): during every reaction window the data content recedes in
   // VALUE around the host's zone (a soft radial white veil, brightest at

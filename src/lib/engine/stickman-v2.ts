@@ -690,11 +690,29 @@ function drawnBone(
   ctx.arc(x, y, ww[0] / 2, startA - Math.PI / 2, startA + Math.PI / 2, true);
   ctx.closePath();
   ctx.fill();
-  // the garment contour — one stroke on the same path (C1)
+  // U4d (Counsellor fix pack — ONE LIGHT-SIDE LINE): the ivory garment
+  // contour used to stroke the ENTIRE bone path — all-round ivory piping
+  // down both jacket sides and both trouser seams (the pyjama-stripe read
+  // at hero scale). Premium garments are defined by silhouette + ONE
+  // highlight: the contour now draws only on the key-light side (the edge
+  // facing screen-right / the upper-right key), at half width, alpha 0.7.
   if (contourCol && contourW > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.7;
     ctx.strokeStyle = contourCol;
-    ctx.lineWidth = contourW;
+    ctx.lineWidth = contourW * 0.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= SEG; i++) {
+      const nx = -ty[i], ny = tx[i];
+      // the light side: the edge facing +screen-x (or the top edge on
+      // horizontal bones — the key light sits upper-right)
+      const sgn = Math.abs(nx) >= Math.abs(ny) ? (nx >= 0 ? 1 : -1) : (ny >= 0 ? -1 : 1);
+      const ex2 = qx[i] + nx * sgn * (ww[i] / 2), ey2 = qy[i] + ny * sgn * (ww[i] / 2);
+      if (i === 0) ctx.moveTo(ex2, ey2); else ctx.lineTo(ex2, ey2);
+    }
     ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -881,6 +899,12 @@ export function handGlyph(
                                  // 0.84..1.16 — finger splay breathes on a slow clock
 ): void {
   const a = forearmAngle * D2R;
+  // U4c (Counsellor fix pack — THE HERO HAND STOPS BEING AN OVEN GLOVE):
+  // the hand glyph's mass ran ~1.5× the head's eye spacing at rig 2.0+ —
+  // the audit's "white mitten reads as an oven glove". The whole glyph
+  // scales ×0.82 at hero rigs (the report's own number); the screen-space
+  // floors below keep every fingertip readable.
+  if (rigScale >= 2.0) s *= 0.82;
   // FP0 (Verdict P0 — SCREEN-SPACE HAND FLOORS): hands were sized in fixed
   // local units, so at side-host rigs the palm was ~11px and the index tip
   // dissolved to a nub — the film's entire contact vocabulary was invisible
@@ -1416,29 +1440,13 @@ export function groundShadowV2(
   ctx.beginPath();
   ctx.ellipse(-4 + skewX, 7, 86, 17, 0, 0, Math.PI * 2);
   ctx.fill();
-  // the CRISP contact line — the tight dark line the K's shadow already
-  // has, right under the feet (±40px): the anchor that kills the float.
-  // 100-JUDGE REPORT fix C2: contact line 0.58 → 0.68, 4.2 → 4.6.
-  ctx.strokeStyle = rgba(PALETTE.shadow, 0.68);
-  ctx.lineWidth = 4.6;
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-40, 10); ctx.lineTo(40, 10); ctx.stroke();
-  // 100-JUDGE PANEL REPORT (fix B1 — ONE GROUND LANGUAGE): the ground
-  // system merges to THREE elements — the ambient radial patch, the crisp
-  // contact line, and one short horizon tick. Retired here:
-  //   • the vertical 'puddle' gradient ellipse (a second soft mass hanging
-  //     BELOW the contact line — the hovering-over-a-puddle double shadow);
-  //   • the ±130 soft stage line (a grey rule running through the shadow).
-  // PANEL ACCEPTANCE (audit FIX 3 — THE SKATEBOARD LINE, FINAL): the ±34
-  // GOLD stage tick is retired at EVERY scale, including the background
-  // rigs (≤1.2) where the previous round re-located it at whisper alpha —
-  // the brief named this element and the re-render still read it as the
-  // deck under background figures.
-  // C6 FIX (market review §2.1 — THREE OVERLAPPING MARKS): the ±70 grey
-  // stage tick (0.22 alpha) is retired with the others. The ground is now
-  // exactly TWO marks — the ambient radial patch and the crisp contact
-  // line — one shadow plus one line, the premium grammar; three marks
-  // stacked read as a smudge, not a stage.
+  // the CRISP contact line — RETIRED (U4h, Counsellor fix pack): the dark
+  // plank read as a skateboard deck detached from the feet (the audit's
+  // own name for it). The ground language is the ambient radial patch plus
+  // each shoe's own per-foot contact ellipse (C9) — the ellipse alone
+  // reads as contact shadow, the report's preferred outcome. (The gold
+  // recolor option was rejected by this code's own history: the gold stage
+  // tick was retired two rounds ago for reading as a deck.)
   ctx.restore();
 }
 
@@ -2025,18 +2033,27 @@ export function drawStickmanV2(
     ctx.closePath();
     ctx.fill();
     // the specular glint — the polish catches the key light on the toe
+    // U4f (Counsellor fix pack — NO SNEAKER STRIPE): the full-length
+    // champagne welt + the toe arc read as a gold sneaker stripe at every
+    // scale (the audit's conviction). Oxford polish is heel/toe specular,
+    // not a stripe: the full-length welt retires; a SHORT heel-side stitch
+    // hint (the real welt is at the heel) and the heel/toe speculars remain.
     ctx.strokeStyle = rgba('#F2E7D0', 0.55);
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(13.5, 1.6);
-    ctx.quadraticCurveTo(18.5, 1.2, 22.6, 2.8);
+    ctx.moveTo(-6.2, 1.2);
+    ctx.quadraticCurveTo(-3.2, 1.0, -0.4, 2.2);
     ctx.stroke();
-    // the champagne welt — the stitched seam where upper meets sole
-    ctx.strokeStyle = rgba(PALETTE.gold, 0.75);
-    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(17.5, 2.4);
+    ctx.quadraticCurveTo(21.0, 2.0, 23.4, 3.6);
+    ctx.stroke();
+    // the heel-side welt stitch — a whisper, not a stripe
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.28);
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(-7.6, 5.6);
-    ctx.quadraticCurveTo(7.4, 7.0, 21.8, 5.4);
+    ctx.quadraticCurveTo(-2.4, 6.4, 3.2, 6.1);
     ctx.stroke();
     // the ground-contact sole line — ALWAYS legible (0.9 alpha)
     ctx.strokeStyle = rgba(PALETTE.shadow, 0.9);
@@ -2129,6 +2146,15 @@ export function drawStickmanV2(
     const farAU = pose.lAU + counterSmear * 8;   // small upward counter
     const farAL = pose.lAL - counterSmear * 12;  // small outward counter
     const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], suitFarArmCol, 0, 0.92, limbContourW); // iter-3: elbow mass; C1: the jacket sleeve
+    // U4b (Counsellor fix pack — THE SHOULDER BRIDGE): the sleeve's base and
+    // the jacket's shoulder line left a visible gap at raised gestures (the
+    // audit's "sleeves hover / arms detach"). A shoulder-cap disc in the
+    // sleeve's own color anchors each arm to its socket BEFORE the limb
+    // draws — the sleeve now grows out of the jacket, at every rig.
+    ctx.fillStyle = suitFarArmCol;
+    ctx.beginPath();
+    ctx.arc(neckX - 4 + Math.sin(shT) * -4, neckY + 4 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, 13, 0, Math.PI * 2);
+    ctx.fill();
     farHandRef = farHand;
     bbTouch(farHand.ex, farHand.ey, 18); // PHASE 3 bbox: far hand glyph
     // 100-JUDGE PANEL REPORT (fix A3 — THE ROLLED SLEEVE, far arm): the
@@ -2364,7 +2390,12 @@ export function drawStickmanV2(
       ctx.fill();
       // the silk tie — the short blade inside the V (below the button the
       // jacket is CLOSED and the tie is hidden, as a tied jacket is)
-      ctx.fillStyle = PALETTE.goldInk;
+      // U4a (Counsellor fix pack — THE TIE READS): the blade drew in
+      // goldInk — a near-black slit against the navy jacket (the README
+      // sells "champagne silk tie"; the screen showed none). The blade is
+      // champagne (PALETTE.gold) and the knot deep (goldDeep): the banker's
+      // single cheapest signifier returns at every rig.
+      ctx.fillStyle = PALETTE.gold;
       ctx.beginPath();
       ctx.moveTo(rX(0.80, wS * 0.065), rY(0.80, wS * 0.065));
       ctx.lineTo(rX(0.685, wS * 0.115), rY(0.685, wS * 0.115));
@@ -2412,9 +2443,11 @@ export function drawStickmanV2(
       ctx.fillStyle = lapelCol;
       lapel(1);
       lapel(-1);
-      // the knot — THE ONE dominant gold at the throat (C6): a champagne
-      // diamond at the collar, over the blade, under the wings' tips
-      ctx.fillStyle = PALETTE.gold;
+      // the knot — THE ONE dominant gold at the throat (C6): a deep
+      // champagne diamond at the collar, over the blade, under the wings'
+      // tips (U4a: knot goldDeep over the champagne blade — a tied knot,
+      // not a flat gold triangle)
+      ctx.fillStyle = PALETTE.goldDeep;
       ctx.beginPath();
       ctx.moveTo(rX(0.84, wS * 0.095), rY(0.84, wS * 0.095));
       ctx.lineTo(rX(0.875, wS * 0.02), rY(0.875, wS * 0.02));
@@ -2457,14 +2490,28 @@ export function drawStickmanV2(
         edge(1);
         edge(-1);
       }
-      // THE POCKET SQUARE — one champagne triangle on the jacket's left
-      // breast BELOW the lapel, hero rigs only (below 2.0 it is noise)
+      // THE POCKET SQUARE — U4e (Counsellor fix pack — BREAST, NOT HEM): the
+      // plain ivory bar floated at the jacket's lower edge and read as a
+      // sticker. A pocket square lives at the BREAST: a small champagne
+      // triangle peeking 6px above a 22px pocket slit on the jacket's left
+      // chest, hero rigs only (below 2.0 it is noise).
       if (scale >= 2.0) {
+        const psX = lX(0.74, wC * 0.30);
+        const psY = lY(0.74, wC * 0.30);
+        // the pocket slit — one ink hairline, the tailored pocket mouth
+        ctx.strokeStyle = rgba(FACE_INK, 0.75);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(psX - 13, psY + 5);
+        ctx.lineTo(psX + 13, psY + 5);
+        ctx.stroke();
+        // the square — a champagne triangle peeking 6px above the slit
         ctx.fillStyle = PALETTE.goldDisplay;
         ctx.beginPath();
-        ctx.moveTo(lX(0.72, wC * 0.42), lY(0.72, wC * 0.42));
-        ctx.lineTo(lX(0.72, wC * 0.62), lY(0.72, wC * 0.62));
-        ctx.lineTo(lX(0.775, wC * 0.52), lY(0.775, wC * 0.52));
+        ctx.moveTo(psX - 8, psY + 5);
+        ctx.lineTo(psX - 3, psY - 1);
+        ctx.lineTo(psX + 3, psY + 5);
+        ctx.lineTo(psX + 8, psY + 2);
         ctx.closePath();
         ctx.fill();
       }
@@ -2944,6 +2991,12 @@ export function drawStickmanV2(
     ctx.restore();
   }
   const hand = limb2(ctx, neckX + 4 + Math.sin(shT) * 4, neckY + 3 - Math.sin(shT) * 9 + shDrop, pose.rAU, pose.rAL, U_ARM, L_ARM, IKr.armNear[0], IKr.armNear[1], IKr.armNear[2], nearArmCol, 0, 0.92, limbContourW); // iter-3: elbow mass; C1: the jacket sleeve
+  // U4b — the near arm's shoulder-cap disc (see the far arm note): the
+  // raised-gesture gap between sleeve base and jacket shoulder dies here.
+  ctx.fillStyle = nearArmCol;
+  ctx.beginPath();
+  ctx.arc(neckX + 4 + Math.sin(shT) * 4, neckY + 4 - Math.sin(shT) * 9 + shDrop, 13, 0, Math.PI * 2);
+  ctx.fill();
   bbTouch(hand.ex, hand.ey, 18); // PHASE 3 bbox: near hand glyph
   // C3 FIX (near arm): the bronze cuff band is retired with the far one —
   // two tones, one silhouette (see the far-arm note above).
@@ -3412,35 +3465,41 @@ export function drawStickmanV2(
     // NODE of a 3-node verlet chain rooted at the crest base — hair
     // follow-through: the tuft lags the head's speech/walk rhythm (the
     // anchor bobs on the talk/walk clocks), overshoots and settles with
-    // real physics. P1 (Verdict report) triples the light-hair gravity so
-    // the tuft VISIBLY settles (0.0004 -> 0.0012).
+    // real physics. C1 POLISH: the drawn tip clamps above the brow band.
     const tuftAnchor = (ti: number): { x: number; y: number } => ({
       x: -1 + Math.sin(ti / 460 + seed) * (r.talk ?? 0) * 1.2,
       y: -26 + Math.sin(ti / 300 + seed * 1.7) * ((r.talk ?? 0) * 1.4 + (r.walkPhase !== undefined ? 0.9 : 0)),
     });
-    // C1 POLISH (market review §2.1 — THE CREST MUST STAY ON THE CROWN):
-    // the chain shortens (15+15 → 10+8) and its gravity halves (0.0012 →
-    // 0.0006), and the drawn tip clamps above the brow band — the tuft
-    // flicks with the head's rhythm but never drapes into the face
-    // between the eyes (the mid-fix render's last offender).
     const [tn1r, tn2r] = followChain(t, seed, tuftAnchor, { x: -0.1, y: -0.995 }, 10, 8, 0, 0.0006, 0.9);
     const tn1 = { x: tn1r.x, y: Math.min(tn1r.y, -22) };
     const tn2 = { x: Math.max(Math.min(tn2r.x, 6), -14), y: Math.min(tn2r.y, -17) };
-    // FP0 (Verdict P0 — THE COMMA CREST): the spiked triangle tuft read as
-    // a paint drip / bad wig — the accidental detail that un-designed the
-    // silhouette. One CURVED COMMA instead: a round crown pad fused with a
-    // single tapered sweep along the chain's settled tip — one stroke, one
-    // shape, a signature the feed can name.
-    // C5 (Market-Standard Visual Audit — THE BRUISE): silver-on-ivory at
-    // whisper size and no value step read as a smudge at feed scale and as
-    // damage at hero scale — twice size-patched (+32% below rig 1.5) and
-    // twice convicted, the tell that the CONCEPT was wrong: a signature
-    // detail must survive as a SHAPE. The crest now carries a full value
-    // step off the ivory (slate silver), ONE size at every rig (the +32%
-    // working-rig hack retires), and a FACE_INK contour so the shape reads
-    // as drawn hair — never as a mark on the egg.
+    // FP0 (Verdict P0 — THE COMMA CREST) + U4g (Counsellor fix pack — THE
+    // CREST HUGS THE SKULL): the freeform comma floated as a dark beret
+    // blob on the top-left with a blank white band between hair and
+    // glasses. The crest is now a CRESCENT BAND anchored to the egg's own
+    // arc (200°→320° of the skull radius, ~8 units thick) in proper
+    // silver (mixHexLocal(FACE_INK, '#B9BFC6', 0.55) — the report's
+    // formula), so the hair hugs the skull; the verlet comma rides the
+    // band's trailing edge as the flick (the follow-through survives).
     const cr = scale < 1.5 ? 1.12 : 1;
-    ctx.fillStyle = '#8E9AAB'; // slate silver — a full step off the ivory egg
+    const HAIR = mixHexLocal(FACE_INK, '#B9BFC6', 0.55);
+    const hx0 = hb.dx, hy0 = -1 + hb.dy;
+    const A0 = 200 * D2R, A1 = 320 * D2R; // canvas y-down: this sweep crosses 270° = the crown
+    ctx.fillStyle = HAIR;
+    ctx.beginPath();
+    // the band — outer arc along the skull edge (2.5 units inside the
+    // contour), inner arc back: a crescent hugging the egg
+    ctx.ellipse(hx0, hy0, (35 - 2.5) * cr, (42 - 2.5) * cr, 0, A0, A1, false);
+    ctx.ellipse(hx0, hy0, (35 - 10.5) * cr, (42 - 10.5) * cr, 0, A1, A0, true);
+    ctx.closePath();
+    ctx.fill();
+    // the contour — the band reads as DRAWN hair (C5's own rule)
+    ctx.strokeStyle = FACE_INK;
+    ctx.lineWidth = 2.4 / (scale * faceS * HEAD_SHRINK);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    // the flick — the settled verlet tuft emerging from the band's trailing
+    // edge (PHASE 2's follow-through chain, re-anchored to the band)
     ctx.beginPath();
     ctx.moveTo(-13 * cr, -26 * cr);
     ctx.quadraticCurveTo(tn1.x * cr, tn1.y * cr, tn2.x * cr, tn2.y * cr);
@@ -3448,10 +3507,6 @@ export function drawStickmanV2(
     ctx.quadraticCurveTo(-10 * cr, -33 * cr, -13 * cr, -26 * cr);
     ctx.closePath();
     ctx.fill();
-    // the contour — the shape survives as a DRAWN hair mass (C5)
-    ctx.strokeStyle = FACE_INK;
-    ctx.lineWidth = 2.4 / (scale * faceS * HEAD_SHRINK);
-    ctx.lineCap = 'round';
     ctx.stroke();
   }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6

@@ -864,18 +864,13 @@ export function drawK3D(
     ctx.arc(x, y + R * 0.9, s * 0.045, 0, Math.PI * 2);
     ctx.fill();
   }
-  // THE MONOGRAM — "PW" in the display serif, only when the seal is big
-  // enough to read it (the watermark scale draws the pure globe)
-  if (monoA > 0 && s >= 64) {
-    ctx.save();
-    ctx.globalAlpha *= monoA;
-    ctx.fillStyle = face ? PALETTE.inkDeep : rgba(PALETTE.ink, 0.4);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 ${Math.round(s * 0.52)}px "Playfair Display", Georgia, serif`;
-    ctx.fillText('PW', x, y + s * 0.02);
-    ctx.restore();
-  }
+  // U6a/D3 (Counsellor fix pack): the "PW" monogram branch is RETIRED.
+  // Two brand marks (the meridian globe + PW-over-globe) fought at exactly
+  // the beats viewers remember — the end plates showed a PW ring, the
+  // chapter plates a globe. The meridian globe is the differentiating
+  // mark; it now stands alone everywhere. (The monoA argument stays in the
+  // signature for call-site compatibility; it no longer paints.)
+  void monoA;
   // THE GLINT — one specular dot on the ring's upper-right (the light)
   if (grow > 0.8 && face) {
     ctx.save();

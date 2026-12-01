@@ -8,8 +8,8 @@
  * from g.s — the same contract the whole engine shares.
  */
 
-import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, hashStr, landPulse } from './easing';
-import { PALETTE, TONE, card, chip, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, TYPE_FLOOR, goldRule, kicker as kickText } from './theme';
+import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, fmtCountUp, hashStr, landPulse } from './easing';
+import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, TYPE_FLOOR, goldRule, kicker as kickText } from './theme';
 import { bokehField, drawK3D, softBloom, kMotifs, lightRays, slideUp, subjectHalo, microShake, impactRing, depthShift, camState } from './effects';
 import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, launchPulse, walkSmear, take, heroTake } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
@@ -20,6 +20,7 @@ import { registerRect, registerText, declareHostContact } from './collision';
 import { registerFigure, hostScaleRig } from './scale-law';
 import { registerHeroObject } from './composition';
 import { resolveProp } from './scene-props';
+import { microPulse } from './micropulse';
 
 // ── THE COUNSELLOR'S STAGE ───────────────────────────────────────────────────
 export const HOST_GROUND = 1080 * 0.655;
@@ -134,13 +135,18 @@ function suiteHostSmall(
     pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; strength?: number };
     dataRect?: { x: number; y: number; w: number; h: number };
     alpha?: number;
+    /** F15 (Counsellor fix pack — THE FACE ACTS): blend the figure's pose
+     *  toward a keyed emotion ("shock" / "wry" — the shipped keys the audit
+     *  found idle) by a 0..1 amplitude, so the reaction close-ups read on
+     *  the face, not just the arms. */
+    emotion?: { key: string; amp: number };
   } = {}
 ): void {
   const ctx = g.ctx;
   const tier: 'subject' | 'participant' | 'marker' = rigScale >= 2.0 ? 'subject' : rigScale >= 1.4 ? 'participant' : 'marker';
   const rig = rigScale;
   const seed = hashStr(String(g.s.sceneKey ?? 'suite')) % 97;
-  const pose = Stickman.poseAt(g.t, {
+  let pose = Stickman.poseAt(g.t, {
     gesture,
     speaking: g.speaking,
     seed,
@@ -150,11 +156,17 @@ function suiteHostSmall(
     wordTimes: g.wordTimes,
     words: g.wordTexts,
   });
+  if (opts.emotion && POSES[opts.emotion.key]) {
+    pose = blendPose(pose, POSES[opts.emotion.key], clamp01(opts.emotion.amp));
+  }
   subjectHalo(ctx, x, groundY - 250 * rigScale, 430, 0.85, opts.dataRect ? { ...opts.dataRect, groundY } : undefined);
   drawStickmanV2(ctx, x, groundY, rig, g.t, {
     pose,
     alpha: opts.alpha ?? 1,
     look: opts.look ?? 0.2,
+    // F15: the reaction jaw — the emotion key drives the 2x jaw register
+    // the face rig already ships (the gasp/half-smile reads at distance).
+    jaw2x: opts.emotion ? 1 + 0.9 * clamp01(opts.emotion.amp) : 1,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
@@ -381,6 +393,10 @@ export function hostScene(g: SceneCtx): void {
       roundRect(ctx, perchX - 150, top + 8, 300, 4, 2);
       ctx.fill();
       ctx.restore();
+      // the sit IS the designed contact — the sitter's hips rest on the
+      // plinth's face by construction; without the declaration the guard
+      // reads the perch as a host-plating-a-card defect on every sit beat.
+      declareHostContact(`card@${Math.round(perchX - 170)},${Math.round(top)}`);
     }
   }
   drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, {
@@ -598,6 +614,9 @@ export function statPlate(g: SceneCtx): void {
   const tag = s.tag as string | undefined;
   const note = s.note as string | undefined;
   const tone: Tone = (s.tone as Tone) ?? 'gold';
+  // F15: the reaction clock (hook-50k is a REACTIONS scene) — the same
+  // envelope the camera push consumes drives the face's emotion blend.
+  const rP = reactionAt(String(s.sceneKey ?? ''), g.t, g.d);
 
   // the vault card
   const cw = W * 0.52;
@@ -630,18 +649,55 @@ export function statPlate(g: SceneCtx): void {
     });
   }
   // THE NUMBER — Playfair display numeral, counting in with the pop
+  // U3a (Counsellor fix pack — THE MONEY SHOT COUNTS): the film's biggest
+  // number held one static plate for ~11.5s while the engine's own
+  // fmtCountUp sat unused in easing.ts. The numeral now counts up on the
+  // beat ($0 → $50,000 over 0.7–2.2s), the engraved rule sweeps under it,
+  // and a microPulse glint re-strikes the plate every ~6s of the hold.
   setFont(ctx, 170, 800, FONT_DISPLAY);
   ctx.fillStyle = tn.main === PALETTE.goldDisplay ? PALETTE.goldDisplay : '#F8F4E9';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   const numA = easeOutCubic(clamp01(g.t / 900));
+  const val = Number(String(big).replace(/[^0-9.]/g, '')) || 0;
+  // U3a: count up with the film's own thousands separator; the settled
+  // frame draws the script's own string ($50,000) — the count never
+  // de-formats the payoff numeral (the panel's comma note).
+  const countP = clamp01((g.t - 700) / 1500);
+  const easedV = easeOutCubic(countP);
+  const shown = countP >= 1
+    ? big
+    : '$' + String(Math.round(val * easedV)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   ctx.save();
   ctx.translate(cx + 34, cy + 240);
   ctx.scale(0.92 + 0.08 * numA, 0.92 + 0.08 * numA);
   ctx.globalAlpha = pop.a * numA;
-  ctx.fillText(big, 0, 0);
+  ctx.fillText(shown, 0, 0);
   ctx.restore();
   registerRect('stat-big', cx + 34, cy + 90, cw - 68, 190);
+  // the engraved rule under the number — sweeping in on the count's settle
+  goldRule(ctx, cx + 36, cy + 268, 140 + 260 * clamp01((g.t - 1500) / 900), clamp01((g.t - 700) / 800), { h: 4 });
+  // U3a: the hold's micro-event — one champagne glint sweep across the
+  // numeral per ~6s (deterministic; scrub-safe).
+  {
+    const p = microPulse(String(s.sceneKey ?? 'stat'), g.t);
+    if (p > 0) {
+      ctx.save();
+      ctx.globalAlpha = p * 0.5;
+      const glintX = cx + 34 + (cw - 68) * (1 - p);
+      const gl = ctx.createLinearGradient(glintX - 90, cy + 120, glintX + 90, cy + 240);
+      gl.addColorStop(0, 'rgba(255, 244, 214, 0)');
+      gl.addColorStop(0.5, 'rgba(255, 244, 214, 0.9)');
+      gl.addColorStop(1, 'rgba(255, 244, 214, 0)');
+      ctx.strokeStyle = gl;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(glintX - 60, cy + 130);
+      ctx.lineTo(glintX + 60, cy + 230);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   // the label
   setFont(ctx, 36, 600, FONT_UI);
   ctx.fillStyle = PALETTE.inkSoft;
@@ -649,7 +705,7 @@ export function statPlate(g: SceneCtx): void {
     ctx.fillText(ln, cx + 36, cy + 300 + i * 44);
   });
   // the engraved rule under the number
-  goldRule(ctx, cx + 36, cy + 268, 140, clamp01(g.t / 800), { h: 4 });
+  // (retired — the sweeping rule above carries it)
   ctx.restore();
   registerRect('stat-card', cx, cy, cw, ch);
   registerHeroObject(String(s.sceneKey ?? 'stat'), 'stat-card', cw, ch, W, H);
@@ -669,16 +725,18 @@ export function statPlate(g: SceneCtx): void {
       ctx.globalAlpha = a;
       setFont(ctx, 27, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      wrapText(ctx, note, cw - 80, 27, 500).slice(0, 2).forEach((ln, i) => {
-        ctx.fillText(ln, cx + 36, cy + ch + 46 + i * 38);
-      });
+      // U2: one line at the card's foot — inside the 40px caption-clearance
+      // law at the camera worst case (the two-line stack reached 761).
+      ctx.fillText(note, cx + 36, cy + ch + 26, 1240);
       ctx.restore();
       // registered as plain content, NOT registerText: the cardPad assert
       // models reading text that lives INSIDE a card() plate (min 14px
       // bottom padding) — this caveat is a standalone band BELOW the vault
       // card, so the in-plate rule does not model it. The rect still joins
       // every pill/fixed/edge/caption-clearance check.
-      registerRect('stat-note', cx + 36, cy + ch + 20, cw - 80, 100);
+      setFont(ctx, 27, 500, FONT_UI);
+      const nw = Math.min(ctx.measureText(note).width, 1240);
+      registerRect('stat-note', cx + 36, cy + ch + 2, nw, 44);
     }
   }
   // S1+S2 (Market-Standard Visual Audit): the Counsellor steps INSIDE the
@@ -686,10 +744,14 @@ export function statPlate(g: SceneCtx): void {
   // held-object verb the prop ledger sanctions (the statCards perch
   // pattern). The old staging parked him at W*0.855, half off-frame, with
   // the note text running into his head.
+  // F15: during the reaction window the FACE engages the shipped shock key
+  // (brow + jaw + eye read) instead of holding near-neutral — the acting
+  // layer rides the same reactionAt() clock the camera push consumes.
   suiteHostSmall(g, cx + cw + 130, 'present', H * 0.665, 1.55, {
     look: -0.75,
     contact: { x: cx + cw, y: cy + ch * 0.55, hand: 'palm' },
     dataRect: { x: cx, y: cy, w: cw, h: ch },
+    emotion: { key: 'shock', amp: rP * 0.85 },
   });
 }
 
@@ -812,7 +874,10 @@ export function questionPlate(g: SceneCtx): void {
   registerRect('question-card', cx, cy, cw, ch);
   registerHeroObject(String(s.sceneKey ?? 'question'), 'question-card', cw, ch, W, H);
   // the Counsellor, right, hands the question over
-  suiteHostSmall(g, W * 0.83, 'present', H * 0.66, 1.6, { look: -0.7 });
+  // U1d: the anchor clamps to the camera-measured bound (1424) — the shipped
+  // W*0.83 staging put his feet band past the frame edge at the reframe
+  // camera's swing peak (the full-film sweep measured it).
+  suiteHostSmall(g, Math.min(W * 0.83, 1424), 'present', H * 0.66, 1.6, { look: -0.7 });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -888,9 +953,11 @@ export function closingPlate(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = i === 0 ? PALETTE.ink : PALETTE.goldDisplay;
-    ctx.fillText(ln, W / 2, H * 0.62 + i * 108);
+    // U2: the statement's second line shipped at 0.72H — its descenders rode
+    // into the caption pill's band. The block lifts one step.
+    ctx.fillText(ln, W / 2, H * 0.55 + i * 96);
     ctx.restore();
-    registerText(`close-${i}`, W / 2 - 850, H * (0.54 + i * 0.1), 1700, size * 1.25);
+    registerText(`close-${i}`, W / 2 - 850, H * (0.475 + i * 0.088), 1700, size * 1.25);
   });
   declareOnScreenHeadline(lines.join(' '));
   if (g.t > 1200) {
@@ -903,7 +970,7 @@ export function closingPlate(g: SceneCtx): void {
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
-      kickText(ctx, kick.toUpperCase(), W / 2, H * 0.815, { size: 30, fill: PALETTE.inkSoft, spacing: 6, align: 'center' });
+      kickText(ctx, kick.toUpperCase(), W / 2, H * 0.66, { size: 30, fill: PALETTE.inkSoft, spacing: 6, align: 'center' });
       ctx.restore();
     }
   }
@@ -957,11 +1024,28 @@ export function commentPrompt(g: SceneCtx): void {
   registerHeroObject(String(s.sceneKey ?? 'comment'), 'comment-card', W * 0.5, 300, W, H);
   declareOnScreenHeadline(question);
   // the five agenda chips — the audit's own options
+  // U1a (Counsellor fix pack — THE CHIPS WRAP): five chips of ~260–320px
+  // need ~1,450px but the row had ~1,070 — two chips shipped off-frame
+  // ("the personalization" clipped mid-word, "the continuity" entirely
+  // outside). The row now WRAPS at the card's hard right bound, per the
+  // audit's own snippet, and each row clears the caption band.
   const chips = (s.chips as string[] | undefined) ?? [];
   if (chips.length) {
-    let cx2 = qx + 40;
-    const cy2 = qy + 300 + 46;
+    // U1a (Counsellor fix pack — THE CHIPS WRAP): five chips of ~260–320px
+    // need ~1,450px but the row under the card had ~1,070 — two chips
+    // shipped off-frame ("the personalization" clipped mid-word, "the
+    // continuity" entirely outside). The row now runs the FULL frame width
+    // below the card (the seal's zone ends at ~576) and WRAPS at the
+    // camera-safe bound — all five chips land on one row, fully inside at
+    // the certified camera worst case (the probe measured reframe 1.12 +
+    // drift: design content must end ≤ ~1700).
+    const rowStartX = 120;
+    const rowMaxW = 1700 - rowStartX;
+    let cx2 = rowStartX;
+    let cy2 = qy + 320;
     chips.slice(0, 5).forEach((c, i) => {
+      const w2 = chipWidth(ctx, c, { size: 26 });
+      if (cx2 + w2 > rowStartX + rowMaxW) { cx2 = rowStartX; cy2 += 52; }   // wrap to next row
       cx2 += chip(ctx, c, cx2, cy2, {
         bg: 'rgba(19, 38, 56, 0.85)',
         fg: PALETTE.ink,
@@ -970,6 +1054,7 @@ export function commentPrompt(g: SceneCtx): void {
         settle: { t: g.t, landT: 700 + i * 150 },
       }) + 14;
     });
+    registerRect('comment-chips', rowStartX, cy2 + 22, Math.min(cx2 - rowStartX, rowMaxW), 58);
   }
 }
 
@@ -1021,7 +1106,10 @@ export function endScreen(g: SceneCtx): void {
 
   // the WATCH NEXT chip — jade, clamped above the caption zone
   {
-    const cy = Math.min(cardY + cardH + 44, CAPTION_ZONE_TOP - 40);
+    // U2: the chip's TOP clamp still let its 78px body reach 838 — deep in
+    // the caption pill's band. The clamp now bounds the chip's BOTTOM edge
+    // (644 + 78 = 722, inside the 40px clearance law at the camera worst).
+    const cy = Math.min(cardY + cardH + 44, 644);
     const cw2 = 480;
     const ch2 = 78;
     const cx2 = cardX + 40;

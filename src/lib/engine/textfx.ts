@@ -289,6 +289,11 @@ export function drawChapterCard(
 
   // THE GIANT OUTLINE NUMERAL — right-anchored, champagne stroke over
   // transparent fill (the previous film's filled ghost numeral dies here)
+  // U5c/D8 (Counsellor fix pack — THE NUMBERING UNIFIES): the giant numeral
+  // said "02" while the kicker said "TEST 01 · OF 05" and the title said
+  // "Test one" — three answers to "which chapter is this". The numeral now
+  // matches the kicker the audit prescribed (scene index − 1 = the test
+  // number; the decision card keeps its 07 movement numeral).
   ctx.save();
   ctx.globalAlpha = a * 0.85 * easeOutCubic(clamp01(t / 400));
   ctx.strokeStyle = PALETTE.gold;
@@ -297,7 +302,8 @@ export function drawChapterCard(
   setFont(ctx, 500, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.strokeText(String(index).padStart(2, '0'), W * 0.72, H * 0.62);
+  const numeral = index <= 6 ? String(index - 1).padStart(2, '0') : String(index).padStart(2, '0');
+  ctx.strokeText(numeral, W * 0.72, H * 0.62);
   ctx.restore();
 
   // THE SEAL — small, top-right, spinning slowly (the 3D read)
