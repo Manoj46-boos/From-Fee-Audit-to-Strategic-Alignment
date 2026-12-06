@@ -1870,9 +1870,20 @@ export function drawStickmanV2(
       'host'
     );
   } else {
+    // U-05 gate finding (chunk 12, t=714967): the generic ±122·scale band is
+    // the hero-host's full-extension estimate — a cameo standing with the
+    // arms down drew ±66·scale but registered ±146·scale, so the PHANTOM
+    // corner crossed the frame edge at the certified camera peak. The band
+    // now reads the POSE the caller supplied (pose0 — the working pose's
+    // angles ride these values until the pointAt solve): the horizontal
+    // reach of both hands (U_ARM 58 / L_ARM 54 rig units) + a 30-unit
+    // margin — the registered band is the drawn figure's honest extent.
+    const reachNear = Math.abs(Math.sin(pose0.rAU * D2R)) * 58 + Math.abs(Math.sin((pose0.rAU + pose0.rAL) * D2R)) * 54;
+    const reachFar = Math.abs(Math.sin(pose0.lAU * D2R)) * 58 + Math.abs(Math.sin((pose0.lAU + pose0.lAL) * D2R)) * 54;
+    const bandHalf = (Math.max(reachNear, reachFar, 48) + 30) * scale;
     registerRect(
       `stickman@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - 122 * scale, groundY - 12 * scale, 244 * scale, 48 * scale
+      cx - bandHalf, groundY - 12 * scale, bandHalf * 2, 48 * scale
     );
   }
   // AUDIT-ROUND-2 (fix 19 — the split draw): 'far' renders shadow + far
