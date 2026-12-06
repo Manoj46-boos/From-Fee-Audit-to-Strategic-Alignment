@@ -33,7 +33,9 @@ for i in $(seq 0 $((N-1))); do
 done
 
 # 3) concat the chunks (stream copy, same codec params)
-ls "$OUT"/chunk_*.mp4 | sort > "$OUT/concat.txt"
+# the concat demuxer needs  directives, not bare names
+: > "$OUT/concat.txt"
+for f in $(ls "$OUT"/chunk_*.mp4 | sort); do echo "file '$f'" >> "$OUT/concat.txt"; done
 ffmpeg -y -v error -f concat -safe 0 -i "$OUT/concat.txt" -c copy "$OUT/film.video.mp4" >> "$LOG" 2>&1
 
 # 4) mux the full mix (sample-locked to the film clock)
