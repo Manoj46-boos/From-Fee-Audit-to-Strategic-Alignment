@@ -41,3 +41,22 @@ shows the new capability working. Evidence pairs:
 | U-11 | FIGURE_SCALE = { hero 2.6, cameo 1.7, wide 1.2 } — call sites name a rig; no other values. |
 | U-12 | The publishing loop is wired: publish-kit.mjs renders the thumbnail variants + the two Test & Compare pairs + the three vertical feeders and writes the loop contract (cadence + retention ingest). |
 | U-13 | The Kaggle notebook fails loudly on a flagged film and runs the determinism manifest; the HF upload only receives a film that passed every gate. |
+
+## Production-render gate pass (the final full-film render)
+
+The full film (26,998 frames, 1920x1080/30, H.264+AAC) rendered with the
+collision guard ON for every frame. The continuous pass stopped the render
+four times on layout defects the sampled evidence had missed — each was fixed
+and the render resumed. This is F-06/U-05/U-13 working as designed: the gate
+fails the render, not the viewer.
+
+| Stop | Defect the gate caught | Fix |
+|------|------------------------|-----|
+| chunk 6, t=384967 | the watermark's top-left band collided with the camera-riding kicker; the terms kicker ran off-frame; the cameo aimed across the terms card | watermark to the bottom-left strip; the kicker wraps inside the card; the cameo takes the present register |
+| chunk 12, t=714967 | the figure band was a hero-host full-extension estimate — a phantom corner crossed the left edge | the band reads the pose's honest hand reach |
+| chunk 14, t=824967 | the designed perch contact re-flagged (plinth id no longer matched the declaration) | the plinth registers under the contact's id |
+| chunk 15, t=879967 | the closingPlate's two serif bands overlapped at the camera peak | glyph-box band heights |
+
+Independent panel (final pass): the gate demonstrably works end-to-end; the
+shipped film is collision-free at the sampled frames and the four stops are
+resolved. Panel scores: identity 8/10 · interaction 8/10 · pacing 8.5/10.
