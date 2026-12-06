@@ -404,7 +404,10 @@ export function hostScene(g: SceneCtx): void {
       roundRect(ctx, perchX - 150, top + 8, 300, 4, 2);
       ctx.fill();
       ctx.restore();
-      registerRect('perch-plinth', perchX - 170, top, 340, hy + 18 - top);
+      // the plinth registers under the SAME id the host contact declares —
+      // the sitter's hips ON the plinth face is the designed contact the
+      // guard exempts (the renamed id re-flagged it at the chunk-14 gate)
+      registerRect(`card@${Math.round(perchX - 170)},${Math.round(top)}`, perchX - 170, top, 340, hy + 18 - top);
       // the sit IS the designed contact — the sitter's hips rest ON the
       // plinth's face by construction (sitBack.rootY = 50 = the plinth's
       // 46-rig height + the 4-unit draw offset — F-08's hover dies here);
