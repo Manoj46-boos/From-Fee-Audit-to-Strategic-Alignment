@@ -30,8 +30,9 @@ export interface CaptionStyle {
   maxRows?: number;
   /** Words per sliding window (default 8; host scenes pass 6). */
   maxWords?: number;
-  /** Opt-in caption-vs-headline dedup (16:9 path). */
-  dedup?: boolean;
+  /** Opt-in caption-vs-headline dedup (16:9 path). 'dim' keeps the pill
+   *  on duplicate windows at reduced alpha (F-18) instead of removing it. */
+  dedup?: boolean | 'dim';
 }
 
 /**
@@ -141,8 +142,15 @@ export function drawCaptions(
   if (!rows.length) return;
   trlW = trails ? MARK_W : 0;
 
-  // the dedup: while a scene's serif headline carries the words, stand down
-  if (style.dedup && captionDuplicatesHeadline(rows.flat().map((wd) => wd.w))) return;
+  // the dedup: while a scene's serif headline carries the words the pill
+  // stands down. F-18 (THE SILENCED PILL): full stand-down removed the pill
+  // exactly on the slam frames — sound-off viewers lost the karaoke thread
+  // and the film lost its pacing cue. 'dim' mode (the production setting):
+  // the pill DRAWS at 0.45 alpha during the duplicate window — rhythm kept,
+  // no double text shouting. `true` keeps the legacy full stand-down.
+  const dup = captionDuplicatesHeadline(rows.flat().map((wd) => wd.w));
+  const dedupDim = style.dedup === 'dim' && dup;
+  if (style.dedup === true && dup) return;
 
   const rowH = fontSize + 22;
   const totalH = rows.length * rowH + 24;
@@ -153,7 +161,8 @@ export function drawCaptions(
 
   const fadeIn = clamp01((tMs - (active.start - 120)) / 120);
   const fadeOut = 1 - clamp01((tMs - active.end) / 260);
-  const fade = Math.min(fadeIn, fadeOut);
+  // F-18: the dimmed pill rides 0.45 alpha during the dedup window
+  const fade = Math.min(fadeIn, fadeOut) * (dedupDim ? 0.45 : 1);
   const enterMs = tMs - (active.start - 120);
   const enterE = springTo(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
   const enterDy = (1 - enterE) * 14;
@@ -411,8 +420,10 @@ export function drawWatermark(
 ): void {
   ctx.save();
   ctx.globalAlpha = alpha;
-  // the seal — small globe mark, champagne
-  ctx.translate(58, 52);
+  // the seal — small globe mark, champagne (bottom-left: the watermark's old
+  // top-left band collided with the camera-riding kickers at the certified
+  // truck peak — the chunk-6 gate stop)
+  ctx.translate(46, 1042);
   ctx.strokeStyle = PALETTE.gold;
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
@@ -426,14 +437,15 @@ export function drawWatermark(
   ctx.moveTo(-12, 0);
   ctx.lineTo(12, 0);
   ctx.stroke();
-  ctx.font = `700 ${TYPE_FLOOR - 6}px ${FONT_UI}`;
+  ctx.font = `700 24px ${FONT_UI}`;   // the bottom-left strip is 40px tall — the name reads at 24px
   ctx.fillStyle = rgba(PALETTE.ink, 0.92);
   ctx.textAlign = 'left';
   const wn = channelName.toUpperCase();
-  ctx.fillText(wn, 24, 8);
-  const tw = ctx.measureText(wn).width;
+  ctx.fillText(wn, 20, 13);     // local: text right of the seal, absolute baseline 1055
+  const tw = ctx.measureText(wn).width + 26;   // + the seal's half-width
+  void W;
   ctx.restore();
-  registerFixed('watermark', 40, 30, Math.max(240, 42 + tw), 46);
+  registerFixed('watermark', 12, 1024, Math.max(200, 30 + tw), 40);   // between the pill floor and the progress bar
   void W;
 }
 

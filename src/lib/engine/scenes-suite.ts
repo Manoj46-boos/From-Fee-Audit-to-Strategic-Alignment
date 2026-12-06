@@ -9,22 +9,23 @@
  */
 
 import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, fmtCountUp, hashStr, landPulse } from './easing';
-import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, TYPE_FLOOR, goldRule, kicker as kickText } from './theme';
+import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, TYPE_FLOOR, goldRule, kicker as kickText, mixHex } from './theme';
 import { bokehField, drawK3D, softBloom, kMotifs, lightRays, slideUp, subjectHalo, microShake, impactRing, depthShift, camState } from './effects';
-import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, launchPulse, walkSmear, take, heroTake } from './stickman';
-import { drawStickmanV2, talkAt } from './stickman-v2';
+import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, launchPulse, walkSmear, take, heroTake, gestureForSentence } from './stickman';
+import { drawStickmanV2, talkAt, armIk } from './stickman-v2';
 import { SceneCtx, declareOnScreenHeadline, reactionAt } from './scene-context';
 import { pivotTakeStart, stageMoves, stageRestIdx, stageStartIdx } from './pivots';
 import { wrapText } from './charts';
 import { registerRect, registerText, declareHostContact } from './collision';
-import { registerFigure, hostScaleRig } from './scale-law';
+import { registerFigure, hostScaleRig, FIGURE_SCALE } from './scale-law';
 import { registerHeroObject } from './composition';
 import { resolveProp } from './scene-props';
 import { microPulse } from './micropulse';
 
 // ── THE COUNSELLOR'S STAGE ───────────────────────────────────────────────────
 export const HOST_GROUND = 1080 * 0.655;
-export const HOST_SCALE = 2.6;
+// U-11: the host rig IS the ladder's hero rung — no per-scene floats.
+export const HOST_SCALE = FIGURE_SCALE.hero;
 const HOST_BLOCKS = [1920 * 0.245, 1920 * 0.31, 1920 * 0.375];
 
 type Tone = 'up' | 'down' | 'gold' | 'neutral';
@@ -334,13 +335,11 @@ export function hostScene(g: SceneCtx): void {
   }
 
   // THE COUNSELLOR — pose selection: explicit gesture prop wins; otherwise
-  // the voStyle keys the family (urgent → point, calm → present, quote → wry)
-  const voStyleGesture =
-    g.beat.voStyle === 'urgent' ? 'pointR'
-    : g.beat.voStyle === 'quote' ? 'wry'
-    : g.beat.voStyle === 'reveal' ? 'heroPresent'
-    : g.beat.voStyle === 'calm' ? 'present'
-    : 'talkA';
+  // U-06's semantic scheduler reads the beat's actual narration — questions
+  // lean in, numbers count, rules go serious, reveals present — instead of
+  // the voStyle-only fallback the audit convicted (F-09: the body's answer
+  // to everything was the same frozen family; report Part 3 U-06).
+  const voStyleGesture = gestureForSentence(String(g.beat.vo ?? ''), g.beat.voStyle);
   const basePose = Stickman.poseAt(g.t, {
     gesture: gesture !== 'present' || g.speaking ? gesture : voStyleGesture,
     speaking: g.speaking,
@@ -367,12 +366,12 @@ export function hostScene(g: SceneCtx): void {
   }
   // the reaction window — the held close-up read
   const rP = reactionAt(s.sceneKey as string, g.t, g.d);
-  // C3 (Market-Standard Visual Audit — THE LOCKED RATIO): the reaction
-  // window's faceScale rode 1.45 — a third of the frame's figure height
-  // was head (the bobblehead read). The window now pushes to the HEAD_LOCK
-  // staging cap (1.10) — the close-up read survives, the ratio stays in
-  // the caricature band at every camera.
-  const faceScale = 1 + rP * 0.10;
+  // U-07 (RAISE THE REACTION REGISTER ABOVE PERCEPTION): faceScale rode
+  // 1 + rP*0.10 — a few pixels of head; the film's most emotional beats
+  // were dead systems (F-12). The window now pushes to the report's 1.32
+  // band and the jaw ceiling lifts for the window; the general HEAD_LOCK
+  // cap stays untouched outside reaction beats.
+  const faceScale = 1 + rP * 0.32;
 
   // the walk smear + accent pulses ride the draw
   const smear = walkSmear(walkPhase);
@@ -386,19 +385,41 @@ export function hostScene(g: SceneCtx): void {
       const top = hy + 8 - 46 * HOST_SCALE;
       ctx.save();
       ctx.globalAlpha = plinthA;
-      // the block runs wider than the sitter's spread so its edges + top
-      // hairline read around the figure (furniture, not a shadow)
-      card(ctx, perchX - 170, top, 340, hy + 18 - top, { r: 12, glow: rgba(PALETTE.gold, 0.10) });
+      // U-05 / F-08: the block draws one value step LIGHTER than the floor
+      // (mixHex(card, '#2A4763', 0.35) — the report's own fill) so the navy
+      // trouser mass separates from the navy furniture: the audit's "the
+      // navy jacket and navy block fuse into one mass" dies here. The gold
+      // hairline on the top edge stays.
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.38);
+      roundRect(ctx, perchX - 177, top + 13, 340, hy + 18 - top, 12);
+      ctx.fill();
+      ctx.fillStyle = mixHex(PALETTE.card, '#2A4763', 0.35);
+      roundRect(ctx, perchX - 170, top, 340, hy + 18 - top, 12);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, perchX - 170, top, 340, hy + 18 - top, 12);
+      ctx.stroke();
       ctx.fillStyle = rgba(PALETTE.gold, 0.55);
       roundRect(ctx, perchX - 150, top + 8, 300, 4, 2);
       ctx.fill();
       ctx.restore();
-      // the sit IS the designed contact — the sitter's hips rest on the
-      // plinth's face by construction; without the declaration the guard
-      // reads the perch as a host-plating-a-card defect on every sit beat.
+      registerRect('perch-plinth', perchX - 170, top, 340, hy + 18 - top);
+      // the sit IS the designed contact — the sitter's hips rest ON the
+      // plinth's face by construction (sitBack.rootY = 50 = the plinth's
+      // 46-rig height + the 4-unit draw offset — F-08's hover dies here);
+      // without the declaration the guard reads the perch as a defect.
       declareHostContact(`card@${Math.round(perchX - 170)},${Math.round(top)}`);
     }
   }
+  // F-05 (THE DOUBLE EXPOSURE): the exit walker used to draw ON TOP of the
+  // mark still standing at finalX — two overlapping bodies with two heads
+  // for 4-6 frames, the audit's "video is broken" tell. The mark HANDS OFF
+  // to the walker: once the exit grammar fires, ONLY the walking figure
+  // draws (it starts exactly at finalX, so the handoff is a continuous
+  // walk-out — one body on screen at every frame).
+  const exitP = camState.exitCharP;
+  if (exitP <= 0) {
   drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, {
     pose,
     look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
@@ -413,19 +434,33 @@ export function hostScene(g: SceneCtx): void {
     hostBody: true,
     prop,
     satchel,
+    // U-07: the reaction window lifts the jaw ceiling — the held expression
+    // reads at feed scale (the report's "jaw multiplier 1.4 during the
+    // window"); normal speech keeps the C1 1.25 cap.
+    jaw2x: rP > 0.4 ? 1.4 : 1,
+    jawBoost: rP > 0.4,
     holdCardData: s.cardValue ? { value: String(s.cardValue), label: String(s.cardLabel ?? '') } : undefined,
   }, 7);
+  } else {
+    const exitX = finalX + exitP * 320;
+    const wp = walkIn(exitP * 900, finalX, exitX, 900, pose, HOST_SCALE, 7);
+    drawStickmanV2(ctx, wp.x, hy + 8, HOST_SCALE, g.t, {
+      pose: wp.pose,
+      look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
+      talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+      wordTexts: g.wordTexts,
+      wordTimes: g.wordTimes,
+      beatT: g.beatT,
+      faceScale,
+      walkPhase: wp.phase,
+      hostBody: true,
+      subject: true,
+      prop,
+      satchel,
+    }, 7);
+  }
   registerFigure(String(s.sceneKey ?? 'host'), 'host', 'subject', HOST_SCALE, g.H, true);
   declareHostContact(`host@${Math.round(finalX)}`);
-  // the character exit — the host walks the scene out (exit style 3)
-  if (camState.exitCharP > 0) {
-    const exitX = finalX + camState.exitCharP * 320;
-    ctx.save();
-    ctx.globalAlpha = 1 - camState.exitCharP * 0.9;
-    const wp = walkIn(camState.exitCharP * 900, finalX, exitX, 900, pose, HOST_SCALE, 7);
-    drawStickmanV2(ctx, wp.x, hy + 8, HOST_SCALE, g.t, { pose: wp.pose, alpha: 1 - camState.exitCharP * 0.85, walkPhase: wp.phase, hostBody: true }, 7);
-    ctx.restore();
-  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -506,7 +541,9 @@ export function invoiceHook(g: SceneCtx): void {
       }
       ctx.fillText(line, cx + 20, ly);
       // the weight line — "what you paid" style sub-copy per column
-      setFont(ctx, 23, 500, FONT_UI);
+      // U-04: every reading line rides the 26px floor (the 23px weight line
+      // and 19-20px ledger items were the audit's fine-print conviction).
+      setFont(ctx, 26, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.85);
       ctx.fillText(['debited', 'deducted', 'embedded', 'received', 'cash & lending'][i], cx + 20, ledgerY + 268);
       // S3: the interior carries the evidence — the direct-fee column holds
@@ -518,18 +555,22 @@ export function invoiceHook(g: SceneCtx): void {
         setFont(ctx, 34, 700, FONT_DISPLAY);
         ctx.fillStyle = PALETTE.goldDisplay;
         ctx.fillText('$50,000', cx + 20, iy + 28);
-        setFont(ctx, 19, 600, FONT_UI);
+        setFont(ctx, 26, 600, FONT_UI);
         ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
-        ctx.fillText('a year — at 0.5%', cx + 20, iy + 54);
-        setFont(ctx, 19, 500, FONT_UI);
+        ctx.fillText('a year — at 0.5%', cx + 20, iy + 56);
+        setFont(ctx, 26, 500, FONT_UI);
         ctx.fillStyle = rgba(PALETTE.inkFaint, 0.9);
-        ctx.fillText('on $10,000,000', cx + 20, iy + 80);
+        ctx.fillText('on $10,000,000', cx + 20, iy + 84);
       } else {
         (colItems[i] ?? []).slice(0, 3).forEach((it, li) => {
-          const ly = iy + 12 + li * 30;
-          setFont(ctx, 20, 600, FONT_UI);
+          const ly = iy + 14 + li * 32;
+          // U-04: the 20px ledger rows were the F-02 conviction — 26px floor.
+          // maxWidth condenses the item to its own column — the 26px text can
+          // never crowd its neighbour (panel nit: "performance fees abutting
+          // bond markups").
+          setFont(ctx, 26, 600, FONT_UI);
           ctx.fillStyle = PALETTE.ink;
-          ctx.fillText(it, cx + 20, ly);
+          ctx.fillText(it, cx + 20, ly, colW2 - 40);
           ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.55);
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -570,7 +611,7 @@ export function invoiceHook(g: SceneCtx): void {
   // the frames showed him gesturing beside his panels, never onto them).
   const plateRect = { x: ledgerX - 30, y: ledgerY - 86, w: ledgerW + 60, h: 420 };
   subjectHalo(ctx, hx, hy - 250, 460, 0.9, { ...plateRect, groundY: hy });
-  drawStickmanV2(ctx, hx, hy, HOST_SCALE * 0.98, g.t, {
+  drawStickmanV2(ctx, hx, hy, HOST_SCALE, g.t, {
     pose: drawn,
     look: 0.75,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
@@ -579,9 +620,16 @@ export function invoiceHook(g: SceneCtx): void {
     beatT: g.beatT,
     subject: true,
     hostBody: true,
-    pointAt: { ...plateRect, hand: 'point', strength: 1 },
+    // F-07 (THE COLD-OPEN GESTURE MIS-AIMS): the raise-class pose bent the
+    // presenting elbow UP — the mitten saluted the sky above the plate's
+    // top edge ("the arm grows from the head"). The point verb now bends
+    // the elbow DOWN (bend: -1): the presenting arm reads as a level,
+    // shoulder-rooted point ONTO the ledger, the niche's contact-verb
+    // doctrine on the film's most-watched scene (report F-07 + U-03's
+    // pickPointPose bucket: a plate at/below shoulder height → pointR).
+    pointAt: { ...plateRect, hand: 'point', strength: 1, bend: -1 },
   }, 11);
-  registerFigure('hook-invoice', 'hook-host', 'subject', HOST_SCALE * 0.98, g.H, true);
+  registerFigure('hook-invoice', 'hook-host', 'subject', HOST_SCALE, g.H, true);
   declareHostContact('invoice-host');
 
   // THE CLOSING LINE of the open — "the invoice" phrase rides a champagne underline
@@ -742,12 +790,12 @@ export function statPlate(g: SceneCtx): void {
   // S1+S2 (Market-Standard Visual Audit): the Counsellor steps INSIDE the
   // frame beside the vault card and his palm RESTS ON the card's edge — the
   // held-object verb the prop ledger sanctions (the statCards perch
-  // pattern). The old staging parked him at W*0.855, half off-frame, with
-  // the note text running into his head.
+  // pattern). U-11: the cameo rig rides the LADDER (cameo 1.7) — the
+  // postage-stamp register the audit convicted (F-16) dies.
   // F15: during the reaction window the FACE engages the shipped shock key
   // (brow + jaw + eye read) instead of holding near-neutral — the acting
   // layer rides the same reactionAt() clock the camera push consumes.
-  suiteHostSmall(g, cx + cw + 130, 'present', H * 0.665, 1.55, {
+  suiteHostSmall(g, cx + cw + 130, 'present', H * 0.665, FIGURE_SCALE.cameo, {
     look: -0.75,
     contact: { x: cx + cw, y: cy + ch * 0.55, hand: 'palm' },
     dataRect: { x: cx, y: cy, w: cw, h: ch },
@@ -763,6 +811,32 @@ export function bigLine(g: SceneCtx): void {
   const W = g.W;
   const H = g.H;
   suiteBg(g, { strength: 0.9, bokeh: 0 });
+
+  // U-09 (STATEMENT PLATES GET A MOTIF, NOT A VOID): the slam shipped as
+  // serif type over an empty room — a dark desk slab anchoring nothing, the
+  // audit's "a slide". The statement backdrop patch (report Part 3 U-09):
+  //   1) the Meridian Seal as a 12%-alpha watermark at the right third
+  //   2) the desk slab one value step lighter — the caption band gets a
+  //      partner instead of a void
+  //   3) a top gold rule framing the serif line (with the existing
+  //      underline: the line sits BETWEEN two gold rules)
+  {
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    drawK3D(ctx, W * 0.82, H * 0.30, 150, 1, 0, true);
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = rgba(mixHex(PALETTE.shadow, PALETTE.bgSoft, 0.45), 0.30);
+    ctx.beginPath();
+    ctx.moveTo(W * 0.03, H * 0.80);
+    ctx.lineTo(W * 0.115, H * 0.645);
+    ctx.lineTo(W * 0.885, H * 0.645);
+    ctx.lineTo(W * 0.97, H * 0.80);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    goldRule(ctx, W * 0.30, H * 0.28, W * 0.40, clamp01(g.t / 900), { h: 4 });
+  }
 
   const lines = ((g.s.lines as string[]) ?? []).slice(0, 2);
   const slam = g.t;
@@ -939,6 +1013,24 @@ export function closingPlate(g: SceneCtx): void {
   const W = g.W;
   const H = g.H;
   suiteBg(g, { strength: 0.9, bokeh: 0.35, rays: true });
+
+  // U-09 (the closing plate shares the statement motif): the seal already
+  // anchors the center-top; the desk slab lifts one value step and a top
+  // gold rule frames the serif line — the lower third stops reading as an
+  // empty dark band (report Part 3 U-09).
+  {
+    ctx.save();
+    ctx.fillStyle = rgba(mixHex(PALETTE.shadow, PALETTE.bgSoft, 0.45), 0.30);
+    ctx.beginPath();
+    ctx.moveTo(W * 0.03, H * 0.80);
+    ctx.lineTo(W * 0.115, H * 0.645);
+    ctx.lineTo(W * 0.885, H * 0.645);
+    ctx.lineTo(W * 0.97, H * 0.80);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    goldRule(ctx, W * 0.30, H * 0.40, W * 0.40, clamp01(g.t / 900), { h: 4 });
+  }
 
   // the seal — large, center-top, spinning slowly into place
   drawK3D(ctx, W / 2, H * 0.30, 150, easeOutCubic(clamp01(g.t / 1100)), g.t, true, Math.min(1, g.t / 2600));
@@ -1140,13 +1232,13 @@ export function endScreen(g: SceneCtx): void {
     registerRect('watch-next', cx2, cy, cw2, ch2);
   }
 
-  // the Counsellor — right, thumbs up, farewell
+  // the Counsellor — right, thumbs up, farewell (U-11: hero rung)
   {
     const hy = H * 0.66;
     const hx = W * 0.80;
     subjectHalo(ctx, hx, hy - 250, 430, 0.9);
     const pose = Stickman.poseAt(g.t, { gesture: 'thumbsUp', speaking: g.speaking, seed: 21 });
-    drawStickmanV2(ctx, hx, hy, HOST_SCALE * 0.9, g.t, {
+    drawStickmanV2(ctx, hx, hy, FIGURE_SCALE.hero, g.t, {
       pose,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       wordTexts: g.wordTexts,
@@ -1156,7 +1248,7 @@ export function endScreen(g: SceneCtx): void {
       subject: true,
       hostBody: true,
     }, 21);
-    registerFigure('end-host', 'end-host', 'subject', HOST_SCALE * 0.9, g.H, true);
+    registerFigure('end-host', 'end-host', 'subject', FIGURE_SCALE.hero, g.H, true);
     declareHostContact('end-host');
   }
 }

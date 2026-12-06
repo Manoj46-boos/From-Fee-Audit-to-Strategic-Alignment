@@ -1194,7 +1194,15 @@ export function drawFrame(
     // PHASE-0 (§7-D2): the 16:9 path opts into the caption-vs-headline
     // dedup — while a scene's serif headline is on screen, the karaoke
     // pill stands down for windows that repeat its words.
-    dedup: true,
+    // F-18 (THE SILENCED PILL): full dedup removed the pill exactly on the
+    // slam frames — sound-off viewers (a large share of the niche) lost
+    // the karaoke thread where the film makes its point, and the pill is
+    // also the film's pacing cue. The dedup now DIMS instead of removing:
+    // the pill stays on the slam frames at reduced alpha (0.45) — rhythm
+    // kept, no double text shouting. (Design choice under the report's
+    // F-18: "the pill is also the film's pacing cue, and its absence
+    // changes the frame's rhythm" — dim keeps the cue without duplication.)
+    dedup: 'dim',
   });
 
   // watermark — PANEL-10 (guard v2): drawn BEFORE collectViolations so its
@@ -1269,9 +1277,15 @@ export function drawFrame(
     // the grain overlay was the stack's fourth whisper layer over the floor
     // band — one register down across every scene class (the texture stays;
     // the sum stops reading as a dirty lower third).
+    // F-19 (GRAIN-TIER DEAD BRANCH): the first includes-list already
+    // contained 'bigLine'/'closingPlate', so the 0.10 statement branch was
+    // unreachable — bigLine rendered 0.14 instead of the cleaner statement
+    // 0.10 the fix chain documents. The statement plates come OFF the
+    // figure-tier list so the documented register actually runs (the
+    // repo's credibility pitch is that every constant is audited).
     const grainAlpha =
-      ['host', 'invoiceHook', 'commentPrompt', 'endScreen', 'closingPlate', 'questionPlate',
-       'quotePlate', 'bigLine', 'caseFile', 'continuityMap'].includes(sceneType) ? 0.14
+      ['host', 'invoiceHook', 'commentPrompt', 'endScreen', 'questionPlate',
+       'quotePlate', 'caseFile', 'continuityMap'].includes(sceneType) ? 0.14
       : sceneType === 'bigLine' || sceneType === 'closingPlate' ? 0.10
       : 0.16;
     drawGrain(ctx, W, H, grainAlpha, t);

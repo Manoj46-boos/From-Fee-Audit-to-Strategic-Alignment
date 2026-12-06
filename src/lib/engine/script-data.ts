@@ -51,25 +51,16 @@ export const SCRIPT: ChapterSpec[] = [
     id: 'ch1',
     title: 'The invoice you may never see',
     beats: [
+      // U-10 (Counsellor audit — RE-CUT THE FIRST 30 SECONDS): the cold open
+      // spent 33s on one staging with the build landing at 4.4s. Market
+      // standard: conflict by 3s, promise by 12s, map by 25s. The $50,000
+      // card SLAMS FIRST — the number is the hook the thumbnail promised —
+      // on the report's cold line; the ledger beat then follows as the
+      // EXPLANATION of where the number comes from. (Frame-zero fade-in
+      // stays 320ms; the card lands on frame ~40.)
       {
-        vo: "Your private banker may be doing an excellent job. That is not the same as knowing what you are paying for.",
-        pauseAfter: 450,
-        voStyle: 'urgent',
-        scene: P('invoiceHook', 'hook-invoice', { opening: true }),
-      },
-      {
-        vo: "Before you look at your portfolio's return, ask for something most clients never see in one place: the economic invoice for the relationship.",
-        pauseAfter: 410,
-        scene: P('invoiceHook', 'hook-invoice'),
-      },
-      {
-        vo: "Not necessarily a literal invoice. A reconciliation of what you paid directly, what was deducted inside your investments, what the institution earned from your transactions, and what anyone was paid to put those investments in front of you.",
-        pauseAfter: 490,
-        scene: P('invoiceHook', 'hook-invoice'),
-      },
-      {
-        vo: "On a ten-million-dollar portfolio, half a percentage point is fifty thousand dollars a year at that portfolio value. That is not a rounding error.",
-        pauseAfter: 520,
+        vo: "This is the invoice your statements will never show you: fifty thousand dollars a year.",
+        pauseAfter: 420,
         voStyle: 'reveal',
         dropOut: true,
         scene: P('statPlate', 'hook-50k', {
@@ -81,7 +72,20 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "It might be excellent value. It might buy coordinated tax planning, carefully structured financing, concentrated-stock risk management and access to specialists who actually work together.",
+        vo: "Your private banker may be excellent — and you may still not know what you are paying for.",
+        pauseAfter: 380,
+        voStyle: 'urgent',
+        scene: P('invoiceHook', 'hook-invoice', { opening: true }),
+      },
+      // U-01 cut map item 4: the ledger build keeps its 4.4s choreography;
+      // the restatement VO after the build lands loses ~8s.
+      {
+        vo: "Before you look at returns, ask for the economic invoice: what you paid, what was deducted, what the institution earned, and who was paid to put it in front of you.",
+        pauseAfter: 420,
+        scene: P('invoiceHook', 'hook-invoice'),
+      },
+      {
+        vo: "It might buy coordinated tax planning, structured financing, concentrated-stock risk management — specialists who actually work together.",
         pauseAfter: 380,
         scene: P('host', 'hook-value', {
           stage: 'spot',
@@ -100,7 +104,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Or it might buy a model portfolio, a quarterly meeting and a very good lunch. The percentage alone cannot tell you which.",
+        vo: "Or a model portfolio, a quarterly meeting and a very good lunch. The percentage alone cannot tell you which.",
         pauseAfter: 490,
         voStyle: 'reveal',
         scene: P('host', 'hook-value', {
@@ -121,7 +125,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Capgemini's 2026 World Wealth Report gives this conversation a useful starting point. Among traditional firms in its executive survey, 97 percent still segment clients primarily by wealth bands. Yet only 17 percent of the high-net-worth clients surveyed described their advisory experience as seamless and personalized.",
+        vo: "Capgemini's 2026 World Wealth Report gives the conversation a starting point: 97 percent of traditional firms still segment clients by wealth band — only 17 percent of surveyed clients call their experience seamless and personalized.",
         pauseAfter: 490,
         scene: P('gapBars', 'hook-wwr', {
           title: 'Two numbers from the same industry',
@@ -134,20 +138,25 @@ export const SCRIPT: ChapterSpec[] = [
           verdict: 'having enough assets is not evidence the service is built around your life',
         }),
       },
+      // U-01 cut map item 6: two host beats merge where the pose does not
+      // change — the NOT A DIAGNOSIS line rides the hook-value group (the
+      // separate run and its pause leave the film).
       {
-        vo: "That does not diagnose your banker. It tells you that having enough assets to enter the private bank is not evidence that the service is built around your life.",
-        pauseAfter: 410,
+        vo: "That does not diagnose your banker. Enough assets is not evidence the service is built around your life.",
+        pauseAfter: 380,
         voStyle: 'calm',
-        scene: P('host', 'hook-notdiagnosis', {
+        scene: P('host', 'hook-value', {
           stage: 'spot',
           gesture: 'calm',
           headline: 'NOT A DIAGNOSIS.',
           sub: 'A starting point for the conversation — with evidence, not adjectives.',
         }),
       },
+      // F-04 (the 26s wall-of-text hold): the nuance beat trims its VO one
+      // sentence — the distinction survives, the dead hold does not.
       {
-        vo: "There is another number worth treating carefully. You may see headlines about 1.5 trillion dollars moving away from traditional wealth managers. Capgemini's underlying estimate is more nuanced: it describes new investable wealth that traditional firms failed to capture between 2022 and 2025. Their absolute assets under advice continued to grow.",
-        pauseAfter: 490,
+        vo: "One more number, treated carefully: Capgemini's estimate covers new investable wealth traditional firms failed to capture \u2014 not demonstrated withdrawals. Assets under advice kept growing.",
+        pauseAfter: 420,
         scene: P('nuancePanel', 'hook-1p5tn', {
           title: 'Read the headline carefully',
           kicker: 'the $1.5 trillion claim',
@@ -157,7 +166,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "So the important question is not automatically, \u201cShould I fire my bank?\u201d It is, \u201cDoes every part of this relationship still earn its place?\u201d",
+        vo: "So the question is not automatically, \u201cShould I fire my bank?\u201d It is: does every part of this relationship still earn its place?",
         pauseAfter: 520,
         voStyle: 'reveal',
         scene: P('host', 'hook-earnplace', {
@@ -168,7 +177,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Here are five tests: the real cost, the incentives, the investment mandate, the evidence of personalization, and the resilience of the relationship.",
+        vo: "Five tests: the real cost, the incentives, the mandate, the personalization evidence, and the resilience.",
         pauseAfter: 450,
         scene: P('auditSpine', 'hook-spine', {
           title: 'The five tests',
@@ -184,7 +193,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "And at the end, you will have a one-page brief for deciding whether to renew, renegotiate, restructure—or replace.",
+        vo: "At the end: a one-page brief for deciding — renew, renegotiate, restructure, or replace.",
         pauseAfter: 560,
         voStyle: 'calm',
         scene: P('host', 'hook-promise', {
@@ -204,7 +213,7 @@ export const SCRIPT: ChapterSpec[] = [
     title: 'Test one · price the relationship, not the headline fee',
     beats: [
       {
-        vo: "Start with twelve months of statements, the signed fee schedule and the investment agreement. Ask for the costs in separate layers.",
+        vo: "Start with twelve months of statements, the signed fee schedule and the investment agreement — and ask for the costs in separate layers.",
         pauseAfter: 380,
         scene: P('host', 'c2-open', {
           stage: 'chartstand',
@@ -227,7 +236,7 @@ export const SCRIPT: ChapterSpec[] = [
         // beats — layers 1–2, then 3–5 — with `prevLayers` telling the scene
         // which rows persist from the run and which enter on this beat's
         // sentences. Same sentences, same TTS cache; ~30s of dead hold gone.
-        vo: "First, what was actually debited from my accounts? Advisory fees, discretionary management fees, custody or administration charges, and any separately billed planning services. Second, what was deducted inside the investments? Fund operating expenses, manager fees, performance fees and any additional fee layer in a feeder fund or fund-of-funds structure.",
+        vo: "First: what was debited from my accounts — advisory, discretionary, custody, planning? Second: what was deducted inside the investments — fund expenses, manager and performance fees, feeder layers?",
         pauseAfter: 410,
         scene: P('costStack', 'c2-stack', {
           title: 'The five layers to ask for',
@@ -242,7 +251,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Third, what was embedded in execution? Commissions, bond markups or markdowns, transaction charges and foreign-exchange spreads. Fourth, what did the bank or adviser receive from someone else in connection with my holdings or transactions? Distribution payments, trailing commissions, placement economics, referral payments or other benefits, where applicable. Finally, show me the economics of cash and borrowing: the rate paid on my cash, the rate charged on my credit, and the associated fees and conditions.",
+        vo: "Third: embedded in execution — commissions, bond markups, FX spreads. Fourth: received from others — distribution, trailing, placement. Finally: cash and borrowing — the rate paid, the rate charged, the conditions.",
         pauseAfter: 410,
         scene: P('costStack', 'c2-stack', {
           layers: [
@@ -256,7 +265,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Keep recurring costs separate from one-off costs. Keep amounts actually billed separate from estimates of embedded economics. And do not subtract product expenses twice if your performance is already reported net of them.",
+        vo: "Keep recurring separate from one-off. Billed separate from estimated. Never subtract product expenses twice if performance is reported net.",
         pauseAfter: 380,
         scene: P('host', 'c2-keep', {
           stage: 'spot',
@@ -266,9 +275,13 @@ export const SCRIPT: ChapterSpec[] = [
           kicker: 'the arithmetic rules',
         }),
       },
+      // U-01 cut map item 1: five checklistPlate beats -> three. The fee
+      // base and the FX/lending checklists merge into one two-block list —
+      // the same-staging repetition the audit convicted (F-04) leaves, and
+      // the checklist device stays.
       {
-        vo: "Then check the fee base. Are you charging me on cash? On assets financed with your loan? On assets held elsewhere? Are family accounts aggregated for pricing breakpoints, or priced separately? What valuation dates and billing periods apply, and what happens to prepaid fees if I leave?",
-        pauseAfter: 410,
+        vo: "Then check the fee base: cash? Financed assets? Held elsewhere? Family accounts aggregated or separate? Valuation dates, billing periods — and prepaid fees if I leave?",
+        pauseAfter: 400,
         scene: P('checklistPlate', 'c2-feebase', {
           title: 'Check the fee base',
           items: [
@@ -281,7 +294,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "A negotiated discount is only useful if the billing system actually applies it.",
+        vo: "A negotiated discount only counts if the billing system applies it.",
         pauseAfter: 380,
         voStyle: 'reveal',
         scene: P('host', 'c2-discount', {
@@ -293,7 +306,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "That is not a hypothetical concern. In 2023, the SEC said Wells Fargo advisory entities had overcharged more than 10,900 accounts by over 26.8 million dollars because agreed fee reductions were not correctly entered into billing systems. The firms settled without admitting or denying the SEC's charges. The SEC said affected account holders received approximately forty million dollars including interest.",
+        vo: "Not hypothetical: in 2023 the SEC said Wells Fargo advisory entities overcharged more than 10,900 accounts by over 26.8 million dollars — agreed fee reductions never entered the billing systems. The firms settled; clients recovered about forty million dollars with interest.",
         pauseAfter: 490,
         scene: P('caseFile', 'c2-case', {
           title: 'When the discount never reaches the bill',
@@ -307,22 +320,11 @@ export const SCRIPT: ChapterSpec[] = [
           lesson: 'Do not just ask what fee was promised. Reconcile it to what was charged.',
         }),
       },
+      // U-01 cut map item 1 (continued): the FX/lending checklist folds its
+      // questions into the fee-base beat's family — one checklist staging
+      // per chapter block, not two.
       {
-        vo: "For foreign exchange, ask for the execution rate, the reference rate used, the spread and any additional charge. For lending, ask for the reference rate plus the contractual spread, fees, collateral haircuts and the conditions that can trigger a call.",
-        pauseAfter: 380,
-        scene: P('checklistPlate', 'c2-fxlend', {
-          title: 'FX and lending, in writing',
-          items: [
-            'FX: execution rate · reference rate · the spread',
-            'FX: any additional charge on top',
-            'Lending: reference rate + contractual spread',
-            'Lending: fees · collateral haircuts',
-            'Lending: what triggers a call',
-          ],
-        }),
-      },
-      {
-        vo: "A securities-backed loan can be a useful liquidity tool. It can also turn a temporary market decline into a forced sale. \u201cFlexible liquidity\u201d is not a complete risk assessment.",
+        vo: "For FX: execution rate, reference rate, spread, extra charges. For lending: reference rate plus spread, fees, haircuts, what triggers a call. A securities-backed loan can turn a temporary decline into a forced sale \u2014 \u201cflexible liquidity\u201d is not a complete risk assessment.",
         pauseAfter: 450,
         voStyle: 'calm',
         scene: P('host', 'c2-sbl', {
@@ -333,7 +335,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "The question to put in writing is: \u201cPlease reconcile my signed pricing terms to the last twelve months of charges, and separately identify product costs, execution economics and third-party remuneration associated with this relationship.\u201d",
+        vo: "The question to put in writing: \u201cPlease reconcile my signed pricing terms to the last twelve months of charges, and separately identify product costs, execution economics and third-party remuneration.\u201d",
         pauseAfter: 490,
         voStyle: 'quote',
         scene: P('questionPlate', 'c2-question', {
@@ -343,7 +345,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "If something cannot be quantified precisely, ask for the methodology and the limitation — not a reassuring adjective. But a completely transparent fee can still fund an incentive you do not want. That is test two.",
+        vo: "If something cannot be quantified, ask for the methodology and the limitation — not a reassuring adjective. But a transparent fee can still fund a misaligned incentive. That is test two.",
         pauseAfter: 560,
         dropOut: true,
         scene: P('bigLine', 'c2-big', {
@@ -359,7 +361,7 @@ export const SCRIPT: ChapterSpec[] = [
     title: 'Test two · follow the money behind the recommendation',
     beats: [
       {
-        vo: "The most useful conflicts question is not, \u201cDo you have conflicts?\u201d Every business model has incentives.",
+        vo: "The useful conflicts question is not \u201cdo you have conflicts\u201d \u2014 every model has incentives. The question is who gets paid, and how differently.",
         pauseAfter: 380,
         scene: P('host', 'c3-open', {
           stage: 'kclimb',
@@ -372,7 +374,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Ask: \u201cWho gets paid if I accept this recommendation — and does anyone get paid differently if I choose the alternative?\u201d Ask it at two levels: the institution and the individual advising you.",
+        vo: "Ask: \u201cWho gets paid if I accept this recommendation \u2014 and does anyone get paid differently if I choose the alternative?\u201d At two levels: the institution, and the individual.",
         pauseAfter: 410,
         voStyle: 'quote',
         scene: P('questionPlate', 'c3-question', {
@@ -382,7 +384,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Does the bank manufacture the fund? Does it distribute the private fund? Does it act as principal on the trade? Does it earn more from proprietary products, from keeping cash on deposit, or from extending credit?",
+        vo: "Does the bank manufacture the fund, distribute it, act as principal on the trade — earn more from proprietary products, from deposits, from credit?",
         pauseAfter: 410,
         scene: P('moneyFlow', 'c3-flow', {
           title: 'Follow one recommendation through the chain',
@@ -397,7 +399,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "None of those facts, by itself, proves bad advice. An in-house fund can be competitive. An external fund can be expensive. An independent adviser can still have incentives to retain assets, use leverage or keep a relationship more complicated than it needs to be. \u201cIndependent\u201d is a claim to investigate, not a certificate of purity.",
+        vo: "None of that proves bad advice. In-house can be competitive; external expensive. Independence carries its own incentives \u2014 assets, leverage, complexity. \u201cIndependent\u201d is a claim to investigate, not a certificate of purity.",
         pauseAfter: 450,
         voStyle: 'calm',
         scene: P('host', 'c3-independent', {
@@ -414,7 +416,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "The legal label also needs precision. In the United States, an SEC-registered investment adviser owes a fiduciary duty that includes care and loyalty. A broker-dealer making recommendations to retail customers is subject to Regulation Best Interest, including care, disclosure, conflict and compliance obligations. The old shorthand that brokers merely have to meet a suitability test is no longer an adequate description.",
+        vo: "The legal label needs precision. An SEC-registered adviser owes a fiduciary duty — care and loyalty. A broker-dealer recommending to retail customers works under Regulation Best Interest: care, disclosure, conflict, compliance.",
         pauseAfter: 450,
         scene: P('standardCompare', 'c3-standards', {
           title: 'Two legal standards, two capacities',
@@ -427,7 +429,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "So ask: \u201cIn what legal capacity are you acting for this account and this recommendation, and what written standard applies?\u201d For a proprietary investment, request a comparison with credible external alternatives: total costs, strategy, liquidity, risk and relevant performance — not simply a list of other products the bank happens to sell.",
+        vo: "So ask: \u201cIn what capacity are you acting here, and what written standard applies?\u201d For a proprietary product, demand the comparison \u2014 costs, strategy, liquidity, risk \u2014 not a bigger sales shelf.",
         pauseAfter: 410,
         voStyle: 'quote',
         scene: P('questionPlate', 'c3-capacity', {
@@ -437,7 +439,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "\u201cOpen architecture\u201d should mean a meaningful selection process, not a larger sales shelf. Structured products deserve their own test. The SEC explains that a structured note's estimated initial value will generally be below its issue price because selling, structuring and hedging costs are included. That difference is not automatically all profit, but it is a question you should understand.",
+        vo: "Structured products deserve their own test: the SEC explains a note's estimated initial value is generally below its issue price \u2014 selling, structuring and hedging costs are included. Not automatically all profit; a question you should understand.",
         pauseAfter: 410,
         scene: P('noteAnatomy', 'c3-note', {
           title: 'The structured note, opened up',
@@ -446,7 +448,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Ask what upside you give up, what barrier can expose your principal, whether you forgo dividends, what issuer credit risk you take, and what an early exit could cost. \u201cPrincipal protected,\u201d where offered, is not the same as risk-free.",
+        vo: "Ask what upside you give up, what barrier exposes principal, what issuer risk you take, what an early exit costs. \u201cPrincipal protected\u201d is not risk-free.",
         pauseAfter: 380,
         scene: P('host', 'c3-protected', {
           stage: 'kclimb',
@@ -456,7 +458,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Private-market access needs the same discipline. Ask for the complete fee waterfall: management fees, performance fees, fund expenses, any feeder layer, the hurdle, catch-up and clawback provisions. Then ask when you can actually get money back: lock-ups, redemption gates and suspension provisions.",
+        vo: "Private markets need the same discipline: the complete fee waterfall — management, performance, expenses, feeder layers, hurdle, catch-up, clawback — and the exit: lock-ups, gates, suspensions.",
         pauseAfter: 410,
         scene: P('waterfall', 'c3-waterfall', {
           title: 'The complete fee waterfall',
@@ -472,7 +474,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Exclusive access is not the same as a suitable investment. The standard is not \u201cno conflicts.\u201d It is conflicts identified, disclosed where required, and genuinely managed — and a recommendation you can understand without relying on the salesperson's conclusion.",
+        vo: "Exclusive access is not a suitable investment. The standard is conflicts identified, disclosed, genuinely managed \u2014 and a recommendation you can understand without the salesperson's conclusion.",
         pauseAfter: 560,
         dropOut: true,
         scene: P('bigLine', 'c3-big', {
@@ -501,7 +503,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Suppose your real job for the manager is to fund a business acquisition in eighteen months, reduce dependence on one listed company, and provide income in another currency. Beating a domestic equity index is not the same assignment.",
+        vo: "Suppose the real job is funding an acquisition in eighteen months, reducing one-stock dependence, providing income in another currency. Beating a domestic equity index is not that assignment.",
         pauseAfter: 410,
         scene: P('host', 'c4-open', {
           stage: 'chartstand',
@@ -512,23 +514,21 @@ export const SCRIPT: ChapterSpec[] = [
           sub: 'Fund an acquisition in 18 months · reduce single-stock dependence · provide income in another currency.',
         }),
       },
+      // U-01 cut map item 1: the mandate checklist merges into the c4-open
+      // host group — the mandate is SPOKEN over the host, the separate
+      // staging and its pause leave.
       {
-        vo: "Before discussing performance, write down the mandate in plain language: required liquidity, spending needs, tax constraints, acceptable losses, concentration limits, borrowing limits and the currency in which success should be measured.",
+        vo: "Write the mandate in plain language: liquidity, spending, tax constraints, acceptable losses, concentration and borrowing limits — and the currency success is measured in.",
         pauseAfter: 380,
-        scene: P('checklistPlate', 'c4-mandate', {
-          title: 'Write the mandate in plain language',
-          items: [
-            'Required liquidity',
-            'Spending needs',
-            'Tax constraints',
-            'Acceptable losses',
-            'Concentration limits',
-            'Borrowing limits — and the currency of success',
-          ],
+        scene: P('host', 'c4-open', {
+          stage: 'chartstand',
+          gesture: 'serious',
+          headline: 'WRITE THE MANDATE\nIN PLAIN LANGUAGE.',
+          sub: 'Liquidity · spending · tax · losses · concentration · borrowing · the currency of success.',
         }),
       },
       {
-        vo: "Then agree how performance will be judged. Use a benchmark that reflects the actual asset mix and currency exposure. Compare total returns on a consistent basis. Make clear whether the portfolio number is gross or net, which costs it includes, and whether dividends and interest are reinvested.",
+        vo: "Agree how performance is judged: a benchmark reflecting the real asset mix and currency; returns on a consistent basis — gross or net, stated; reinvestment, stated.",
         pauseAfter: 380,
         scene: P('host', 'c4-judging', {
           stage: 'spot',
@@ -538,7 +538,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "CFA Institute's GIPS guidance emphasizes appropriate benchmarks, fair representation and disclosure of benchmark changes. A benchmark should define the job—not be chosen after the result to make the result look good.",
+        vo: "CFA Institute's GIPS guidance stresses appropriate benchmarks and fair representation. A benchmark defines the job — it is not chosen after the result.",
         pauseAfter: 450,
         voStyle: 'quote',
         scene: P('quotePlate', 'c4-gips', {
@@ -551,7 +551,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "For your own account, distinguish two questions. A time-weighted return helps evaluate the investment management process while reducing the effect of when you added or withdrew money. A money-weighted return reflects the timing and size of your actual cash flows. Neither is universally \u201cbetter\u201d; they answer different questions.",
+        vo: "Distinguish two questions. Time-weighted return: the management process, stripping your deposits and withdrawals. Money-weighted: your actual experience, timing and size included. Neither is better — they answer different questions.",
         pauseAfter: 410,
         scene: P('twrMwr', 'c4-twr', {
           title: 'TWR and MWR answer different questions',
@@ -563,7 +563,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Then look beyond the return number: drawdowns, concentration, liquidity and the risks taken to produce it. Ask for a short performance attribution as well: what came from asset allocation, security selection, currency and fees? If the manager cannot explain the main drivers of the result, the return number is doing too much of the talking.",
+        vo: "Look beyond the return: drawdowns, concentration, liquidity, the risks taken. Ask for a short attribution — allocation, selection, currency, fees. If the manager cannot explain the drivers, the return is doing too much of the talking.",
         pauseAfter: 410,
         scene: P('attributionBars', 'c4-attr', {
           title: 'Ask for the attribution',
@@ -577,7 +577,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "One bad year does not establish incompetence. A strategy can be sound and temporarily out of favor. What deserves investigation is persistent, unexplained underperformance after comparable costs, repeated departures from the mandate, or risk that was never part of the agreement.",
+        vo: "One bad year is not incompetence — sound strategies fall out of favor. Investigate persistent unexplained underperformance, mandate departures, risk you never agreed to.",
         pauseAfter: 410,
         voStyle: 'calm',
         scene: P('host', 'c4-badyear', {
@@ -588,7 +588,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "And do not confuse customization with complexity. A model portfolio can be efficient and well researched. The FCA has explicitly recognized benefits from centralized investment propositions, while warning against forcing clients into them without considering individual needs and costs.",
+        vo: "Do not confuse customization with complexity. The FCA recognizes centralized investment propositions — and warns against forcing clients into them without weighing needs and costs.",
         pauseAfter: 410,
         scene: P('quotePlate', 'c4-fca', {
           kicker: 'UK FCA · centralized investment propositions',
@@ -600,7 +600,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "The right question is not, \u201cHow many bespoke holdings do I have?\u201d It is, \u201cWhich constraints in this portfolio exist because of my circumstances — and what would be different if those circumstances changed?\u201d That question leads directly to the personalization test.",
+        vo: "The right question is not \u201chow many bespoke holdings\u201d. It is: which constraints exist because of my circumstances \u2014 and what would change if they did? That leads to test four.",
         pauseAfter: 560,
         dropOut: true,
         scene: P('bigLine', 'c4-big', {
@@ -615,18 +615,11 @@ export const SCRIPT: ChapterSpec[] = [
     id: 'ch5',
     title: 'Test four · ask personalization to produce evidence',
     beats: [
+      // U-01 cut map item 2: five questionPlate beats -> three. The stress
+      // question's content rides the strong/weak comparison that follows —
+      // the second and fourth quote cards leave the film.
       {
-        vo: "Here is the question that cuts through the private-banking brochure: \u201cTell me three things about my financial life that change your recommendation compared with another client who has the same assets and the same risk score.\u201d",
-        pauseAfter: 490,
-        voStyle: 'quote',
-        scene: P('questionPlate', 'c5-question', {
-          kicker: 'THE QUESTION THAT CUTS THROUGH',
-          q: 'Tell me three things about my financial life that change your recommendation, compared with another client who has the same assets and the same risk score.',
-          note: 'Strong answers draw on employer-stock exposure, property timing, business cash needs, tax residence, family governance, unfunded commitments.',
-        }),
-      },
-      {
-        vo: "A strong answer might involve your employer-stock exposure, a future property purchase, business cash needs, tax residence, family governance or an unfunded private-market commitment. A weak answer is that you receive a more senior banker. Seniority is a service tier. It is not a strategy.",
+        vo: "A strong answer draws on employer-stock exposure, a property purchase, business cash needs, tax residence, family governance, an unfunded commitment. A weak answer is a more senior banker — a service tier, not a strategy.",
         pauseAfter: 450,
         scene: P('strongWeak', 'c5-strongweak', {
           title: 'Strong answers vs a service tier',
@@ -636,7 +629,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Then ask what changed since the last review—and why. Not what the bank's investment committee changed. What changed in your plan? A genuinely coordinated relationship should leave a trail: a decision, a reason, an owner and a deadline.",
+        vo: "Then ask what changed since the last review — and why. Not what the committee changed: what changed in your plan? Coordination leaves a trail: a decision, a reason, an owner, a deadline.",
         pauseAfter: 410,
         scene: P('host', 'c5-trail', {
           stage: 'spot',
@@ -647,7 +640,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "If your banker says tax and estate planning are included, ask which external accountant or lawyer was contacted, what issue was resolved, and what still needs implementation. An introduction to a specialist is access. Getting the specialist's recommendation implemented consistently across your accounts is coordination. Those are different services.",
+        vo: "If tax and estate planning are included, ask which external accountant or lawyer was contacted, what was resolved, what still needs doing. An introduction is access; implemented consistently across accounts is coordination. Different services.",
         pauseAfter: 410,
         scene: P('host', 'c5-access', {
           stage: 'spot',
@@ -657,7 +650,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Imagine you are selling a business. Your lawyer designs the transaction structure. Your accountant models the tax. Your banker manages the proceeds. Your investment manager prepares for the cash. If those four people never reconcile the timing, you have four expert opinions—not a coordinated plan.",
+        vo: "Selling a business: your lawyer designs the structure, your accountant models the tax, your banker manages the proceeds, your manager prepares for the cash. If the four never reconcile the timing \u2014 four opinions, not a plan.",
         pauseAfter: 410,
         scene: P('siloedAdvisers', 'c5-silos', {
           title: 'Four experts, one question',
@@ -671,7 +664,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Tax-aware management also needs evidence. Ask which tax lots were used, what gains were realized, how losses were harvested, and how purchases across your accounts and relevant household accounts were checked under the applicable rules. Do not accept a theoretical \u201ctax alpha\u201d number as proof of your actual outcome. And do not import a U.S. trust or tax strategy into a different country because it sounded sophisticated in a presentation.",
+        vo: "Tax management needs evidence: which lots, what gains realized, losses harvested, household checks under your rules. A theoretical “tax alpha” number is not proof of your outcome.",
         pauseAfter: 450,
         scene: P('host', 'c5-tax', {
           stage: 'spot',
@@ -681,7 +674,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Now test the information architecture. Can the bank show your holdings, liabilities and commitments across the accounts it actually sees? Are values dated? Are private assets distinguished from daily-priced assets? Can you export the information securely? The digital experience does not need to imitate a consumer trading app. But repeated manual errors, stale data and unclear payment controls are operational risks—not aesthetic complaints.",
+        vo: "Test the information architecture: holdings, liabilities and commitments in one view? Values dated? Private assets separated? Secure export? Manual errors, stale data, unclear payment controls — operational risks, not aesthetics.",
         pauseAfter: 450,
         scene: P('checklistPlate', 'c5-info', {
           title: 'Test the information architecture',
@@ -695,7 +688,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "This matters because clients increasingly use several providers. Capgemini reports that the share of surveyed HNWIs using only one firm fell from 39 percent in 2019 to 19 percent in 2025. That can be rational. One provider may be best at lending, another at investments, another at family-office administration.",
+        vo: "Clients increasingly use several providers: the share using only one firm fell from 39 percent in 2019 to 19 percent in 2025. That can be rational \u2014 lending, investments, administration, each at its best firm.",
         pauseAfter: 410,
         scene: P('trendBars', 'c5-trend', {
           title: 'The one-firm relationship is dissolving',
@@ -709,7 +702,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "But more specialists can also mean duplicated fees, overlapping exposures and nobody seeing the whole balance sheet. You do not necessarily need one custodian. You do need one coherent view of the risks and responsibilities. And consolidation is not automatically the answer: transferring assets can realize taxes, trigger exit costs or disturb financing arrangements.",
+        vo: "More specialists can mean duplicated fees, overlapping exposures, nobody seeing the whole sheet. You do not need one custodian \u2014 you need one coherent view. And consolidation has its own costs: taxes, exit fees, financing.",
         pauseAfter: 490,
         scene: P('host', 'c5-coherent', {
           stage: 'spot',
@@ -719,7 +712,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Personalization is not the bank knowing your birthday. It is the bank knowing what must not happen to your balance sheet—and organizing the relationship around that.",
+        vo: "Personalization is not knowing your birthday. It is knowing what must not happen to your balance sheet — and organizing around that.",
         pauseAfter: 560,
         dropOut: true,
         scene: P('constraintMap', 'c5-map', {
@@ -745,18 +738,24 @@ export const SCRIPT: ChapterSpec[] = [
     id: 'ch6',
     title: 'Test five · make sure the relationship survives stress',
     beats: [
+      // U-01 cut map item 2 (continued): the stress question rides the
+      // continuity checklist that answers it.
       {
-        vo: "Now ask the question that matters when markets are falling and your relationship manager is on a plane: \u201cIf you leave tomorrow, who can make decisions, where is the mandate documented, and who has authority to act?\u201d",
-        pauseAfter: 490,
-        voStyle: 'quote',
-        scene: P('questionPlate', 'c6-question', {
-          kicker: 'THE STRESS QUESTION',
-          q: 'If you leave tomorrow, who can make decisions, where is the mandate documented, and who has authority to act?',
-          note: 'The question for the day markets fall — asked on a calm one.',
+        vo: "Ask what matters when markets fall and your banker is on a plane: if you leave tomorrow, who decides, where is the mandate documented, who has authority to act?",
+        pauseAfter: 410,
+        scene: P('checklistPlate', 'c6-check', {
+          title: 'Test continuity before you need it',
+          items: [
+            'The backup contact — by name',
+            'The escalation route — in writing',
+            'Investment authority — who holds it',
+            'Payment verification — the secure process',
+            'The institution’s records, not one person’s memory',
+          ],
         }),
       },
       {
-        vo: "Check the backup contact, escalation route, investment authority and secure payment-verification process. Test continuity before you need it. Can the backup locate your liquidity requirements and restricted holdings? Can your authorized representative reach the right team? Is the knowledge stored in the institution's records, or mostly in one person's memory?",
+        vo: "Can the backup locate your liquidity needs and restricted holdings? Can your representative reach the right team? Is the knowledge in the records \u2014 or one person's memory? Test it before you need it.",
         pauseAfter: 410,
         scene: P('checklistPlate', 'c6-check', {
           title: 'Test continuity before you need it',
@@ -770,7 +769,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "For international families, identify the legal entity holding the relationship, the custody arrangement and the jurisdiction involved. A global brand is not itself a description of your legal protections.",
+        vo: "For international families: which legal entity holds the relationship, which custody arrangement, which jurisdiction. A global brand is not a description of your protections.",
         pauseAfter: 380,
         scene: P('continuityMap', 'c6-map', {
           title: 'Draw the continuity map',
@@ -785,7 +784,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Then review the warning signs as a pattern—not as a social-media checklist for declaring every banker corrupt. A refusal to reconcile agreed fees with actual charges. Compensation that cannot be explained. A risk profile adjusted to accommodate the product being sold. A performance comparison whose benchmark keeps changing without a clear explanation. Complexity offered instead of a comparison. Urgency used to bypass documents.",
+        vo: "Review the warning signs as a pattern: fees never reconciled, compensation that cannot be explained, a risk profile bent to fit the product, a benchmark that keeps changing, complexity instead of comparison, urgency bypassing documents.",
         pauseAfter: 410,
         scene: P('redFlags', 'c6-flags', {
           title: 'The pattern worth a review',
@@ -802,7 +801,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Or the assumption that every problem is best solved by another product from the same institution. Any one of these deserves a question. Several together deserve a formal review. But the green flags matter just as much.",
+        vo: "Or the assumption that every problem is solved by another product from the same institution. One deserves a question; several, a formal review. But the green flags matter just as much.",
         pauseAfter: 410,
         scene: P('host', 'c6-both', {
           stage: 'kflip',
@@ -812,7 +811,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "A banker who explains the economics clearly. Who compares outside alternatives. Who brings in your existing lawyer rather than automatically replacing them. Who documents a conflict and changes the process around it. Who tells you when a product does not fit. And who sometimes recommends doing nothing.",
+        vo: "A banker who explains the economics clearly, compares outside alternatives, keeps your existing lawyer, documents conflicts, says when a product does not fit \u2014 and sometimes recommends doing nothing.",
         pauseAfter: 450,
         scene: P('greenFlags', 'c6-green', {
           title: 'The pattern test',
@@ -832,7 +831,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Those are signs of advice—not distribution dressed up as advice. The objective is not to catch someone out. It is to distinguish a relationship worth keeping from one you keep because changing it feels difficult.",
+        vo: "Those are signs of advice, not distribution. The objective is not to catch someone out — it is to tell a relationship worth keeping from one you keep out of habit.",
         pauseAfter: 520,
         voStyle: 'calm',
         scene: P('host', 'c6-close', {
@@ -851,7 +850,7 @@ export const SCRIPT: ChapterSpec[] = [
     title: 'The decision · renew, renegotiate, restructure or replace',
     beats: [
       {
-        vo: "At the end of the review, ask for a one-page renewal brief. It should contain six things.",
+        vo: "At the end, ask for a one-page renewal brief. Six things.",
         pauseAfter: 340,
         scene: P('host', 'c7-open', {
           stage: 'chartstand',
@@ -863,7 +862,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "The mandate. The services actually included. The reconciled cost and any material unquantified economics. The conflicts and how they are managed. The evidence of progress and personalized work. And the unresolved issues, with an owner and a date.",
+        vo: "The mandate. The services included. The reconciled cost and unquantified economics. The conflicts, managed. The evidence of personalized work. The unresolved issues \u2014 owner, date.",
         pauseAfter: 450,
         scene: P('renewalBrief', 'c7-brief', {
           title: 'Six things on the brief',
@@ -878,7 +877,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Then make one of four decisions. Renew, because the relationship demonstrably earns its cost. Renegotiate, because the advice is valuable but the pricing or service scope is wrong. Restructure, because different providers should handle different jobs—or because investment management, custody, lending and planning need clearer separation. Or replace, because the relationship cannot provide the evidence, controls or alignment you need.",
+        vo: "Then make one of four decisions. Renew — the relationship earns its cost. Renegotiate — the advice is valuable, the pricing or scope is wrong. Restructure — different jobs, different providers. Replace — the evidence, controls or alignment are not there.",
         pauseAfter: 490,
         dropOut: true,
         scene: P('fourDoors', 'c7-doors', {
@@ -892,7 +891,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "If you replace, compare the transition—not just the new manager's pitch. Check in-kind transfer options, unrealized gains, product exit restrictions, custody arrangements and lending covenants. A lower headline fee is not a saving if the switch creates a larger tax bill or breaks a credit facility you still need.",
+        vo: "If you replace, compare the transition: in-kind transfers, unrealized gains, exit restrictions, custody, lending covenants. A lower fee is not a saving if the switch costs more than it saves.",
         pauseAfter: 410,
         scene: P('host', 'c7-transition', {
           stage: 'spot',
@@ -906,7 +905,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "Save this framework for your next review. Send it to the person who joins you in that meeting—your spouse, business partner or family-office principal—so you are not auditing different things.",
+        vo: "Save this framework. Send it to the person who joins you in that meeting \u2014 so you are not auditing different things.",
         pauseAfter: 410,
         scene: P('host', 'c7-save', {
           stage: 'spot',
@@ -920,7 +919,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "And in the comments, leave the one question you would put on the agenda first: the real cost, the incentive, the benchmark, the personalization, or the continuity. You do not have to disclose your wealth, your bank or your portfolio.",
+        vo: "In the comments: which question goes on your agenda first — the cost, the incentive, the benchmark, the personalization, the continuity? No need to disclose your wealth, your bank or your portfolio.",
         pauseAfter: 490,
         scene: P('commentPrompt', 'c7-comments', {
           question: 'Which question goes on your agenda first?',
@@ -928,23 +927,24 @@ export const SCRIPT: ChapterSpec[] = [
           chips: ['the real cost', 'the incentive', 'the benchmark', 'the personalization', 'the continuity'],
         }),
       },
+      // U-01 cut map item 3: three quotePlate beats -> two. THE POINT folds
+      // into the closingPlate two-shot (the film's thesis line rides the
+      // decision slam WITH its presenter — the audit's scene walk demanded
+      // exactly this two-shot for c7-point).
       {
-        vo: "Because the point is not to prove that private banking is expensive. Sometimes the answer is to pay less. Sometimes it is to unbundle. Sometimes it is to pay the premium because the work genuinely earns it.",
+        vo: "Sometimes the answer is to pay less. Sometimes to unbundle. Sometimes to pay the premium — because the work genuinely earns it.",
         pauseAfter: 450,
         voStyle: 'calm',
-        scene: P('quotePlate', 'c7-point', {
-          kicker: 'THE POINT',
-          lines: [
-            'Sometimes the answer is to pay less.',
-            'Sometimes it is to unbundle.',
-            'Sometimes it is to pay the premium —',
-            'because the work genuinely earns it.',
-          ],
-          soft: true,
+        scene: P('host', 'c7-close', {
+          stage: 'spot',
+          gesture: 'heroPresent',
+          headline: 'SOMETIMES THE ANSWER IS TO PAY LESS.',
+          sub: 'Sometimes it is to unbundle. Sometimes it is to pay the premium — because the work genuinely earns it.',
+          kicker: 'the point',
         }),
       },
       {
-        vo: "The point is to make the premium a decision—not a default. Every basis point, and every decision, should have a job.",
+        vo: "Make the premium a decision — not a default. Every basis point, and every decision, should have a job.",
         pauseAfter: 600,
         dropOut: true,
         voStyle: 'reveal',
@@ -954,7 +954,7 @@ export const SCRIPT: ChapterSpec[] = [
         }),
       },
       {
-        vo: "If you want the audit kit — the six-part brief, the written questions, and the four-decision grid in one printable page — that is next week's video. Subscribe if you want it in your feed. See you in the next one.",
+        vo: "If you want the audit kit \u2014 the brief, the written questions, the four-decision grid \u2014 that is next week's video. Subscribe, and see you in the next one.",
         pauseAfter: 300,
         scene: P('endScreen', 'c7-end', {}),
       },

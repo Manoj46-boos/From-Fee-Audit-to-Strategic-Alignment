@@ -91,15 +91,32 @@ export const PALETTE: Palette = {
   white: '#FFFFFF',
 };
 
-export const TYPE_FLOOR = 40;
+// ── U-04: THE TYPE FLOOR IS REAL (fit-and-wrap, not warn-and-ship) ──────────
+// The audit's CRITICAL finding: reading text shipped at 19-29px against the
+// engine's own floor while a floorWarn() fired and the frame shipped anyway.
+// The floor becomes two enforced modes:
+//   'fit'   (studio default) — sub-floor requests LIFT to the floor; the
+//           caller's layout then wraps via wrapText (the 19-23px ledger
+//           rows either grow or split across two lines).
+//   'throw' (the Kaggle render) — a sub-floor request stops the render, so
+//           a sub-floor frame can never physically ship.
+// Benchmarks: the report's rule of thumb for this audience — hero numbers
+// ≥ 72px, card titles ≥ 40px, body rows ≥ 28px, chips/source tags ≥ 26px,
+// nothing below 26px anywhere (Part 3, U-04).
+export class TypeFloorError extends Error {}
+export const TYPE_FLOOR = 40;       // primary reading text
+export const TYPE_FLOOR_MIN = 26;   // tertiary labels, source tags, chips
 export const LABEL_FLOOR = 34;
+let floorMode: 'warn' | 'fit' | 'throw' = 'fit';
+export function setTypeFloorMode(m: 'warn' | 'fit' | 'throw'): void {
+  floorMode = m;
+}
 const floorWarned = new Set<string>();
 export function typeFloorWarn(site: string, size: number): void {
   if (floorWarned.has(site)) return;
   floorWarned.add(site);
   console.warn(`[type] ${site} at ${size}px is below the ${TYPE_FLOOR}px floor`);
 }
-
 export const FONT_DISPLAY = '"Playfair Display", Georgia, "Times New Roman", serif';
 export const FONT_UI = '"Manrope", "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 export const FONT_UI_SEMI = '600 16px "Manrope", "Segoe UI", sans-serif';
@@ -256,7 +273,13 @@ export function setFont(
   weight: 300 | 400 | 500 | 600 | 700 | 800 = 400,
   family = FONT_UI
 ): void {
-  const s = Math.max(size, 22);
+  // U-04: two production modes — 'fit' lifts the request to the floor
+  // (nothing below 26px can exist), 'throw' stops the render so a
+  // sub-floor frame can never ship. 'warn' is the legacy behaviour.
+  if (size < TYPE_FLOOR_MIN && floorMode === 'throw') {
+    throw new TypeFloorError(`[type] ${size}px is below the ${TYPE_FLOOR_MIN}px floor`);
+  }
+  const s = floorMode === 'fit' && size < TYPE_FLOOR_MIN ? TYPE_FLOOR_MIN : Math.max(size, 22);
   if (s !== size) typeFloorWarn('setFont', size);
   ctx.font = `${weight} ${s}px ${family}`;
 }

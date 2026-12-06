@@ -130,9 +130,19 @@ export const POSES: Record<string, Pose> = {
   think: { ...base(), rAU: 14, rAL: 150, lAU: -14, lAL: -10, headTilt: 5, browRaise: 0.35 },
   shrug: { ...base(), lAU: -66, lAL: -132, rAU: 68, rAL: 128, headTilt: 6, browRaise: 0.6, smile: 0.15 },
   wave: { ...base(), rAU: 104, rAL: 152, lAU: -8, lAL: -6, smile: 0.7, browRaise: 0.4 },
+  // F-09 (Market-Standard Visual Audit — THE SYMMETRIC OVERHEAD-V): the
+  // count2/count3 keys raised BOTH arms (lAU -96 + rAU 104) — the
+  // "ta-da mannequin" silhouette the audit convicted on three separate
+  // beats (b00-05, c5-trail, c3-open) and the mouth strip held for 10+
+  // seconds. The count family counts with ONE raised hand (the left, with
+  // the countN glyph); the free arm hangs — gesture vocabulary is
+  // personality, and the niche's best-retained characters gesture
+  // asymmetrically (report Part 2 F-09, Part 3 U-06: "retire the
+  // symmetric overhead-V keys … replace with the existing asymmetric
+  // heroPresent/talkA family").
   count1: { ...base(), lAU: -96, lAL: -110, rAU: 10, rAL: 8, headTilt: -2, lHand: 'count1' },
-  count2: { ...base(), lAU: -96, lAL: -110, rAU: 104, rAL: 120, headTilt: -2, lHand: 'count2' },
-  count3: { ...base(), lAU: -96, lAL: -110, rAU: 104, rAL: 120, headTilt: -2, smile: 0.4, lHand: 'count3' },
+  count2: { ...base(), lAU: -96, lAL: -110, rAU: 12, rAL: 10, headTilt: -2, lHand: 'count2' },
+  count3: { ...base(), lAU: -96, lAL: -110, rAU: 12, rAL: 10, headTilt: -2, smile: 0.4, lHand: 'count3' },
   // PHASE-1 VISUAL AUDIT (report Phase 1 — poses re-keyed AS SILHOUETTES;
   // frame evidence BEFORE_fix3-poses_climb): the old key had BOTH arms
   // overhead (lAU -104 / rAU 134) — the silhouette read as a cheer, not
@@ -236,7 +246,7 @@ export const POSES: Record<string, Pose> = {
   // from the pelvis, knees below); rootY drops the pelvis to the seat
   // height (the card edge lives ~92px above the ground line at host
   // scale — rootY +58 sinks the hip onto it).
-  sitBack: { ...base(), rootY: 58, lean: 8, headTilt: 4, lLU: 74, lLL: 4, rLU: 94, rLL: 14, lAU: -24, lAL: -40, rAU: 30, rAL: 26, smile: 0.3, browRaise: 0.2, pelvisTilt: 2, shoulderTilt: -1.5 }, // PHASE-1 re-key: thighs separate (74/94) so the two legs read as two, not one tangle
+  sitBack: { ...base(), rootY: 50, lean: 8, headTilt: 4, lLU: 74, lLL: 4, rLU: 94, rLL: 14, lAU: -24, lAL: -40, rAU: 30, rAL: 26, smile: 0.3, browRaise: 0.2, pelvisTilt: 2, shoulderTilt: -1.5 }, // PHASE-1 re-key: thighs separate (74/94) so the two legs read as two, not one tangle. F-08/U-05 re-key: rootY 58 → 50 — the hip key now EQUALS the plinth height (46 rig + the 4-unit draw offset), so the hips rest ON the plinth's top edge by construction instead of sinking into the block
   // sitRise: the push-up off the edge — weight driving through the
   // planted feet, hands pressing the card, the body at 60% between
   // sitBack and standing. The rise reads as EFFORT: arms straight,
@@ -1552,6 +1562,24 @@ export function walkSmear(walkPhase: number | undefined): number {
   // peak at mid-swing (ph 0.25), dead at the contacts (ph 0 / 0.5)
   const d = Math.abs(ph - 0.25);
   return d > 0.14 ? 0 : 1 - d / 0.14;
+}
+
+// ── U-06: THE SEMANTIC GESTURE SCHEDULER ───────────────────────────────────
+// The audit's HIGH finding: the body's answer to everything was the same
+// fallback family keyed off voStyle alone. The scheduler maps the beat's
+// ACTUAL SENTENCE to a gesture family — questions lean in (curiosity),
+// numbers count (the counted register), rules go serious, reveals present,
+// urgent points, calm rests. Pure function of the narration text —
+// deterministic and scrub-safe. Benchmark: report Part 3 U-06, "Give the
+// body a voice: semantic gesture scheduler".
+export function gestureForSentence(vo: string, voStyle?: string): string {
+  if (/\?/.test(vo)) return 'leanIn';                    // questions: curiosity
+  if (/\$|percent|%|\d{2,}/.test(vo.toLowerCase())) return 'count1'; // numbers: counted
+  if (/never|always|must|rule|law|duty/i.test(vo)) return 'serious';
+  if (voStyle === 'reveal') return 'heroPresent';
+  if (voStyle === 'urgent') return 'pointR';
+  if (voStyle === 'calm') return 'present';
+  return 'talkA';
 }
 export const easeVal = easeOutCubic;
 export const softMix = mix;

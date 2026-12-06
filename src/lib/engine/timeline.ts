@@ -66,15 +66,15 @@ export interface AudioManifest {
   lines: Record<string, AudioManifestEntry>;
 }
 
-const SENTENCE_GAP = 110;
+const SENTENCE_GAP = 74;   // U-01: was 110 — pause mass leaves the film
 const BEAT_LEAD_IN = 70;
-// v2 (PATCH 8): 1250ms hid the host while the next VO had already started —
-// words with no face. 900ms + the built-in 380ms fade keeps the pace up and
-// the presenter visible sooner.
-// U5c (Counsellor fix pack): 900ms was too short to parse kicker+title+rail
-// (the audit's D8) — the vault plate now holds 1.3s.
-const CHAPTER_CARD_DUR = 1300;
-const END_SCREEN_HOLD = 6500;
+// U-08 (Counsellor audit — CHAPTER CEREMONY): the Vault Plate — kicker +
+// numeral + title + rail — needs ~2s to parse at 1080p; 1.3s began to fade
+// as the K-wipe finished (F-13). 2.1s gives the parse AND lets the seal's
+// meridian spin complete one visible revolution; the K-wipe sweep ends at
+// 420ms so the plate reads clean for 1.7s.
+const CHAPTER_CARD_DUR = 2100;
+const END_SCREEN_HOLD = 4400;   // U-01: was 6500
 
 /**
  * v3 (panel P0-6) — punctuation-aware pause after a sentence (ms).
@@ -84,21 +84,22 @@ const END_SCREEN_HOLD = 6500;
  */
 export function gapAfter(sentence: string): number {
   const s = sentence.replace(/[""''\u201d\u2019]+$/u, '').trim();
-  let gap = 110; // base inter-sentence gap (v2 behaviour)
+  // U-01 (Counsellor audit — PAUSE MASS): the film's dead air was made of
+  // pause constants, not content. The punctuation gaps tighten one step
+  // (full-stop breath 260→220, clause 90→70, dramatic bonus 120→60) — the
+  // beats stay marked, ~18s of dead hold leaves with zero content loss.
+  let gap = 90; // base inter-sentence gap (U-01: was 110)
   if (/[.!?]/.test(s.slice(-2))) {
-    gap += 260; // full stop: a real breath
+    gap += 185; // full stop: a real breath (was 260)
   } else if (/[,;:\u2014\u2013]/.test(s.slice(-2))) {
-    gap += 90; // clause: half a beat
+    gap += 60; // clause: half a beat (was 90)
   }
-  // dramatic landings: the lines the script built for payoff
-  // U5b (Counsellor fix pack): the dramatic bonus halves (+240 → +120) —
-  // the beats stay marked, ~35–45s of dead air leaves the film with zero
-  // content loss (the audit's own lever).
+  // dramatic landings: the lines the script built for payoff (was +120)
   if (
     /[.!?]$/.test(s) &&
     /\b(decision|default|invoice|rounding|benchmark|purity|strategy|fails|rounded|earn|carefully|job)\b/i.test(s)
   ) {
-    gap += 120;
+    gap += 50;
   }
   return gap;
 }
@@ -157,7 +158,9 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
         local += entry.durationMs + gap;
       }
       const speakDur = Math.max(0, local - BEAT_LEAD_IN - lastGap);
-      const pause = beat.pauseAfter ?? 350;
+      // U-01: the per-beat tail pause rides the tightened constant and the
+      // explicit beat tails scale one step (the dramatic beats stay marked)
+      const pause = Math.round((beat.pauseAfter ?? 260) * 0.8);
       const isEndScreen = beat.scene.type === 'endScreen';
       const beatDur = BEAT_LEAD_IN + speakDur + pause + (isEndScreen ? END_SCREEN_HOLD : 0);
       beats.push({
@@ -198,15 +201,17 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
 
   const durationMs = Math.ceil(now + 400); // breathing room
 
-  // U5d (Counsellor fix pack — THE RUNTIME CONTRACT): the render pipeline
-  // itself enforces the market length the research prescribes (12–16 min
-  // for the niche's proven band) instead of discipline-by-memory. A warn,
-  // not an error: the film still renders, but no one can ship a 21-minute
-  // cut past this gate without seeing the flag in the build log.
+  // F-10 / U-01 (THE RUNTIME CONTRACT BECOMES A GATE): the render pipeline
+  // enforces the market length the research prescribes (12–16 min for the
+  // niche's proven band). A 21-minute cut ASKS TOO MUCH: the film's own
+  // gate warned and the warning shipped anyway — the audit's process bug.
+  // The gate is now HARD: a cut past the band stops the render (U-13's
+  // Kaggle cell can only upload a film that passed it). The script's cut
+  // map (script-data.ts) is what brings the film inside the band.
   if (durationMs > 16 * 60_000) {
-    console.warn(
+    throw new Error(
       `[timeline] RUNTIME CONTRACT: ${(durationMs / 60000).toFixed(1)} min exceeds the 16-minute market band — ` +
-      'trim script pauses/beats or cut VO lines (see docs/fixpack-rubric.md, U5).'
+      'apply the cut map (docs/cut-map.md) before rendering.'
     );
   }
 

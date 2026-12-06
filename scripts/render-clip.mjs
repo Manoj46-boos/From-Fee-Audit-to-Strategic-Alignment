@@ -74,6 +74,20 @@ const director = require(path.join(BUILD, 'director.js'));
 const audio = require(path.join(BUILD, 'audio.js'));
 const beds = require(path.join(BUILD, 'beds.js'));
 
+// ── U-04 + U-05 + U-13: THE GATES RIDE THE PRODUCTION RENDER ────────────────
+// The audit's process bug: the type floor warned and shipped (F-02), the
+// collision guard ran only in the QA harness (F-06), the runtime contract
+// warned and shipped (F-10). Market-standard pipelines run the gates INSIDE
+// the render so an un-checked frame cannot physically exist:
+//   U-04 'throw' — a sub-floor font request stops the render.
+//   U-05 guard  — every frame's layout registers with the guard; violations
+//                 fail the render (exit 2) instead of shipping.
+//   F-10 gate   — the timeline itself throws past the 16-minute band.
+const { setTypeFloorMode } = require(path.join(BUILD, 'theme.js'));
+const { collisionGuard, collectViolations } = require(path.join(BUILD, 'collision.js'));
+setTypeFloorMode('throw');
+collisionGuard.enabled = true;                 // the judge rides along now
+
 const { SCRIPT } = scriptData;
 const { splitSentences } = easing;
 const { buildTimeline } = timeline;
@@ -267,6 +281,16 @@ for (let f = startFrame; f < endFrame; f++) {
 await new Promise((res) => ff.stdin.end(res));
 await new Promise((res) => ff.on('close', res));
 console.log(`\nvideo ✓ (${drawn} frames in ${((Date.now() - t0) / 1000 / 60).toFixed(1)} min)`);
+
+// ── U-05/U-13: the guard's verdict — fail the render, not the viewer ──────
+{
+  const violations = collectViolations();
+  if (violations.length) {
+    fs.writeFileSync(outArg.replace(/\.mp4$/, '.violations.json'), JSON.stringify(violations, null, 1));
+    console.error(`[guard] ${violations.length} violations - see .violations.json`);
+    process.exitCode = 2;                        // fail the render, not the viewer
+  }
+}
 
 // ── mux (audio sliced from the cached full mix) ──
 const wavPath = outArg.replace(/\.mp4$/, '.wav');

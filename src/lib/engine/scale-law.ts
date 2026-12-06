@@ -27,6 +27,33 @@
 
 export type ScaleTier = 'subject' | 'participant' | 'marker';
 
+// ── U-11: THE VISIBLE FIGURE-SCALE LADDER ───────────────────────────────────
+// The audit's MEDIUM finding: figure scale swung without a visible system
+// (HOST_SCALE 2.6 hero vs 1.4-1.5 cameos vs 2.55 hook rigs vs postage-stamp
+// side hosts). The ladder commits THREE rigs and retires every other value:
+//
+//   hero  2.6 — statement + reaction beats (the editorial host, the payoff)
+//   cameo 1.7 — the data-scene cameo (U-03's cameo system, side hosts)
+//   wide  1.2 — multi-object stages (the constraint/continuity maps)
+//
+// Every drawStickmanV2 call site names a rig from FIGURE_SCALE instead of a
+// per-scene float — un-motivated scale jumps between adjacent beats die, and
+// the audience reads scale changes as camera logic, not template variance.
+// Benchmark: the report, Part 3 U-11 — "Commit three rigs and stop
+// free-tuning … No other values allowed."
+export const FIGURE_SCALE = { hero: 2.6, cameo: 1.7, wide: 1.2 } as const;
+export type FigureRig = keyof typeof FIGURE_SCALE;
+/** Resolve a rig name (or a legacy numeric rig) into the ladder. */
+export function figureRig(name: FigureRig | number): number {
+  if (typeof name === 'number') {
+    // legacy float callers clamp onto the nearest rung
+    const rungs = Object.values(FIGURE_SCALE);
+    return rungs.reduce((best, r) => (Math.abs(r - name) < Math.abs(best - name) ? r : best), rungs[0]);
+  }
+  return FIGURE_SCALE[name];
+}
+
+
 export interface TierRule {
   /** minimum figure height as % of frame height */
   minPct: number;

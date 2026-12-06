@@ -4,4 +4,5 @@
 # script pacing change).
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
-node tools/fresh-timeline.cjs --seconds
+# the node tool prints an info line + the seconds; capture the number only
+node tools/fresh-timeline.cjs --seconds | tail -n 1

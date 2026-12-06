@@ -2,19 +2,19 @@
 
 Renders the complete YouTube script — **"How to Audit Your Private Banker or Wealth Manager"** (the five-test audit) — as a frame-by-frame explainer film in the **Meridian Suite** visual identity, and saves a YouTube-ready MP4.
 
-- **~21.6 minutes** of finished video (38,879 frames at 1080p/30) — the full script, all 7 sections (cold open + five tests + the decision)
+- **~15.0 minutes** of finished video (26,998 frames at 1080p/30) — the full script inside the 12-16 minute market band (U-01's runtime gate is HARD: a cut past 16 min stops the render), all 7 sections (cold open + five tests + the decision)
 - **British neural voiceover** (Microsoft Edge voices — Ryan by default, composed and premium; per-beat vocal direction: calm / urgent / reveal / quote)
 - **Original score "Marble Hall"** composed by code (D-minor, 68 BPM — felt piano, choir-warm pad, upright bass, brush pulse; royalty-free, fully monetizable) with automatic ducking under the voice
 - **Karaoke captions** synced word-by-word — dark glass pill, champagne punch words, jade underline sweep
 - **The Meridian Suite design** — deep navy boardrooms (never black: the floor carries blue-grey luminance and a warm key light), glass panels with platinum hairlines, champagne-gold rules, Playfair Display + Manrope, jade = up / garnet = down. Completely different visual grammar from the previous film: new palette, new type family, new brand mark, new transitions, new character, new music.
-- **The Counsellor** — the presenter: a tailored navy suit (jacket-navy sleeves with an ivory shirt cuff at every wrist, trouser-navy legs), shirt-collar wings around the one champagne tie knot, notch lapels with a button stance and a closed body below the button, the slate-silver hair crest drawn as a shape, polished oxford blacks. The suited silhouette reads at feed scale, and the face — the film's highest-contrast zone — carries every frame.
+- **The Counsellor** — the presenter: the suit committed to THREE shapes that survive a 2x close-up and 320px (U-02) — the navy jacket mass, ONE ivory shirt triangle with a champagne tie (flat knot + tapered ribbon), two committed lapel strokes; chart satchel on walk-ins only; the slate-silver hair crest as ONE continuous silhouette (F-15's notch removed); polished oxford blacks. The suited silhouette reads at feed scale, and the face — the film's highest-contrast zone — carries every frame.
 - **The locked character contract** — `docs/model-sheet.png` is the committed reference of truth: one head-to-body ratio (`HEAD_LOCK` in `stickman-v2.ts`) at every staging, one readable hand per scale band (open ≥ 1.5, pre-inked fist 1.0–1.5, clean mitten below), per-character life clocks (`lifeClocks(seed)` — no shared metronome). Re-render the sheet BEFORE touching any of those constants: `node tools/pose-sheet.mjs --out docs/model-sheet.png`.
 - **The Market-Standard Visual Audit round** — `node tools/audit-c-fixes.mjs --prefix <before|after> --out <dir>` renders the C1-C10 evidence set (suit, face, proportions, hands, crest, collar, jacket, value ladder, ground, life clocks) with the numeric probes (head-to-figure %, zone-luma ranking, oxford-black mass, measured blink periods). Run it twice — once on any candidate engine, once on the shipped one — and compare like for like.
 - **The Meridian Seal** — the brand object: a champagne globe seal with spinning meridians (a real 3D read on chapter cards), replacing the previous film's letterform
 - **The Gilded Shutter** — the signature transition: six staggered champagne panels sweep every chapter change
-- The **Vault Plate** chapter cards (giant outline numeral, spinning seal, meridian diamond rail), the **audit spine**, the **relationship P&L** ledger, the **fee waterfall**, the **constraint map**, the **continuity map**, the **renewal brief** and the **four doors** (RENEW / RENEGOTIATE / RESTRUCTURE / REPLACE)
+- The **Vault Plate** chapter cards (2.1s ceremony — kicker + numeral + title + rail parse, the seal spin completes), the **audit spine**, the **relationship P&L** ledger, the **fee waterfall**, the **constraint map**, the **continuity map**, the **renewal brief** and the **four doors** (RENEW / RENEGOTIATE / RESTRUCTURE / REPLACE) — and the Counsellor walks INTO the data scenes through the U-03 cameo system (pointing at the row, the card, the chain — and at the door the narration names on the payoff beat)
 - Research discipline on screen: every stat carries its source line (SEC, MAS, CFA Institute, FCA, Capgemini), and the $50,000 figure is labeled as arithmetic, not a market benchmark
-- Offline render QA harness — `node tools/render-check.mjs` draws ~30 evidence frames + layout/value gates; `node tools/frame-dump.mjs --scene <type>` renders any scene
+- Offline render QA harness — `node tools/render-check.mjs` draws ~30 evidence frames + layout/value gates; `node tools/frame-dump.mjs --scene <type>` renders any scene. **The gates ride the production render** (scripts/render-clip.mjs): the type floor throws on sub-26px requests (U-04), the collision guard fails the render on layout violations (U-05/U-13), and the timeline throws past the 16-minute band (F-10/U-01) — an un-checked frame cannot ship.
 - Built for an 8 GB office laptop: frames render one at a time and stream directly to disk
 
 ---
@@ -46,7 +46,7 @@ You need **Node.js LTS** and **Chrome or Edge**.
 |---|---|---|
 | 1 | **Prepare project** | Generates all 205 voice clips (cached), measures them, builds the frame-accurate timeline, composes the score and mixes the audio |
 | 2 | *(optional)* **▶ Play** | Watch the whole film in the preview with synced audio |
-| 3 | **Render full MP4** | Renders frame by frame and streams the MP4 to your folder (~21.6 min of video; let it run 30–90 min) |
+| 3 | **Render full MP4** | Renders frame by frame and streams the MP4 to your folder (~15.0 min of video; let it run 30–90 min) |
 
 Then upload to YouTube. The **Upload kit** panel has the title options, description, tags, chapters (computed from your real render) and pinned comment. The **Thumbnail** button renders six 1280×720 variants of the docx packaging spec ("AUDIT YOUR BANKER" / "COST · INCENTIVES · VALUE").
 
@@ -63,7 +63,7 @@ Everything is editable in the left panel, no code:
 ```
 src/app/page.tsx              ← the Studio UI (Next.js + shadcn/ui)
 src/app/api/tts/…             ← free neural voiceover service (Edge TTS) + disk cache
-src/lib/engine/script-data.ts ← the full audit script: 7 chapters · 72 beats
+src/lib/engine/script-data.ts ← the full audit script: 7 chapters · 66 beats (136 voiced sentences)
 src/lib/engine/director.ts    ← draws any frame at any time (the "camera")
 src/lib/engine/scenes-suite.ts  ← the Counsellor + statement/closing scenes
 src/lib/engine/scenes-audit.ts  ← the 24 data scenes (ledger, stacks, maps, doors)
