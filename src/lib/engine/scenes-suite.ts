@@ -1052,7 +1052,10 @@ export function closingPlate(g: SceneCtx): void {
     // into the caption pill's band. The block lifts one step.
     ctx.fillText(ln, W / 2, H * 0.55 + i * 96);
     ctx.restore();
-    registerText(`close-${i}`, W / 2 - 850, H * (0.475 + i * 0.088), 1700, size * 1.25);
+    // the band height fits the glyph box (0.95·size) — the two lines sit 96px
+    // apart and their registered bands must not overlap at the camera peak
+    // (the chunk-15 text-vs-text flag was band-vs-band, not glyph-vs-glyph)
+    registerText(`close-${i}`, W / 2 - 850, H * (0.475 + i * 0.088), 1700, size * 0.95);
   });
   declareOnScreenHeadline(lines.join(' '));
   if (g.t > 1200) {
