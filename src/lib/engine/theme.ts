@@ -735,15 +735,22 @@ export function paintBg(
       0: [PALETTE.gold, 0.34],
       1: [PALETTE.up, 0.0],
       2: [PALETTE.gold, 0.24],
-      3: [PALETTE.up, 0.20],
+      // S-9: the audit's ch4 room (1-based) rides the same cap
+      3: [mixHex(PALETTE.up, PALETTE.sage, 0.45), 0.14],
       // U6b/D10 (Counsellor fix pack): the pale-gold (ch4) and washed-silver
       // (ch6) rooms washed the navy cards out — the one-dark-mass value law
       // the composition system itself demands. The gold wash caps at 0.10
       // (the audit's U6b number; D10 names ch4 alongside ch6, so ch4 rides
       // the same cap), and the plate's deepening pass restores the dark floor.
-      4: [PALETTE.gold, 0.10],
-      5: [PALETTE.down, 0.14],
-      6: [PALETTE.gold, 0.10],
+      // S-9 (Market-Standard Visual Audit — THE CHAPTER TONE CLAMP): the
+      // brown/maroon ch4-5 and grey ch7 rooms flattened suit-vs-room
+      // separation to the film's weakest contrast — identity is judged
+      // across chapter boundaries. The drift caps pull the washes back
+      // toward the navy/sage family (the gold/ivory spine still carries
+      // the chapter identity; the suit keeps its ch1 pop in every room).
+      4: [PALETTE.gold, 0.06],
+      5: [mixHex(PALETTE.down, PALETTE.sage, 0.55), 0.10],
+      6: [mixHex(PALETTE.gold, PALETTE.sage, 0.65), 0.07],
     };
     const t2 = tint[washChapter];
     if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);

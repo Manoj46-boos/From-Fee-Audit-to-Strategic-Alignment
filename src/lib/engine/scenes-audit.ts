@@ -18,6 +18,7 @@ import { Stickman, POSES, blendPose, walkIn } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { hostScaleRig, FIGURE_SCALE, registerFigure } from './scale-law';
 import { microPulse, pulseItem } from './micropulse';
+import { resolveProp, notePropDraw } from './scene-props';
 
 type Tone = 'up' | 'down' | 'gold' | 'neutral';
 
@@ -108,9 +109,28 @@ function ledgerRow(
   ctx.fillStyle = opts.dim ? PALETTE.inkSoft : PALETTE.ink;
   ctx.fillText(label, x + 30, y + h / 2 + (opts.sub ? -4 : 0));
   if (opts.sub) {
-    setFont(ctx, 26, 500, FONT_UI);
-    ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-    ctx.fillText(opts.sub, x + 30, y + h / 2 + 26);
+    // U-8 (Market-Standard Visual Audit — FEED-FIRST TYPE): the stacked 26px
+    // descriptor collapsed into grey mush at the 320px feed (4.3px type).
+    // The row's key term now rides a KEYWORD CHIP at 34px in a 48px pill —
+    // the pill block keeps >= 8px at the 320 twin, the feed gate's floor.
+    const keyword = opts.sub.split(/[ ,·—-]+/).filter(Boolean)[0]?.toUpperCase() ?? '';
+    const kw = keyword.slice(0, 14);
+    setFont(ctx, 34, 800, FONT_UI);
+    const pad = 14;
+    const tw = Math.min(ctx.measureText(kw).width + pad * 2, w - 320);
+    const ph = 48;
+    const px = x + 30, py = y + h / 2 + 4;
+    ctx.fillStyle = rgba(tn.main, 0.16);
+    roundRect(ctx, px, py, tw, ph, 10);
+    ctx.fill();
+    ctx.strokeStyle = rgba(tn.main, 0.55);
+    ctx.lineWidth = 1.2;
+    roundRect(ctx, px, py, tw, ph, 10);
+    ctx.stroke();
+    ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.95);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(kw, px + pad, py + ph / 2);
+    ctx.textBaseline = 'alphabetic';
   }
   setFont(ctx, 40, 700, FONT_DISPLAY);
   ctx.fillStyle = tn.vivid ?? tn.main;
@@ -222,13 +242,14 @@ export function pickPointPose(figX: number, groundY: number, scale: number,
 }
 
 export function presenterCameo(g: SceneCtx, x: number, groundY: number,
-    scale: number, target: { x: number; y: number; w?: number; h?: number },
+    scale: number, target: { x: number; y: number; w?: number; h?: number; anchor?: { x: number; y: number } } | null,
     opts: { present?: boolean } = {}): void {
-  // the aim point is the target's center when a rect is given
-  const aim = {
-    x: target.x + (target.w ?? 0) / 2,
-    y: target.y + (target.h ?? 0) / 2,
-  };
+  // U-6 (Market-Standard Visual Audit): target may be null — the
+  // silhouette-only register for the punch-line plates (present, no
+  // contact): the face stays in frame without aiming at anything.
+  const aim = target
+    ? { x: target.x + (target.w ?? 0) / 2, y: target.y + (target.h ?? 0) / 2 }
+    : { x: x + (x < (g.W / 2) ? 260 : -260), y: groundY - 300 * (scale / 2.6) };
   const pose = Stickman.poseAt(g.t, {
     // opts.present: the open-palm register — for stagings where the extended
     // pointing arm would cross the hero object itself (the waterfall's terms
@@ -243,13 +264,17 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
   subjectHalo(ctxOf(g), x, groundY - 240 * (scale / 2.6), 380, 0.7);
   drawStickmanV2(ctxOf(g), x, groundY, scale, g.t, {
     pose,
-    look: target.x >= x ? 0.8 : -0.8,
+    look: (target ? target.x : aim.x) >= x ? 0.8 : -0.8,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
     subject: false,               // cameo register (smaller boil/face)
-    pointAt: opts.present ? undefined : { x: target.x, y: target.y, w: target.w ?? 120, h: target.h ?? 120, hand: 'point', strength: 1, bend: -1 },
+    // U-2 Patch B: the anchor rides through — the arm aims at the CONTENT
+    // the narration names (the numeral, the bar tip), not the box corner.
+    pointAt: (!opts.present && target)
+      ? { x: target.x, y: target.y, w: target.w ?? 120, h: target.h ?? 120, anchor: target.anchor, hand: 'point', strength: 1, bend: -1 }
+      : undefined,
     jaw2x: rP > 0.4 ? 1.4 : 1,
     jawBoost: rP > 0.4,
   }, 7);
@@ -388,6 +413,17 @@ export function gapBars(g: SceneCtx): void {
       registerRect('gap-verdict', W / 2 - ctx.measureText(verdict).width / 2 - 8, 696 - 34, ctx.measureText(verdict).width + 16, 46);
     }
   }
+  // U-6 (Market-Standard Visual Audit — THE THESIS GETS ITS PRESENTER):
+  // gapBars frames the whole film's premise (the 97/17 pair — the
+  // thumbnail-grade moment) and ran figure-free. The cameo system already
+  // exists; this is one call plus a clearance target aimed at the CONTENT:
+  // the anchor sits on the 97% card's numeral block, so the arm reads as
+  // 'presenting the number', not 'waving near a sign'.
+  if (bars.length) {
+    presenterCameo(g, W * 0.86, SUITE_STAGE, FIGURE_SCALE.cameo,
+      { x: 110 + barW * 0.5, y: H * 0.255, w: barW, h: 330,      // the 97% card
+        anchor: { x: 110 + barW * 0.5 + 60, y: H * 0.255 + 150 } });   // the numeral
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -470,6 +506,10 @@ export function costStack(g: SceneCtx): void {
       dataRect: rowsRect,
     });
   }
+  // U-10: the satchel-open ritual — the chapter's first data beat: the flap
+  // opens and the K-chart rises from the bag at the figure's side into the
+  // free slot under the KEEP SEPARATE plate. The ledger governs the firing.
+  satchelRitual(g, x + w + 205 + 118, SUITE_STAGE - 4, W * 0.665 + 40, 400, W * 0.224 * 0.52);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -488,15 +528,21 @@ export function caseFile(g: SceneCtx): void {
   const fy = bottom + 30;
   const fw = W * 0.60;
   const fh = 330;
-  const rise = easeOutCubic(clamp01((g.t - 350) / 560));
+  // U-5 (Market-Standard Visual Audit — ENTRANCE FILL DISCIPLINE): the
+  // container led its content by ~700ms — a full-width card sitting EMPTY
+  // reads as 'loading', not ceremony. The chips now lead at 120ms with a
+  // 220ms stagger and the container's alpha FOLLOWS the first chip (never
+  // visible empty); the hero value lands within 300ms of the cut.
+  const stats = (s.stats as Array<{ big: string; label: string; tone?: Tone }>) ?? [];
+  const chipA = stats.map((_, i) => easeOutCubic(clamp01((g.t - 120 - i * 220) / 420)));
+  const rise = Math.max(...chipA.map((c) => c), 0) * 0.9;   // container = f(content)
   ctx.save();
   ctx.globalAlpha = rise;
   ctx.translate(0, (1 - rise) * 30);
   card(ctx, fx, fy, fw, fh, { r: 20, glow: rgba(PALETTE.down, 0.12) });
-  const stats = (s.stats as Array<{ big: string; label: string; tone?: Tone }>) ?? [];
   const cw2 = (fw - 90) / Math.max(1, stats.length);
   stats.forEach((st, i) => {
-    const a = easeOutCubic(clamp01((g.t - 600 - i * 300) / 500));
+    const a = chipA[i];
     if (a <= 0) return;
     const sx = fx + 30 + i * cw2;
     ctx.save();
@@ -537,6 +583,119 @@ export function caseFile(g: SceneCtx): void {
 
 function ctxOf(g: SceneCtx): CanvasRenderingContext2D {
   return g.ctx;
+}
+
+// ── U-10 (Market-Standard Visual Audit): ONE SIGNATURE RITUAL — THE
+// SATCHEL OPENS ───────────────────────────────────────────────────────────────
+// The film owns a satchel walk-in, but the prop is decorative. The data
+// chapters gain one recurring 3-second ritual: at the chapter's first data
+// beat the Counsellor's satchel flap OPENS and the chapter's K-chart rises
+// out of the bag into the scene's hero slot. The walk-in already passes the
+// satchel prop; the open is one prop-ledger entry and this two-phase draw.
+// Deterministic in (sceneKey, sceneT); the ledger governs where it fires.
+
+/** The satchel at rest beside the figure; the flap rotates up by openP. */
+function drawSatchelFlap(
+  ctx: CanvasRenderingContext2D,
+  bagX: number, bagY: number, scale: number, openP: number, t: number
+): void {
+  const s = 1.05 * scale;
+  ctx.save();
+  ctx.translate(bagX, bagY);
+  // the bag body — the slim chart-satchel the walk-in carries
+  ctx.fillStyle = '#16273C';
+  roundRect(ctx, -26 * s, -34 * s, 52 * s, 34 * s, 6 * s);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201,166,107,0.75)';
+  ctx.lineWidth = 1.4;
+  roundRect(ctx, -26 * s, -34 * s, 52 * s, 34 * s, 6 * s);
+  ctx.stroke();
+  // the flap — rotates up around the bag's top hinge as openP runs 0..1
+  ctx.save();
+  ctx.translate(0, -34 * s);
+  ctx.rotate(-openP * 1.35);
+  ctx.fillStyle = '#111B2A';
+  roundRect(ctx, -26 * s, -14 * s, 52 * s, 14 * s, 5 * s);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201,166,107,0.6)';
+  roundRect(ctx, -26 * s, -14 * s, 52 * s, 14 * s, 5 * s);
+  ctx.stroke();
+  ctx.restore();
+  // the gold clasp glint when the flap clears
+  if (openP > 0.55) {
+    const g2 = (openP - 0.55) / 0.45;
+    ctx.fillStyle = `rgba(232,196,128,${(0.9 * g2).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(0, -36 * s, 3.2 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  void t;
+}
+
+/** The chapter's K-chart, rising from the bag toward the scene's slot. */
+function drawMiniChart(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number, w: number, p: number
+): void {
+  if (p <= 0.02) return;
+  const h = w * 0.62;
+  const a = clamp01(p * 1.4);
+  const rise = (1 - p) * 60;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate(0, rise);
+  // the glass plate
+  ctx.fillStyle = 'rgba(22,39,60,0.88)';
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201,166,107,0.7)';
+  ctx.lineWidth = 1.2;
+  roundRect(ctx, x, y, w, h, 10);
+  ctx.stroke();
+  // the K — an up line with one drawdown (the chapter's own shape)
+  const pts: Array<[number, number]> = [
+    [0.10, 0.72], [0.30, 0.50], [0.46, 0.62], [0.68, 0.30], [0.90, 0.18],
+  ];
+  ctx.strokeStyle = 'rgba(232,196,128,0.95)';
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach(([px2, py2], i) => {
+    const qx = x + 10 + (w - 20) * px2;
+    const qy = y + 10 + (h - 20) * py2;
+    if (i === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
+  });
+  ctx.stroke();
+  // the last point's dot
+  ctx.fillStyle = '#E8C480';
+  ctx.beginPath();
+  ctx.arc(x + 10 + (w - 20) * 0.90, y + 10 + (h - 20) * 0.18, 3.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The ritual, ledger-governed: flap opens, chart rises into the slot. */
+function satchelRitual(
+  g: SceneCtx,
+  bagX: number, bagY: number,
+  slotX: number, slotY: number, slotW: number,
+): void {
+  const s = g.s;
+  const satchel = resolveProp(String(s.sceneKey ?? ''), 'satchel', s.satchel === true);
+  if (!satchel) return;
+  const openP = easeOutCubic(clamp01((g.sceneT - 400) / 700));
+  if (openP <= 0) return;
+  const ctx = g.ctx;
+  // the chart travels from the bag's mouth UP into the scene's hero slot
+  const chartY = bagY - 60 + ((slotY + 90) - (bagY - 60)) * Math.min(1, openP * 1.15);
+  drawSatchelFlap(ctx, bagX, bagY, FIGURE_SCALE.cameo, openP, g.t);
+  drawMiniChart(ctx, slotX, chartY - 90, slotW, openP);
+  if (openP > 0.6) {
+    registerHeroObject(String(s.sceneKey ?? 'ritual'), 'satchel-chart', slotW, 90, g.W, g.H);
+    registerRect('satchel-chart', slotX, chartY - 90, slotW, slotW * 0.62);
+  }
+  if (openP > 0.05) notePropDraw('satchel');
 }
 
 /**
@@ -793,7 +952,7 @@ export function checklistPlate(g: SceneCtx): void {
       ctx.lineTo(x + 30, y + rowH / 2 - 10 * tick);
       ctx.stroke();
     }
-    setFont(ctx, 31, 600, FONT_UI);
+    setFont(ctx, 34, 600, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(it, x + 64, y + rowH / 2 + 10, w - 80);
     ctx.restore();
@@ -1292,6 +1451,9 @@ export function twrMwr(g: SceneCtx): void {
   // cameo beside the twin cards (report scene walk: "the distinction begs
   // for the presenter experiencing it").
   presenterCameo(g, 150 + cw * 2 + W * 0.06 + 199, SUITE_STAGE, FIGURE_SCALE.cameo, { x: 150 + cw + W * 0.06, y: H * 0.245, w: cw, h: 340 });
+  // U-10: the chapter-four satchel-open — the bag at the cameo's right, the
+  // TWR/MWR K-chart rising into the free slot at the frame's right edge.
+  satchelRitual(g, 78, SUITE_STAGE - 4, 14, 430, 132);
   // U3d: the two cards held still after landing — one answers-line re-glint
   // per ~6s keeps the comparison breathing.
   if (cols.length && g.t > 2400) {
@@ -2112,6 +2274,16 @@ export function fourDoors(g: SceneCtx): void {
     }, 7);
     registerFigure(String(s.sceneKey ?? 'doors'), 'doors-host', 'subject', FIGURE_SCALE.hero, g.H, true);
     declareHostContact(`doors-host@${Math.round(px)}`);
+    // P-1 (Market-Standard Visual Audit — THE FOURDOORS ENVELOPE): the hero
+    // figure points ACROSS the door row — its certified body envelope
+    // grazes the row's last door and the row's own card plate. The pointed
+    // door IS the designed contact (hand + door agree with the VO), so the
+    // guard models it as one: the door rect and the card plate it sits on.
+    if (doors.length) {
+      const adx = dx0 + active * (dw + dgap);
+      const ady = H * 0.27;
+      declareHostContact(`door-${active}`, `card@${Math.round(adx)},${Math.round(ady)}`);
+    }
   }
   const note = s.note as string | undefined;
   if (note) {

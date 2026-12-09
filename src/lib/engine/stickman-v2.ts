@@ -302,6 +302,33 @@ export function visemeAt(t: number, wordTimes: number[], words: string[]): Visem
 }
 
 /**
+ * S-10 — THE JAW REGISTERS SMOOTH. The per-viseme openness factors, used
+ * to blur the discrete register boundary at face-scale close-ups: when the
+ * previous register differs from the current one, the drawn slot pulls 45%
+ * toward the previous register's proportions (a ~140ms temporal blend).
+ * Feed scale is untouched — the audit measured the coarseness only at the
+ * reaction windows. Pure function of its arguments.
+ */
+function smoothVisemeDims(
+  rw: number, rh: number,
+  viseme: Viseme, visemePrev: Viseme,
+  w: number, h: number, jawX: number, bigFace: boolean,
+): [number, number] {
+  if (!bigFace || visemePrev === 'X' || visemePrev === viseme) return [rw, rh];
+  const prev = ((): [number, number] => {
+    switch (visemePrev) {
+      case 'C': return [w * 1.0, h * 0.8 * jawX];
+      case 'H': return [w * 0.9, h * 1.05 * jawX];
+      case 'E': return [w * 0.6, h * 1.06 * jawX];
+      case 'F': return [w * 0.45, h * 0.5 * jawX];
+      case 'A': return [w * 0.7, h * 0.12 * jawX];
+      default: return [w * 0.75, h * 0.4 * jawX];
+    }
+  })();
+  return [rw + (prev[0] - rw) * 0.45, rh + (prev[1] - rh) * 0.45];
+}
+
+/**
  * v3 mouth (panel P0-4) — when `talk` is high the mouth becomes an open,
  * articulate jaw (dark rounded interior + ivory teeth/tongue hint so it
  * stays light); otherwise the v2 smile/neutral line. The v1/v2 static
@@ -335,7 +362,15 @@ function drawMouthV2(
    *  1.5 so the held-expression beat is FELT, not inferred
    *  (report Part 3 U-07: "jaw multiplier 1.4 during the window. Keep the
    *  general HEAD_LOCK cap untouched."). */
-  jawCap = 1.25
+  jawCap = 1.25,
+  /** S-10 (Market-Standard Visual Audit — THE JAW REGISTERS SMOOTH): the
+   *  previous register (~140ms ago). At face-scale close-ups the discrete
+   *  viseme switches read as coarse jaw snaps — the 'moving photograph'
+   *  risk the audits fought returns at reaction windows. When the previous
+   *  register differs, the open-slot dimensions pull 45% toward it over
+   *  the switch, blurring the register boundary at close-ups while the
+   *  feed-scale articulation stays crisp (applied only when bigFace). */
+  visemePrev: Viseme = 'X'
 ): void {
   // 100-JUDGE REPORT (fix R1 — THE PERMANENT-ALARM GASP): the reaction
   // multiplier ran to 2.0 — at the shock close-up's faceScale the mouth
@@ -407,14 +442,15 @@ function drawMouthV2(
         {
           const rw = w * (viseme === 'H' ? 0.9 : 1.0);
           const rh = h * (viseme === 'H' ? 1.05 : 0.8) * jawX;
+          const dims = smoothVisemeDims(rw, rh, viseme, visemePrev, w, h, jawX, bigFace);
           ctx.fillStyle = col;
           ctx.beginPath();
-          ctx.ellipse(mx, 15, rw, rh, 0, 0, Math.PI * 2);
+          ctx.ellipse(mx, 15, dims[0], dims[1], 0, 0, Math.PI * 2);
           ctx.fill();
-          mouthCavity(mx, 15, rw, rh);
+          mouthCavity(mx, 15, dims[0], dims[1]);
           ctx.fillStyle = '#FDFCF8';
           ctx.beginPath();
-          ctx.ellipse(mx, 15 - rh * 0.32, rw * 0.55, rh * 0.22, 0, 0, Math.PI * 2);
+          ctx.ellipse(mx, 15 - dims[1] * 0.32, dims[0] * 0.55, dims[1] * 0.22, 0, 0, Math.PI * 2);
           ctx.fill();
           return;
         }
@@ -423,15 +459,16 @@ function drawMouthV2(
         {
           const rw = w * (viseme === 'E' ? 0.6 : 0.45);
           const rh = h * (viseme === 'E' ? 1.06 : 0.5) * jawX;
+          const dims = smoothVisemeDims(rw, rh, viseme, visemePrev, w, h, jawX, bigFace);
           ctx.fillStyle = col;
           ctx.beginPath();
-          ctx.ellipse(mx, 15, rw, rh, 0, 0, Math.PI * 2);
+          ctx.ellipse(mx, 15, dims[0], dims[1], 0, 0, Math.PI * 2);
           ctx.fill();
           if (viseme === 'E') {
-            mouthCavity(mx, 15, rw, rh);
+            mouthCavity(mx, 15, dims[0], dims[1]);
             ctx.fillStyle = '#FDFCF8';
             ctx.beginPath();
-            ctx.ellipse(mx, 15 - rh * 0.35, rw * 0.55, rh * 0.2, 0, 0, Math.PI * 2);
+            ctx.ellipse(mx, 15 - dims[1] * 0.35, dims[0] * 0.55, dims[1] * 0.2, 0, 0, Math.PI * 2);
             ctx.fill();
           }
           return;
@@ -445,9 +482,11 @@ function drawMouthV2(
       // only: below bigFace the slot runs clean.
       default:
         {
+          // S-10: the slot register blends too at face scale
+          const dims = smoothVisemeDims(w * 0.75, h * 0.4 * jawX, viseme, visemePrev, w, h, jawX, bigFace);
           ctx.fillStyle = col;
           ctx.beginPath();
-          ctx.ellipse(mx, 15, w * 0.75, h * 0.4 * jawX, 0, 0, Math.PI * 2);
+          ctx.ellipse(mx, 15, dims[0], dims[1], 0, 0, Math.PI * 2);
           ctx.fill();
           if (viseme === 'G' && bigFace) {
             ctx.fillStyle = '#FDFCF8';
@@ -1069,23 +1108,9 @@ export function handGlyph(
   // mitten mass + thumb lobe carry the hand's volume behind it. The read
   // is touch + direction; the splayed claw is retired.
   if (mode === 'point') {
-    // FP0 (Verdict P0 — A TRUE TAPERED FINGER): the old single taper ended
-    // in a s*0.15 nub that dissolved at every contact rig — the point read
-    // as an arm aimed at the data, never a hand touching it. The index is
-    // now TWO segments with a visible knuckle: proximal (root -> knuckle)
-    // and distal (knuckle -> tip), the tip width floored in SCREEN space
-    // (12px at 1080p = 2px at the 320 twin — the verdict's contact floor).
-    // B2 RE-SPEC (Visual Quality Audit §3.1): the fingertip floor rises to
-    // 14px — the finger must terminate as a readable tip on every contact
-    // rig, not as the last visible pixel.
-    // P1 U2 (HANDS THAT CAN ACT): the finger floored at 14 SCREEN px flat
-    // — the audit's number, not 14/rigScale (which gave 9.3px at rig 1.5:
-    // an invisible finger on every working rig). The taper widens WITH the
-    // floor so the finger reads as a taper, not a trumpet: the whole
-    // distal/proximal chain lifts to keep root ≥ tip.
-    // A3 FIX (100-JUDGE PANEL REPORT §2.1): the fingertip floor rises 14 →
-    // 16px screen space — the pointing hand lands as a HAND with a
-    // fingertip at every contact rig (the Mag-7 fundSplit staging test).
+    // U-7: the pointing glyph lengthens the index line AND carries the same
+    // wrist break — the sleeve must never flow into the hand at close-up
+    // rigs (the audit's "no wrist break" mitten tell on the point variant).
     const tipW = Math.max(s * 0.16, 16);
     const distW = Math.max(s * 0.27, 15.5);
     const proxW = Math.max(s * 0.36, 17);
@@ -1130,6 +1155,15 @@ export function handGlyph(
     }
     ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
     ctx.fill();
+    // U-7: the wrist break on the pointing hand — hand separates from sleeve
+    if (rigScale >= 1.5) {
+      ctx.strokeStyle = SUIT.contour; ctx.lineWidth = Math.max(2, 3 * rigScale * 0.4);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - Math.sin(a) * s * 0.95, y - Math.cos(a) * s * 0.95);
+      ctx.lineTo(x - Math.sin(a) * s * 1.3, y - Math.cos(a) * s * 1.3);
+      ctx.stroke();
+    }
     return;
   }
   // ── 100-JUDGE VISUAL AUDIT (Phase 1) — THE OPEN PALM ──
@@ -1140,6 +1174,63 @@ export function handGlyph(
   // the hand is ~44px on a 1080p frame — 5px fingers survive the transcode;
   // the splay reads as a hand, not a paddle.
   if (mode === 'open') {
+    // U-7 (Market-Standard Visual Audit — THE HERO HAND STOPS BEING A
+    // BALLOON): above rig 1.5 the open hand draws as TWO MASSES (palm +
+    // index extension) with a visible WRIST PINCH — the wrist break that
+    // separates the hand from the sleeve mass. The old single wedge's
+    // fingers emerged only 0.28hs past the palm edge, so at hero rigs the
+    // hand read as a large white mitten ball (the classic cheap-whiteboard
+    // tell) that out-massed the shoes and competed with the face. Below
+    // 1.5 the proven four-finger band holds (feed scale).
+    if (rigScale >= 1.5) {
+      // the glyph unit rides s (the caller's 15/16 units, hero-scaled ×0.82)
+      // — NOT the 24px palm floor: flooring the unit here doubled the drawn
+      // mass at hero rigs (a 110px two-lobed cloud out-massing the shoe).
+      // The report's r*0.78 / r*0.95 proportions ride r = s directly; the
+      // screen-space floors live in the four-finger band below (rigs < 1.5
+      // keep the old behavior; contact calls pass s=19 already floored).
+      const r2 = s;
+      // the palm mass
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(x + Math.sin(a) * r2 * 0.12, y + Math.cos(a) * r2 * 0.12,
+        r2 * 0.78, r2 * 0.95, a, 0, Math.PI * 2);
+      ctx.fill();
+      // the index extension — the second mass that reads as a HAND, not a
+      // balloon (collinear with the forearm axis)
+      ctx.beginPath();
+      ctx.ellipse(x + Math.sin(a) * r2 * 0.92, y + Math.cos(a) * r2 * 0.92,
+        r2 * 0.30, r2 * 0.62, a, 0, Math.PI * 2);
+      ctx.fill();
+      // the MASS SEPARATION — a DRAWN INK CREASE at the palm/index junction
+      // (the film's own line language: ink lines carry the face's features
+      // on the same ivory skin). destination-out notches exposed the noisy
+      // film grain and read as dirt; a drawn crease reads as anatomy at
+      // every arm angle.
+      ctx.strokeStyle = FACE_INK;
+      ctx.lineWidth = Math.max(1.4, r2 * 0.11);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(
+        x + Math.sin(a) * r2 * 0.86, y + Math.cos(a) * r2 * 0.86,
+        r2 * 0.30, r2 * 0.62, a, Math.PI * 0.62, Math.PI * 1.38
+      );
+      ctx.stroke();
+      // the thumb lobe — keeps the hand's asymmetry (one subpath, same ink)
+      taper(ctx, x + Math.sin(a) * r2 * 0.14, y + Math.cos(a) * r2 * 0.14,
+        x + Math.sin(a + 1.1) * r2 * 0.72, y + Math.cos(a + 1.1) * r2 * 0.72,
+        r2 * 0.26, r2 * 0.14, col);
+      // THE WRIST PINCH — separates hand from sleeve mass (the tailor's
+      // break the premium read expects); SUIT.contour ink, screen-floored
+      // width so the break survives the transcode
+      ctx.strokeStyle = SUIT.contour; ctx.lineWidth = Math.max(2, 3 * rigScale * 0.4);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - Math.sin(a) * r2 * 1.15, y - Math.cos(a) * r2 * 1.15);
+      ctx.lineTo(x - Math.sin(a) * r2 * 1.5, y - Math.cos(a) * r2 * 1.5);
+      ctx.stroke();
+      return;
+    }
     const fa = a;
     const pxn = Math.sin(fa + Math.PI / 2), pyn = Math.cos(fa + Math.PI / 2);
     // the palm wedge — slightly longer than the mitten mass, the fingers'
@@ -1270,7 +1361,7 @@ export function handGlyph(
   // scallops are RETIRED and the thumb is a SEPARATED capsule — a real
   // slit between palm and thumb, the notch that reads as anatomy at any
   // scale the mitten serves (below rig 1.5).
-  ctx.save();
+    ctx.save();
   ctx.translate(x + Math.sin(a) * s * 0.4, y + Math.cos(a) * s * 0.4);
   ctx.rotate(a);
   ctx.beginPath();
@@ -1670,7 +1761,14 @@ export function drawStickmanV2(
      *  still never inside the rect. The fingertip registers cls 'contact'
      *  (tight ±13·scale pad) so the guard's hand-vs-text sweep verifies
      *  the rule on every frame. */
-    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; bend?: 1 | -1; strength?: number; enforce?: boolean; touch?: boolean };
+    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; bend?: 1 | -1; strength?: number; enforce?: boolean; touch?: boolean;
+      /** U-2 Patch B (Market-Standard Visual Audit — THE VALUE-ANCHORED
+       *  POINT): the sub-point the hand presents — the numeral's box, the
+       *  bar tip, the door the narration names. When present, the clearance
+       *  solve aims at the ANCHOR (the content), not the card's boundary;
+       *  the 40-60px clearance band expands around the anchor instead of
+       *  the rect corner. The clearance rule stays; only the target moves. */
+      anchor?: { x: number; y: number } };
     /** 100-JUDGE PANEL / PHASE 2 item 5 — CAST PROPS (report §6 Phase 2:
      *  "briefcase vs lunchbox on owner/worker — one-beat silhouette reads").
      *  Both ride the FAR hand's solved position (the near arm belongs to
@@ -1801,11 +1899,16 @@ export function drawStickmanV2(
     // it is the band the top-edge rule and the watermark actually govern;
     // the TORSO band (±88) owns the lower 152 units where arms and hips
     // reach wide. Same plating guarantees, no phantom corners.
-    registerRect(
-      `hostBody@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - 40 * scale, groundY - 161 * scale, 80 * scale, 43 * scale,
-      'host'
-    );
+    // U-1 Patch A: the main head band keeps registering (it is the
+    // caption-protection band), but only when its rect is actually
+    // on-canvas — a walk-in's head crossing the edge is correct animation.
+    if (cx - 40 * scale >= 0 && cx + 40 * scale <= 1920) {
+      registerRect(
+        `hostBody@${Math.round(cx)},${Math.round(groundY)}`,
+        cx - 40 * scale, groundY - 161 * scale, 80 * scale, 43 * scale,
+        'host'
+      );
+    }
     // PHASE-3 (report §11 Phase 3): the head band follows the drawn
     // silhouette — three widths, not one rectangle. The single ±40 rect's
     // TOP-LEFT corner was empty air (the dome curves away): at the 2.65
@@ -1815,23 +1918,30 @@ export function drawStickmanV2(
     // units are ±10-17 wide) clears the header at every certified camera
     // state; the dome band (±26) and the temple band (±40) keep the
     // glasses coverage below it.
-    registerRect(
-      `hostBodyDome@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - 26 * scale, groundY - 211 * scale, 52 * scale, 50 * scale,
-      'host'
-    );
-    registerRect(
-      `hostBodyApex@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - 17 * scale, groundY - 248 * scale, 34 * scale, 37 * scale,
-      'host'
-    );
-    // P4-hygiene (gate-truth fix): the wide torso band registers ONLY while
-    // the figure's core is inside the frame. During a walk-IN entrance the
-    // host legitimately crosses the frame edge (the sweep flagged the same
-    // 9 hip-band grazes at ~841s on every run); the band's job is caption-
-    // vs-body plating, which is meaningless for a figure still entering.
-    // The head bands (dome/apex) stay — they are the top-edge rule's bands.
-    if (cx > envHalf * scale + 2) {
+    // U-1 Patch A (Market-Standard Visual Audit — WALK-IN/OUT EXEMPTION):
+    // a figure mid-stride (walkPhase defined) or off-canvas is legitimately
+    // crossing the frame edge — that is correct animation, not a layout
+    // violation. The dome/apex bands assert only once the figure is INSIDE
+    // (they keep governing captions and content the moment he lands).
+    const entering = r.walkPhase !== undefined || cx < 0 || cx > 1920; // the guard's design-grid width
+    if (!entering) {
+      registerRect(
+        `hostBodyDome@${Math.round(cx)},${Math.round(groundY)}`,
+        cx - 26 * scale, groundY - 211 * scale, 52 * scale, 50 * scale,
+        'host'
+      );
+      registerRect(
+        `hostBodyApex@${Math.round(cx)},${Math.round(groundY)}`,
+        cx - 17 * scale, groundY - 248 * scale, 34 * scale, 37 * scale,
+        'host'
+      );
+    }
+    // P4-hygiene + U-1 Patch A: the torso band registers ONLY while the
+    // figure's core is inside the frame, and the band asserts against the
+    // edge rule only when the BAND itself is on-canvas (a walk-out's
+    // envelope grazing the frame edge is the exit the viewer asked for;
+    // the caption-vs-body plating it exists for only matters on-canvas).
+    if (cx > envHalf * scale + 2 && cx < 1920 - envHalf * scale - 2 && !entering) {
       registerRect(
         `hostBodyHip@${Math.round(cx)},${Math.round(groundY)}`,
         cx - envHalf * scale, groundY - 118 * scale, envHalf * 2 * scale, 142 * scale,
@@ -1864,10 +1974,15 @@ export function drawStickmanV2(
     // the sweep asserts. The old 48·scale height put the band bottom at
     // groundY + 36·scale = 825 at the dip — 102 sweep violations.
     const feetHalf = r.walkPhase !== undefined ? 80 : (r.contact ? 70 : 48);
+    // U-1 Patch A (companion): the feet/shadow band is a figure's own
+    // footprint — at walk-in/out and at designed edge stagings it
+    // legitimately crosses the frame edge (correct animation, not a layout
+    // violation; a shadow bleeding off-frame is natural). The band keeps
+    // every OTHER check (caption pill, host-vs-content, caption zone).
     registerRect(
       `stickman@${Math.round(cx)},${Math.round(groundY)}`,
       cx - feetHalf * scale, groundY - 12 * scale, feetHalf * 2 * scale, 37 * scale,
-      'host'
+      'host', { edge: false }
     );
   } else {
     // U-05 gate finding (chunk 12, t=714967): the generic ±122·scale band is
@@ -1881,9 +1996,11 @@ export function drawStickmanV2(
     const reachNear = Math.abs(Math.sin(pose0.rAU * D2R)) * 58 + Math.abs(Math.sin((pose0.rAU + pose0.rAL) * D2R)) * 54;
     const reachFar = Math.abs(Math.sin(pose0.lAU * D2R)) * 58 + Math.abs(Math.sin((pose0.lAU + pose0.lAL) * D2R)) * 54;
     const bandHalf = (Math.max(reachNear, reachFar, 48) + 30) * scale;
+    // U-1 Patch A (companion): same footprint exemption as the host branch.
     registerRect(
       `stickman@${Math.round(cx)},${Math.round(groundY)}`,
-      cx - bandHalf, groundY - 12 * scale, bandHalf * 2, 48 * scale
+      cx - bandHalf, groundY - 12 * scale, bandHalf * 2, 48 * scale,
+      'content', { edge: false }
     );
   }
   // AUDIT-ROUND-2 (fix 19 — the split draw): 'far' renders shadow + far
@@ -2155,6 +2272,25 @@ export function drawStickmanV2(
   const limbContourW = suited ? 2.2 / scale : 0; // screen-constant garment line
   /** C1 — THE SHIRT CUFF: a crisp ivory band where the sleeve ends, so
    *  the hand reads as skin at a tailored cuff — never a bare tube. */
+  // U-7 (Market-Standard Visual Audit): the WRIST BREAK — an ivory pinch
+  // line across the sleeve just behind the hand, drawn AFTER the cuff band
+  // (inside handGlyph it sits UNDER the cuff and vanishes — the panel's
+  // residual finding). Screen-floored width; rig >= 1.5 only.
+  const drawWristBreak = (hx: number, hy: number, aLdeg: number): void => {
+    if (scale < 1.5) return;
+    const aW = aLdeg * D2R;
+    // a TRANSVERSE ivory bar across the sleeve at the wrist — the tailor's
+    // break the premium read expects (the old segment ran ALONG the forearm
+    // and read as a pinstripe, not a separator).
+    const px = Math.sin(aW + Math.PI / 2), py = Math.cos(aW + Math.PI / 2);
+    ctx.strokeStyle = SUIT.contour;
+    ctx.lineWidth = Math.max(2.4, scale * 1.7);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(hx - Math.sin(aW) * 17 + px * 11, hy - Math.cos(aW) * 17 + py * 11);
+    ctx.lineTo(hx - Math.sin(aW) * 17 - px * 11, hy - Math.cos(aW) * 17 - py * 11);
+    ctx.stroke();
+  };
   const drawWristCuff = (hx: number, hy: number, aLdeg: number, wristW: number): void => {
     ctx.save();
     ctx.translate(hx, hy);
@@ -2207,6 +2343,7 @@ export function drawStickmanV2(
     // C1: the sleeve ends at the shirt cuff — the tailored break — then
     // the ivory hand.
     if (suited) drawWristCuff(farHand.ex, farHand.ey, farAL, IKr.armFar[2]);
+    drawWristBreak(farHand.ex, farHand.ey, farAL);
     handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, ink, scale, pose.lHand, grip); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale
     // AUDIT-2 / 0.1: the far shoe steps with its limb — C1: oxford black,
     // the near-black ground anchor.
@@ -2755,7 +2892,17 @@ export function drawStickmanV2(
       fire = (pt.strength ?? 1) > 0.02;
     }
     if (fire) {
-      const target = nearOn(pt.enforce ? ownSceneX : shSceneX, pt.enforce ? ownSceneY : shSceneY);
+      // U-2 Patch B: the anchor wins — the fingertip parks `cl` px from the
+      // anchor along the shoulder→anchor axis (out-of-reach still clamps to
+      // the A5 92% natural reach below). No anchor: the boundary solve as
+      // always (corner fallback).
+      const target = pt.anchor
+        ? (() => {
+            const dxA = pt.anchor!.x - shSceneX, dyA = pt.anchor!.y - shSceneY;
+            const dA = Math.hypot(dxA, dyA) || 1;
+            return { x: pt.anchor!.x - (dxA / dA) * cl, y: pt.anchor!.y - (dyA / dA) * cl };
+          })()
+        : nearOn(pt.enforce ? ownSceneX : shSceneX, pt.enforce ? ownSceneY : shSceneY);
       const tLxp0 = ((target.x - cx) / scale) * flipP;
       const tLyp0 = (target.y - groundY) / scale;
       // A5 (market review, defect A5 — NO RUBBER ARM): out-of-reach pointAt
@@ -2998,6 +3145,7 @@ export function drawStickmanV2(
   // C1 — the near sleeve's shirt cuff draws OVER the wrist ball, UNDER the
   // hand's palm mass: sleeve → cuff → skin, the tailored read.
   if (suited) drawWristCuff(hand.ex, hand.ey, pose.rAL, IKr.armNear[2]);
+  drawWristBreak(hand.ex, hand.ey, pose.rAL);
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
   // Phase 1): "the count host gets rolled sleeves." When the near hand
   // runs a count glyph, the sleeve's cuff ROLLS — a bright ivory band at
@@ -3959,8 +4107,12 @@ export function drawStickmanV2(
   // transform stack; this block draws the mouth shape itself.
   {
     let vm: import('./stickman-v2').Viseme = 'X';
+    let vmPrev: import('./stickman-v2').Viseme = 'X';
     if (r.talk && (r.talk > 0.15) && (r as any).wordTexts && (r as any).wordTimes) {
-      vm = visemeAt((r as any).beatT ?? 0, (r as any).wordTimes ?? [], (r as any).wordTexts ?? []);
+      const wt = (r as any).beatT ?? 0;
+      vm = visemeAt(wt, (r as any).wordTimes ?? [], (r as any).wordTexts ?? []);
+      // S-10: the register ~140ms ago — the smoothing source at close-ups
+      vmPrev = visemeAt(wt - 140, (r as any).wordTimes ?? [], (r as any).wordTexts ?? []);
     }
     // B4 RE-SPEC (Visual Quality Audit §3.1 — THE NEUTRAL SHOCK): the
     // twist close-up rendered a hanging-armed figure with a small dot
@@ -3971,7 +4123,7 @@ export function drawStickmanV2(
     const mouthTalk = (r.talk ?? 0) > 0.18
       ? (r.talk ?? 0)
       : (surprise > 0.55 ? Math.max(0.86, surprise) : (r.talk ?? 0));
-    drawMouthV2(ctx, eyeDX, pose.smile, mouthTalk, jaw2x, becker ? faceInk : FACE_INK, scale > 1.5, vm, r.jawBoost ? 1.5 : 1.25);
+    drawMouthV2(ctx, eyeDX, pose.smile, mouthTalk, jaw2x, becker ? faceInk : FACE_INK, scale > 1.5, vm, r.jawBoost ? 1.5 : 1.25, vmPrev);
   }
   // cheek warmth — very subtle (P1-1 'becker': skipped — no interior clutter)
   // 100-JUDGE PANEL REPORT (fix A4): cheek warmth 0.16 → 0.09 — the plush

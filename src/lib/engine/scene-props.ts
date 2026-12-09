@@ -21,7 +21,7 @@ import { SCRIPT } from './script-data';
 export const SCENE_PROPS: Record<string, string[]> = {
   host: ['stage', 'gesture', 'expression', 'entrance', 'headline', 'sub',
          'kicker', 'ribbon', 'chip', 'lookRight', 'lookLeft', 'walkMs', 'prop',
-         'stageStyle', 'satchel', 'cardValue', 'cardLabel'],
+         'stageStyle', 'satchel', 'cardValue', 'cardLabel', 'cutaway'],
   invoiceHook: ['opening'],
   statPlate: ['big', 'label', 'tag', 'tone', 'note'],
   bigLine: ['lines', 'dotPayoff'],
@@ -32,7 +32,7 @@ export const SCENE_PROPS: Record<string, string[]> = {
   endScreen: [],
   ledgerBuild: ['title', 'source', 'columns'],
   gapBars: ['title', 'kicker', 'source', 'bars', 'verdict'],
-  costStack: ['title', 'kicker', 'source', 'layers', 'note'],
+  costStack: ['title', 'kicker', 'source', 'layers', 'note', 'satchel', 'prevLayers'],
   caseFile: ['title', 'kicker', 'source', 'stats', 'lesson'],
   auditSpine: ['title', 'tests', 'focus', 'brief'],
   nuancePanel: ['title', 'kicker', 'headline', 'nuance', 'note'],
@@ -42,7 +42,7 @@ export const SCENE_PROPS: Record<string, string[]> = {
   noteAnatomy: ['title', 'source', 'risks'],
   waterfall: ['title', 'source', 'fees', 'terms'],
   twinPortfolios: ['title', 'source', 'twins', 'verdict'],
-  twrMwr: ['title', 'source', 'cols', 'note'],
+  twrMwr: ['title', 'source', 'cols', 'note', 'satchel'],
   attributionBars: ['title', 'source', 'bars', 'note'],
   strongWeak: ['title', 'strong', 'weak', 'verdict', 'source'],
   siloedAdvisers: ['title', 'roles', 'ask', 'source'],
@@ -226,6 +226,10 @@ export const PROP_LEDGER: Record<string, string[]> = {
     'chartJourney', 'gasPump', 'recessionGauge', 'aiDatacenter',
     'fundSplit', 'barsCompare', 'oddsSpread', 'dotGrid', 'magChips',
     'statCards', 'c2-open', 'c3-open', 'c4-open',
+    // U-10 (Market-Standard Visual Audit — THE SATCHEL OPENS): the ritual
+    // rides the chapters' FIRST data beats — the bag comes off the road and
+    // the chapter's K-chart rises out of it. One ledger entry, two scenes.
+    'c2-stack', 'c4-twr',
   ],
   // commuter capital — WORK chapters only (the audit's frame-05 defect:
   // "a commuter prop in a boardroom moment")

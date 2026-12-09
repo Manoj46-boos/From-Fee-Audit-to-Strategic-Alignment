@@ -38,6 +38,10 @@ export interface ThumbVariant {
   punch: string[];
   /** plated number badge */
   badge: { big: string; label: string };
+  /** U-9 (Market-Standard Visual Audit): the pure-typography CONTROL —
+   *  no figure, no seal: the 97/17 pair set as type against the room. The
+   *  packaging A/B tests the suited-figure composition against this. */
+  typo?: boolean;
 }
 
 // Ten-line fit-check: measured text width ≤ plate width − 8% crop margin.
@@ -67,6 +71,7 @@ export const THUMB_VARIANTS: ThumbVariant[] = [
   { punch: ['RENEW —', 'OR REPLACE?'],      badge: { big: '97%',  label: 'SEGMENT BY WEALTH BANDS' } },
   { punch: ['FOLLOW', 'THE MONEY'],         badge: { big: '1 OF 4', label: 'DECISIONS' } },
   { punch: ['THE FEE', 'IS THE START'],     badge: { big: '17%',  label: 'CALL IT PERSONALIZED' } },
+  { punch: ['ARE YOU', 'THE 3%?'],          badge: { big: '97/17', label: 'TWO NUMBERS, ONE INDUSTRY' }, typo: true },
 ];
 
 /** Thumbnail face parity — the film's reaction staging. */
@@ -102,6 +107,31 @@ export function drawThumbnail(
   ctx.moveTo(0, H * 0.80);
   ctx.lineTo(W, H * 0.80);
   ctx.stroke();
+
+  // U-9: the pure-typography control — the 97/17 pair with the question,
+  // type only (no figure, no seal). The packaging A/B's second arm.
+  if (v.typo) {
+    setFont(ctx, 150, 800, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textAlign = 'left';
+    ctx.fillText(v.punch[0], W * 0.09, H * 0.42);
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.fillText(v.punch[1], W * 0.09, H * 0.62);
+    // the 97/17 pair — the film's most quotable stat, as two type blocks
+    setFont(ctx, 66, 800, FONT_DISPLAY);
+    ctx.fillStyle = '#7FE0C3';
+    ctx.fillText('97%', W * 0.09, H * 0.80);
+    ctx.fillStyle = rgba(PALETTE.ink, 0.75);
+    setFont(ctx, 26, 600, FONT_UI);
+    ctx.fillText('segment by wealth bands', W * 0.17, H * 0.80);
+    ctx.fillStyle = '#E88A7A';
+    setFont(ctx, 66, 800, FONT_DISPLAY);
+    ctx.fillText('17%', W * 0.56, H * 0.80);
+    ctx.fillStyle = rgba(PALETTE.ink, 0.75);
+    setFont(ctx, 26, 600, FONT_UI);
+    ctx.fillText('call it personalized', W * 0.645, H * 0.80);
+    return;
+  }
 
   // ── THE HERO OBJECT: the meridian seal, large, right of center ──
   drawK3D(ctx, W * 0.70, H * 0.40, 120, 1, 0, true, 0.28);

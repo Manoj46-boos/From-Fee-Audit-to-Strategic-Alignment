@@ -16,11 +16,13 @@ import { drawStickmanV2, talkAt, armIk } from './stickman-v2';
 import { SceneCtx, declareOnScreenHeadline, reactionAt } from './scene-context';
 import { pivotTakeStart, stageMoves, stageRestIdx, stageStartIdx } from './pivots';
 import { wrapText } from './charts';
-import { registerRect, registerText, declareHostContact } from './collision';
+import { registerRect, registerText, declareHostContact, declareSourceBound } from './collision';
 import { registerFigure, hostScaleRig, FIGURE_SCALE } from './scale-law';
 import { registerHeroObject } from './composition';
 import { resolveProp } from './scene-props';
 import { microPulse } from './micropulse';
+import { statCard } from './charts';
+import { presenterCameo } from './scenes-audit';
 
 // ── THE COUNSELLOR'S STAGE ───────────────────────────────────────────────────
 export const HOST_GROUND = 1080 * 0.655;
@@ -133,7 +135,7 @@ function suiteHostSmall(
   opts: {
     look?: number;
     contact?: { x: number; y: number; hand?: 'palm' | 'point' | 'fist'; easeAt?: number };
-    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; strength?: number };
+    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; strength?: number; anchor?: { x: number; y: number } };
     dataRect?: { x: number; y: number; w: number; h: number };
     alpha?: number;
     /** F15 (Counsellor fix pack — THE FACE ACTS): blend the figure's pose
@@ -264,25 +266,29 @@ export function hostScene(g: SceneCtx): void {
     } else {
       x = to;
     }
-    // S10 (Market-Standard Visual Audit — THE BODY MOTION BUDGET): the
-    // motion budget was spent on camera events while the body stood at its
-    // mark between the entrance and the 12s seam — moving photographs of a
-    // standing man. A beat the plan leaves QUIET (no boundary move, no
-    // mid-sentence walks, over the static budget) earns ONE body event: a
-    // two-step reposition at the beat's 52% seam, on the certified walk
-    // grammar (stride squash, contact dust, smear). Pure function of
-    // (sceneKey, beatT) — scrub-safe, deterministic.
-    if (!walking && g.beatDurMs >= 8000
-        && stageMoves(g.sentenceId).length === 0
+    // S10 + U-4 Patch A (Market-Standard Visual Audit — THE RUN-CLOCK BODY
+    // BUDGET): one body event per 12 seconds of static staging — a restage
+    // keyed on RUN time, not only on quiet 8s+ beats. Any static hold past
+    // the 12s budget earns the certified two-step reposition (stride
+    // squash, contact dust, smear); a quiet 8s+ beat keeps its 52% seam.
+    // Pure functions of (sceneKey, sceneT, beatT) — scrub-safe.
+    const arrivedMs = entrance === 'walk' ? 1500 : 0;
+    const staticHoldMs = walking ? 0 : g.sceneT - arrivedMs;
+    const BUDGET_MS = 12_000;
+    const runDue = staticHoldMs > BUDGET_MS;
+    const beatDue = stageMoves(g.sentenceId).length === 0 && g.beatDurMs >= 8000;
+    if (!walking && (runDue || beatDue)
         && stageStartIdx(g.sentenceId) === stageRestIdx(g.sentenceId)) {
-      const seam = g.beatDurMs * 0.52;
+      const seam = runDue
+        ? arrivedMs + BUDGET_MS                      // fire ON the 12s budget line
+        : g.beatDurMs * 0.52;
       const curIdx = HOST_BLOCKS.reduce((best, bx, i) => (Math.abs(bx - x) < Math.abs(HOST_BLOCKS[best] - x) ? i : best), 0);
       const dir = hashStr(String(s.sceneKey) + ':step') < 0.5 ? -1 : 1;
       const toIdx = Math.max(0, Math.min(2, curIdx + dir));
       if (toIdx !== curIdx) {
         const from = HOST_BLOCKS[curIdx];
         const to = HOST_BLOCKS[toIdx];
-        const mvT = g.beatT - seam;
+        const mvT = runDue ? g.sceneT - seam : g.beatT - seam;
         if (mvT >= 0 && mvT < 1100) {
           const wp = walkIn(mvT, from, to, 1100, arrivePose, HOST_SCALE, 7);
           x = wp.x;
@@ -334,6 +340,52 @@ export function hostScene(g: SceneCtx): void {
     });
   }
 
+  // U-4 Patch B (THE SECOND VISUAL LAYER): pure-quote beats flash the
+  // beat's own data as a small glass plate at the beat's midpoint — the
+  // viewer gets a new object to parse every ~10 seconds without a scene
+  // cut. Deterministic in (sceneKey, beatT); rides the statCard primitive,
+  // guard-registered like every plate.
+  {
+    const cutaway = (s.cutaway as { value: string; label: string } | undefined);
+    if (cutaway && !perch) {
+      const a = easeOutCubic(clamp01((g.beatT - g.beatDurMs * 0.45) / 500))
+        * (1 - easeOutCubic(clamp01((g.beatT - g.beatDurMs * 0.9) / 400)));
+      if (a > 0.01) {
+        // the report's slot (right of the figure, under the headline) fits
+        // when the column is short; a deep column leaves no room between
+        // its sub text and the caption band, so the plate falls back to the
+        // figure-opposite slot at the frame's left — empty in every host
+        // staging (the figure blocks sit at x >= 355), above the caption
+        // zone, compact. Same object, same clock, never plating text.
+        const fitsRight = colBottom + 40 + 220 < CAPTION_ZONE_TOP - 44;
+        if (fitsRight) {
+          const cw3 = 560, ch3 = 220;
+          const cx3 = 1180, cy3 = Math.max(colBottom + 40, 470);
+          statCard(ctx, {
+            x: cx3, y: cy3, w: cw3, h: ch3,
+            big: cutaway.value, label: cutaway.label,
+            tone: 'gold', p: a, t: g.t,
+          });
+          registerRect('quote-cutaway', cx3, cy3 - 26, cw3, ch3 + 26);
+        } else {
+          // the deep-column fallback sits TOP-LEFT (y 200): the hero figure's
+          // registered envelope reaches x 241 at the 2.6 rung and y 408 at its
+          // hip band — the top-left quadrant is the one zone clear of the
+          // figure, the type column (x >= 960) and the caption band, at every
+          // host block.
+          const cw3 = 276, ch3 = 190;
+          const cx3 = 64, cy3 = 120;
+          statCard(ctx, {
+            x: cx3, y: cy3, w: cw3, h: ch3,
+            big: cutaway.value, label: cutaway.label,
+            tone: 'gold', p: a, t: g.t, compact: true,
+          });
+          registerRect('quote-cutaway', cx3, cy3 - 26, cw3, ch3 + 26);
+        }
+      }
+    }
+  }
+
   // THE COUNSELLOR — pose selection: explicit gesture prop wins; otherwise
   // U-06's semantic scheduler reads the beat's actual narration — questions
   // lean in, numbers count, rules go serious, reveals present — instead of
@@ -354,6 +406,13 @@ export function hostScene(g: SceneCtx): void {
   const pt = pivotTakeStart(s.sceneKey as string, g.sentenceId, g.sentenceT, g.t, g.sceneT, 150, g.chapterIdx, g.sentenceDurMs);
   let pose = basePose;
   if (pt >= 0) pose = take(basePose, g.t, pt);
+  // U-4 Patch A (the leanIn take): on the 55% seam of any 10s+ quote beat
+  // the presenter TAKES a held lean — the body re-parses without a cut, no
+  // snap (the take() cascade carries it). Standing hosts only; the perch
+  // already owns its rise.
+  if (!perch && g.beatDurMs > 10_000 && g.beatT > g.beatDurMs * 0.55) {
+    pose = take(pose, g.t, g.t - (g.beatT - g.beatDurMs * 0.55));
+  }
   // S8: the perch — the sit pair the rig ships, keyed to the beat: the
   // settle (idle → sitBack) runs on the beat's first 700ms when the beat
   // follows a standing beat of the same run; the rise (sitBack → sitRise,
@@ -423,27 +482,55 @@ export function hostScene(g: SceneCtx): void {
   // walk-out — one body on screen at every frame).
   const exitP = camState.exitCharP;
   if (exitP <= 0) {
-  drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, {
-    pose,
-    look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
-    talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
-    wordTexts: g.wordTexts,
-    wordTimes: g.wordTimes,
-    beatT: g.beatT,
-    faceScale,
-    walkPhase,
-    smear,
-    subject: true,
-    hostBody: true,
-    prop,
-    satchel,
-    // U-07: the reaction window lifts the jaw ceiling — the held expression
-    // reads at feed scale (the report's "jaw multiplier 1.4 during the
-    // window"); normal speech keeps the C1 1.25 cap.
-    jaw2x: rP > 0.4 ? 1.4 : 1,
-    jawBoost: rP > 0.4,
-    holdCardData: s.cardValue ? { value: String(s.cardValue), label: String(s.cardLabel ?? '') } : undefined,
-  }, 7);
+    // U-3 Patch B (Market-Standard Visual Audit — THE THIGH MASSES): angle-
+    // keyed stick limbs cannot read as a seated thigh; premium rigs fake
+    // the mass. Two tapered suit-cloth wedges (far + near, the split-draw
+    // system's own passes) bridge hip to knee: seat top at the hip line,
+    // knee over the seat edge, shins forward — the 'levitating behind a
+    // box' read dies.
+    const drawOpts = {
+      pose,
+      look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
+      talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+      wordTexts: g.wordTexts,
+      wordTimes: g.wordTimes,
+      beatT: g.beatT,
+      faceScale,
+      walkPhase,
+      smear,
+      subject: true,
+      hostBody: true,
+      prop,
+      satchel,
+      // U-07: the reaction window lifts the jaw ceiling — the held expression
+      // reads at feed scale (the report's "jaw multiplier 1.4 during the
+      // window"); normal speech keeps the C1 1.25 cap.
+      jaw2x: rP > 0.4 ? 1.4 : 1,
+      jawBoost: rP > 0.4,
+      holdCardData: s.cardValue ? { value: String(s.cardValue), label: String(s.cardLabel ?? '') } : undefined,
+    };
+    if (perch && sitP > 0.5) {
+      // pass 1: the far limbs (behind the thigh mass)
+      drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, { ...drawOpts, phase: 'far' }, 7);
+      // pass 2: THE THIGH MASS — suit cloth, hip to knee, volume-preserving
+      const hipY = (hy + 8) - POSES.sitBack.rootY * HOST_SCALE;   // the drawn hip line
+      const kneeX = finalX + 20 * HOST_SCALE;
+      for (const [cloth, yOff] of [['#111B2A', -9], ['#16273C', 9]] as const) {
+        const ty = hipY + 6 * HOST_SCALE + yOff * HOST_SCALE * 0.55;
+        ctx.fillStyle = cloth;
+        ctx.beginPath();
+        ctx.moveTo(finalX - 10 * HOST_SCALE, ty - 12 * HOST_SCALE);
+        ctx.quadraticCurveTo((finalX + kneeX) / 2, ty - 14 * HOST_SCALE, kneeX, ty - 6 * HOST_SCALE);
+        ctx.lineTo(kneeX, ty + 10 * HOST_SCALE);
+        ctx.quadraticCurveTo((finalX + kneeX) / 2, ty + 16 * HOST_SCALE, finalX - 10 * HOST_SCALE, ty + 12 * HOST_SCALE);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // pass 3: everything else (torso, near limbs) with the re-keyed pose
+      drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, { ...drawOpts, phase: 'rest' }, 7);
+    } else {
+      drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, drawOpts, 7);
+    }
   } else {
     const exitX = finalX + exitP * 320;
     const wp = walkIn(exitP * 900, finalX, exitX, 900, pose, HOST_SCALE, 7);
@@ -709,7 +796,12 @@ export function statPlate(g: SceneCtx): void {
   ctx.fillStyle = tn.main === PALETTE.goldDisplay ? PALETTE.goldDisplay : '#F8F4E9';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  const numA = easeOutCubic(clamp01(g.t / 900));
+  // U-5 (Market-Standard Visual Audit — ENTRANCE FILL DISCIPLINE): the hero
+  // value lands within 300ms of the cut (was 900ms) — the film's first
+  // frame is the share-card; a near-black plate wastes the cheapest
+  // impression the film gets. The count-up still runs (0.7-2.2s window
+  // below); only the FIRST reveal moves earlier.
+  const numA = easeOutCubic(clamp01(g.t / 300));
   const val = Number(String(big).replace(/[^0-9.]/g, '')) || 0;
   // U3a: count up with the film's own thousands separator; the settled
   // frame draws the script's own string ($50,000) — the count never
@@ -725,6 +817,8 @@ export function statPlate(g: SceneCtx): void {
   ctx.globalAlpha = pop.a * numA;
   ctx.fillText(shown, 0, 0);
   ctx.restore();
+  // U-2 Patch B: the numeral's drawn width — the anchor's x rides it
+  const statBigW = ctx.measureText(shown).width * (0.92 + 0.08 * numA);
   registerRect('stat-big', cx + 34, cy + 90, cw - 68, 190);
   // the engraved rule under the number — sweeping in on the count's settle
   goldRule(ctx, cx + 36, cy + 268, 140 + 260 * clamp01((g.t - 1500) / 900), clamp01((g.t - 700) / 800), { h: 4 });
@@ -772,13 +866,22 @@ export function statPlate(g: SceneCtx): void {
   if (note) {
     const a = easeOutCubic(clamp01((g.t - 1100) / 600));
     if (a > 0) {
+      // U-2 Patch A (Market-Standard Visual Audit — THE DISCLOSURE BELONGS
+      // TO THE PLATE): the note wrapped up to 1240px — its tail ran under
+      // the Counsellor's legs in the film's first scene, occluding exactly
+      // the trust signal the film advertises. The note now wraps INSIDE the
+      // plate's own width (max two lines), ending 48px short of the
+      // figure's standing zone; the disclosure reads in full, every frame.
+      const noteMaxW = cw - 84;
+      setFont(ctx, 27, 500, FONT_UI);
+      const noteLines = wrapText(ctx, note, noteMaxW, 27, 500).slice(0, 2);
       ctx.save();
       ctx.globalAlpha = a;
       setFont(ctx, 27, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      // U2: one line at the card's foot — inside the 40px caption-clearance
-      // law at the camera worst case (the two-line stack reached 761).
-      ctx.fillText(note, cx + 36, cy + ch + 26, 1240);
+      noteLines.forEach((ln, li) => {
+        ctx.fillText(ln, cx + 36, cy + ch + 26 + li * 34, noteMaxW);
+      });
       ctx.restore();
       // registered as plain content, NOT registerText: the cardPad assert
       // models reading text that lives INSIDE a card() plate (min 14px
@@ -786,8 +889,8 @@ export function statPlate(g: SceneCtx): void {
       // card, so the in-plate rule does not model it. The rect still joins
       // every pill/fixed/edge/caption-clearance check.
       setFont(ctx, 27, 500, FONT_UI);
-      const nw = Math.min(ctx.measureText(note).width, 1240);
-      registerRect('stat-note', cx + 36, cy + ch + 2, nw, 44);
+      const nw = Math.min(Math.max(...noteLines.map((ln) => ctx.measureText(ln).width)), noteMaxW);
+      registerRect('stat-note', cx + 36, cy + ch + 2, nw, 44 + (noteLines.length - 1) * 34);
     }
   }
   // S1+S2 (Market-Standard Visual Audit): the Counsellor steps INSIDE the
@@ -798,12 +901,26 @@ export function statPlate(g: SceneCtx): void {
   // F15: during the reaction window the FACE engages the shipped shock key
   // (brow + jaw + eye read) instead of holding near-neutral — the acting
   // layer rides the same reactionAt() clock the camera push consumes.
+  // U-2 Patch B: the gesture reads 'presenting the number' — the near arm
+  // solves to the numeral's ANCHOR (its box center), the clearance band
+  // expanding around the content, not the card corner.
   suiteHostSmall(g, cx + cw + 130, 'present', H * 0.665, FIGURE_SCALE.cameo, {
     look: -0.75,
-    contact: { x: cx + cw, y: cy + ch * 0.55, hand: 'palm' },
+    pointAt: {
+      x: cx, y: cy, w: cw, h: ch,
+      anchor: { x: cx + 34 + statBigW * 0.5, y: cy + 175 },   // the numeral
+      hand: 'point', strength: 1,
+    },
     dataRect: { x: cx, y: cy, w: cw, h: ch },
     emotion: { key: 'shock', amp: rP * 0.85 },
   });
+  // U-2 Patch A (Market-Standard Visual Audit — THE DISCLOSURE BELONGS TO
+  // THE PLATE): the source line right-aligns INTO the plate's zone — the
+  // figure's standing zone is RESERVED, so the trust signal ('every stat
+  // carries its source') is legible in the film's first scene. The bound
+  // is the figure's left extent minus the 48px air gap; the screen-space
+  // drawScreenSource honours it for this frame only.
+  declareSourceBound(cx + cw + 130 - 90 - 48);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -843,6 +960,22 @@ export function bigLine(g: SceneCtx): void {
 
   const lines = ((g.s.lines as string[]) ?? []).slice(0, 2);
   const slam = g.t;
+  // U-6 (Market-Standard Visual Audit — THE PUNCH LINE KEEPS ITS FACE):
+  // the film's three biggest argument moments ran figure-free. bigLine
+  // gains the silhouette-only cameo at the frame edge (present, no
+  // contact) — the face stays in frame while the slam composition stays
+  // clean. The side ALTERNATES by chapter parity so consecutive punch
+  // lines never stack the same composition twice (the film already
+  // rotates exits this way). The cameo draws BEFORE the type so the slam
+  // paints OVER the edge silhouette — the designed read; the slam's text
+  // registers are declared as the designed contact.
+  {
+    const SUITE_STAGE = 1080 * 0.64 + 8;
+    const side = g.chapterIdx % 2 === 0 ? 1 : -1;
+    const cxEdge = side === 1 ? W * 0.885 : W * 0.115;
+    presenterCameo(g, cxEdge, SUITE_STAGE, FIGURE_SCALE.cameo, null, { present: true });
+    declareHostContact('bigline-0', 'bigline-1');
+  }
   // dead-still 500ms, then the dolly releases (the camera grammar handles
   // the move; here the TYPE lands as one block with a two-frame ghost)
   const blockA = clamp01(slam / 300);

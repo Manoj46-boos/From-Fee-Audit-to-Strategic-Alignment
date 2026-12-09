@@ -13,7 +13,7 @@ import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, beatAt } from './timeline';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
-import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction } from './collision';
+import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction , declaredSourceBound, resetSourceBound } from './collision';
 import { AMP, HERO } from './perception';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
 // scale law + the prop ledger (the harness asserts them per evidence frame).
@@ -716,6 +716,8 @@ export function drawFrame(
   // v9 (report P0-1): per-frame collision-guard reset (no-op unless the
   // harness enabled it — zero cost in the studio render path)
   if (collisionGuard.enabled) resetGuard(`t=${Math.round(t)}ms`);
+  resetSourceBound();   // U-2 Patch A: the bound is per-frame in EVERY render
+  
   // PHASE 1 (100-Judge audit Table 6): the scale-law figure registry and
   // the prop-ledger usage registry reset per frame alongside the guard —
   // the harness asserts THIS frame's stagings and props, never stale ones.
@@ -1006,7 +1008,11 @@ export function drawFrame(
   // U1c (Counsellor fix pack): the beat's research source draws here, in
   // SCREEN space after the camera restore — the moneyFlow truck clipped the
   // camera-space tag mid-word. One call site, every data scene fixed.
-  drawScreenSource(ctx, (beat.beat.scene as { source?: string }).source);
+  // U-2 Patch A (Market-Standard Visual Audit): the scene may reserve its
+  // figure zone during its draw — the disclosure right-aligns INTO the
+  // bound (the plate owns its line; the presenter owns his silhouette).
+  drawScreenSource(ctx, (beat.beat.scene as { source?: string }).source,
+    { maxRight: declaredSourceBound() ?? undefined });
   // BLUEPRINT Phase 5 (report §11 — the reaction close-up's CONTENT
   // RECEDE): during every reaction window the data content recedes in
   // VALUE around the host's zone (a soft radial white veil, brightest at
@@ -1313,7 +1319,14 @@ export function drawFrame(
   // plate with the brand letterform, the strongest possible first
   // impression at the feed, and the fade-out joins the same one-light
   // language.
-  const fadeIn = 1 - clamp01(t / 320);
+  // U-5 (Market-Standard Visual Audit — THE NEAR-BLACK FIRST FRAME): the
+  // cold open's first frame was a dim room behind a 0.92 black veil — the
+  // cheapest impression the film gets, wasted. The fade-in veil caps at
+  // 0.65 during the first 800ms (the room keeps >=35% presence), then the
+  // standard 320ms fade completes.
+  const fadeIn = t < 800
+    ? (1 - clamp01(t / 320)) * 0.65
+    : 1 - clamp01(t / 320);
   const fadeOut = clamp01((t - (tl.durationMs - 1100)) / 1100);
   const veil = Math.max(fadeIn, fadeOut);
   if (veil > 0.001) {

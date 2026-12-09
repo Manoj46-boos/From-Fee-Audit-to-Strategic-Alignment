@@ -77,6 +77,25 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'urgent',
         scene: P('invoiceHook', 'hook-invoice', { opening: true }),
       },
+      // U-9 (Market-Standard Visual Audit — THE 30-SECOND STACK): pain →
+      // truth → PROMISE, inside the first 25 seconds. The cold open had the
+      // pain (the invoice line) and the number ($50,000) but never the
+      // explicit promise — the viewer's contract for the next 15 minutes.
+      // The report's own promise line, staged as a compact spot beat so the
+      // ledger explanation that follows lands as the METHOD, not the pitch.
+      {
+        vo: "By the end, you will have the five questions that reprice this relationship.",
+        pauseAfter: 340,
+        voStyle: 'reveal',
+        scene: P('host', 'hook-promise', {
+          stage: 'spot',
+          gesture: 'present',
+          entrance: 'none',
+          headline: 'FIVE QUESTIONS.',
+          sub: 'That is the whole toolkit — and it reprices the relationship.',
+          kicker: 'the promise',
+        }),
+      },
       // U-01 cut map item 4: the ledger build keeps its 4.4s choreography;
       // the restatement VO after the build lands loses ~8s.
       {
@@ -242,6 +261,9 @@ export const SCRIPT: ChapterSpec[] = [
           title: 'The five layers to ask for',
           kicker: 'one at a time',
           source: SOURCES.secFees,
+          // U-10: the satchel-open ritual fires here — chapter two's first
+          // data beat, the bag comes off the road.
+          satchel: true,
           layers: [
             { label: 'DIRECTLY DEBITED', sub: 'advisory · discretionary · custody · planning', tone: 'gold' },
             { label: 'DEDUCTED INSIDE PRODUCTS', sub: 'fund expenses · performance fees · feeder layers' },
@@ -268,6 +290,9 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Keep recurring separate from one-off. Billed separate from estimated. Never subtract product expenses twice if performance is reported net.",
         pauseAfter: 380,
         scene: P('host', 'c2-keep', {
+          // U-9: the chapter's pattern interrupt — a full-frame silence window
+          // on the discipline payoff (the mix ducks ~1.2s before the line).
+          dropOut: true,
           stage: 'spot',
           gesture: 'present',
           headline: 'THREE DISCIPLINES',
@@ -332,6 +357,11 @@ export const SCRIPT: ChapterSpec[] = [
           gesture: 'serious',
           headline: '"FLEXIBLE LIQUIDITY"',
           sub: '…can turn a temporary decline into a forced sale. It is not a complete risk assessment.',
+          // U-4 Patch B (Market-Standard Visual Audit): the 18.8s pure-quote
+          // hold's second visual layer — the beat's own data flashes as a
+          // glass plate at the midpoint. The value is the beat's subject:
+          // the headline fee the statement shows (the film's own 0.5%).
+          cutaway: { value: '0.5%', label: 'the headline fee the statement shows' },
         }),
       },
       {
@@ -419,6 +449,8 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "The legal label needs precision. An SEC-registered adviser owes a fiduciary duty — care and loyalty. A broker-dealer recommending to retail customers works under Regulation Best Interest: care, disclosure, conflict, compliance.",
         pauseAfter: 450,
         scene: P('standardCompare', 'c3-standards', {
+          // U-9: chapter three's pattern interrupt — the silence window.
+          dropOut: true,
           title: 'Two legal standards, two capacities',
           source: SOURCES.secStd,
           cols: [
@@ -512,6 +544,9 @@ export const SCRIPT: ChapterSpec[] = [
           satchel: true,
           headline: 'THE REAL ASSIGNMENT',
           sub: 'Fund an acquisition in 18 months · reduce single-stock dependence · provide income in another currency.',
+          // U-4 Patch B: the 13.3s hold's second layer — the assignment's
+          // own deadline, the number the narration names.
+          cutaway: { value: '18 months', label: 'the deadline the mandate serves' },
         }),
       },
       // U-01 cut map item 1: the mandate checklist merges into the c4-open
@@ -525,6 +560,9 @@ export const SCRIPT: ChapterSpec[] = [
           gesture: 'serious',
           headline: 'WRITE THE MANDATE\nIN PLAIN LANGUAGE.',
           sub: 'Liquidity · spending · tax · losses · concentration · borrowing · the currency of success.',
+          // U-4 Patch B: the mandate beat's second layer — the constraint
+          // count the narration walks through.
+          cutaway: { value: '7', label: 'constraints the written mandate names' },
         }),
       },
       {
@@ -555,6 +593,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 410,
         scene: P('twrMwr', 'c4-twr', {
           title: 'TWR and MWR answer different questions',
+          // U-10: the chapter-four satchel-open rides the first data beat.
+          satchel: true,
           cols: [
             { tag: 'TWR', name: 'Time-weighted', answers: 'evaluates the management process', sub: 'strips out the effect of when you added or withdrew money', tone: 'up' },
             { tag: 'MWR', name: 'Money-weighted', answers: 'reflects your actual experience', sub: 'includes the timing and size of your cash flows', tone: 'gold' },
@@ -581,6 +621,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 410,
         voStyle: 'calm',
         scene: P('host', 'c4-badyear', {
+          // U-9: chapter four's pattern interrupt — the silence window.
+          dropOut: true,
           stage: 'spot',
           gesture: 'calm',
           headline: 'ONE BAD YEAR ≠ INCOMPETENCE.',
@@ -667,6 +709,8 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Tax management needs evidence: which lots, what gains realized, losses harvested, household checks under your rules. A theoretical “tax alpha” number is not proof of your outcome.",
         pauseAfter: 450,
         scene: P('host', 'c5-tax', {
+          // U-9: chapter five's pattern interrupt — the silence window.
+          dropOut: true,
           stage: 'spot',
           gesture: 'calm',
           headline: '"TAX ALPHA" IS A CLAIM.',
@@ -804,6 +848,8 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Or the assumption that every problem is solved by another product from the same institution. One deserves a question; several, a formal review. But the green flags matter just as much.",
         pauseAfter: 410,
         scene: P('host', 'c6-both', {
+          // U-9: chapter six's pattern interrupt — the silence window.
+          dropOut: true,
           stage: 'kflip',
           gesture: 'leanIn',
           headline: 'PATTERNS, NOT GOTCHAS.',
@@ -941,6 +987,9 @@ export const SCRIPT: ChapterSpec[] = [
           headline: 'SOMETIMES THE ANSWER IS TO PAY LESS.',
           sub: 'Sometimes it is to unbundle. Sometimes it is to pay the premium — because the work genuinely earns it.',
           kicker: 'the point',
+          // U-4 Patch B: the 18.1s close's second layer — the three answers
+          // the narration just walked, as one plate.
+          cutaway: { value: '3', label: 'answers: pay less · unbundle · the earned premium' },
         }),
       },
       {

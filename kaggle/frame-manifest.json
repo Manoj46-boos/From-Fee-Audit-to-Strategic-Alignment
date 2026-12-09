@@ -1,0 +1,8 @@
+{
+ "manifestKey": "986044688585e5a2fbc6cc1a9530c42d7a73c0cb",
+ "source": "verified offline render (estimated word timings), film 1920x1080@30, 25020 frames",
+ "note": "re-based automatically when the TTS cache differs (see kaggle/render-film.ipynb cell 3)",
+ "first": "ec46f406c8434ca299597db1b3782bd8",
+ "mid": "cc868ca2a2d19550366b40704c2dc859",
+ "last": "f84778363fb3fd699000e674282f406d"
+}

@@ -246,7 +246,15 @@ export const POSES: Record<string, Pose> = {
   // from the pelvis, knees below); rootY drops the pelvis to the seat
   // height (the card edge lives ~92px above the ground line at host
   // scale — rootY +58 sinks the hip onto it).
-  sitBack: { ...base(), rootY: 50, lean: 8, headTilt: 4, lLU: 74, lLL: 4, rLU: 94, rLL: 14, lAU: -24, lAL: -40, rAU: 30, rAL: 26, smile: 0.3, browRaise: 0.2, pelvisTilt: 2, shoulderTilt: -1.5 }, // PHASE-1 re-key: thighs separate (74/94) so the two legs read as two, not one tangle. F-08/U-05 re-key: rootY 58 → 50 — the hip key now EQUALS the plinth height (46 rig + the 4-unit draw offset), so the hips rest ON the plinth's top edge by construction instead of sinking into the block
+  // U-3 Patch A (Market-Standard Visual Audit — THE SIT MAKES CONTACT):
+  // the old key (lLU 74, rLU 94, shins lLL 4 / rLL 14) dropped the feet
+  // BESIDE the block — knee past the seat's right edge, shins planted on
+  // the floor next to it, no thigh mass bridging hip to seat: the read was
+  // a figure levitating behind a box. The hip angles OPEN so the knees sit
+  // over the seat edge and the shins angle FORWARD (negative lower-leg
+  // angles) — the shins plant AHEAD of the seat, and the settle cascade
+  // blends as before. rootY stays 50: the seat-line math is correct.
+  sitBack: { ...base(), rootY: 50, lean: 8, headTilt: 4, lLU: 58, lLL: -22, rLU: 76, rLL: -10, lAU: -24, lAL: -40, rAU: 30, rAL: 26, smile: 0.3, browRaise: 0.2, pelvisTilt: 2, shoulderTilt: -1.5 }, // PHASE-1 re-key: thighs separate so the two legs read as two, not one tangle. F-08/U-05 re-key: rootY 58 → 50 — the hip key now EQUALS the plinth height (46 rig + the 4-unit draw offset), so the hips rest ON the plinth's top edge by construction instead of sinking into the block. U-3 Patch A: knees over the seat edge (58/76), shins planted ahead of it (-22/-10)
   // sitRise: the push-up off the edge — weight driving through the
   // planted feet, hands pressing the card, the body at 60% between
   // sitBack and standing. The rise reads as EFFORT: arms straight,

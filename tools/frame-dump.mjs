@@ -210,7 +210,7 @@ if (flag('sweep')) {
   const v = Number(arg('thumb', 0));
   const out = arg('out', `thumb-v${v}.png`);
   const c = createCanvas(1280, 720);
-  drawThumbnail(c.getContext('2d'), 1280, 720, v);
+  drawThumbnail(c.getContext('2d'), v);   // U-9 fix: the variant is the SECOND arg (the old 4-arg call clamped every variant to the same render)
   fs.writeFileSync(out, c.toBuffer('image/png'));
   console.log(`saved ${out}`);
   if (flag('feed')) {

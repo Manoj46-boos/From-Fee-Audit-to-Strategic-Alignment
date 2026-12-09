@@ -95,6 +95,13 @@ interface State {
    *  fixed furniture, frame edge, text-vs-text) still applies to the host,
    *  the hand rect and the object. Cleared by resetGuard each frame. */
   contactIds: Set<string>;
+  /** U-2 Patch A (Market-Standard Visual Audit — THE DISCLOSURE BELONGS TO
+   *  THE PLATE): the scene's reserved figure zone, in screen-space x. The
+   *  screen-space source line right-aligns INTO this bound so the research
+   *  disclosure never runs under the presenter. Set by scenes during their
+   *  draw (declareSourceBound), read by the director's drawScreenSource
+   *  call, cleared by resetGuard each frame. null = full-width default. */
+  sourceBound: number | null;
   /** P1-2 (report): the director's camera for THIS frame, design-grid space.
    *  When present (16:9 path), content rects are transformed by the exact
    *  camera before comparison — hero camera moves (truck/push/pull) no
@@ -115,6 +122,7 @@ export const collisionGuard: State = {
   violations: [],
   camera: null,
   contactIds: new Set<string>(),
+  sourceBound: null,
 };
 
 /** Reset per-frame state. Call at the top of drawFrame when enabled. */
@@ -129,6 +137,8 @@ export function resetGuard(frame: string): void {
   collisionGuard.violations = [];
   collisionGuard.camera = null;
   collisionGuard.contactIds = new Set<string>();
+  collisionGuard.sourceBound = null;
+  resetSourceBound();
 }
 
 /**
@@ -142,6 +152,29 @@ export function resetGuard(frame: string): void {
 export function declareHostContact(...ids: string[]): void {
   if (!collisionGuard.enabled) return;
   for (const id of ids) collisionGuard.contactIds.add(id);
+}
+
+/**
+ * U-2 Patch A (Market-Standard Visual Audit): the scene RESERVES its
+ * figure zone — the screen-space source line right-aligns INTO this bound
+ * instead of running under the presenter. One frame's scope: the director
+ * reads it right after the scene draw and resetGuard clears it.
+ */
+let frameSourceBound: number | null = null;
+
+export function declareSourceBound(leftX: number | null): void {
+  frameSourceBound = leftX;
+  if (collisionGuard.enabled) collisionGuard.sourceBound = leftX;
+}
+
+/** The frame's declared source bound (null = full-width default). */
+export function declaredSourceBound(): number | null {
+  return frameSourceBound;
+}
+
+/** Reset the module-level bound with the guard's per-frame reset. */
+export function resetSourceBound(): void {
+  frameSourceBound = null;
 }
 
 /** P1-2: publish this frame's camera (design-grid space) so violations are

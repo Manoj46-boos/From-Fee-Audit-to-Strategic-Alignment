@@ -122,8 +122,16 @@ function mp3DurationMs(file) {
   return mp3Pcm(file).length / 48; // 16-bit mono samples @48k → ms
 }
 
+// ── args ── (parsed BEFORE the manifest build: the P-3 gate reads --allow-estimated)
+const args = process.argv.slice(2);
+const argOf = (name, dflt) => {
+  const i = args.indexOf(name);
+  return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : dflt;
+};
+
 const manifest = { lines: {} };
 const voFiles = new Map(); // lineId → mp3 path
+let missing = 0;
 SCRIPT.forEach((chapter, ci) => {
   chapter.beats.forEach((beat, bi) => {
     const style = VO_STYLE[beat.voStyle ?? 'neutral'] ?? VO_STYLE.neutral;
@@ -135,7 +143,18 @@ SCRIPT.forEach((chapter, ci) => {
       const mp3 = path.join(CACHE, `${key}.mp3`);
       const json = path.join(CACHE, `${key}.json`);
       if (!fs.existsSync(mp3) || !fs.existsSync(json)) {
+        missing++;
         console.warn(`MISSING TTS ${ci}-${bi}-${si}`);
+        // P-3 (Market-Standard Visual Audit — THE SILENTLY-WRONG FILM): the
+        // builder used to warn-and-continue; with an empty manifest the
+        // timeline collapsed to pause-only beats and the render produced a
+        // wrong film that still passed to upload. Offline preview renders
+        // (--allow-estimated) fill the gap with the audit's estimated word
+        // timings; every production render fails fast instead.
+        if (args.includes('--allow-estimated')) {
+          const { words, durMs } = estWords(text);
+          manifest.lines[`${ci}-${bi}-${si}`] = { key: `est-${ci}-${bi}-${si}`, durationMs: durMs, words };
+        }
         return;
       }
       const meta = JSON.parse(fs.readFileSync(json, 'utf-8'));
@@ -146,17 +165,47 @@ SCRIPT.forEach((chapter, ci) => {
   });
 });
 
+// P-3 + P-5 (Market-Standard Visual Audit — FAIL FAST, BEFORE FRAME 0):
+// the manifest must be completeness-gated and the final runtime computed
+// BEFORE the ffmpeg spawn — a slower voice or longer prosody must stop the
+// render in seconds, not at hour 2-3 with no fallback.
+let expected = 0;
+SCRIPT.forEach((chapter) => chapter.beats.forEach((beat) => {
+  expected += splitSentences(beat.vo).length;
+}));
+const found = Object.keys(manifest.lines).length;
+if (found < expected && !args.includes('--allow-estimated')) {
+  console.error(`[manifest] ${expected - found}/${expected} voice lines missing - ` +
+    'run scripts/tts-node.mjs first; refusing to render a wrong film');
+  process.exit(3);
+}
+
+// the estimated-word-timing fallback (the audit's 13.8-min clock) — used
+// only by --allow-estimated preview renders and the offline evidence path
+function estWords(text) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out = [];
+  let t = 0;
+  for (const w of words) {
+    const d = Math.min(650, 180 + w.length * 38);
+    out.push({ t: Math.round(t), d: Math.round(d), w });
+    t += d + 45;
+  }
+  return { words: out, durMs: Math.round(t) };
+}
+
 const FPS = 30;
 const tl = buildTimeline(manifest, FPS);
 console.log('chapter cards:', tl.chapterCards.map((c) => c.startMs).join(', '));
 console.log(`timeline: ${(tl.durationMs / 60000).toFixed(2)} min · ${tl.beats.length} beats · ${tl.totalFrames} frames · ${Object.keys(manifest.lines).length} voiced lines`);
+// P-5: the runtime gate, computed BEFORE frame 0 — the 16-minute throw can
+// never fire at render hour 2-3 again.
+if (tl.durationMs > 16 * 60_000) {
+  console.error(`[runtime] projected ${(tl.durationMs / 60000).toFixed(1)} min crosses the 16-min gate - shorten the script before rendering`);
+  process.exit(4);
+}
 
-// ── args ──
-const args = process.argv.slice(2);
-const argOf = (name, dflt) => {
-  const i = args.indexOf(name);
-  return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : dflt;
-};
+// ── args (the canonical parse lives above the manifest builder) ──
 let fromMs = parseInt(argOf('--from', '0'), 10);
 let toMs = parseInt(argOf('--to', '12000'), 10);
 const outArg = argOf('--out', 'clip.mp4');

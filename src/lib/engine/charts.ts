@@ -1819,8 +1819,20 @@ export function sceneTitle(
  * once. Deterministic; registered as screen-space reading text so the
  * guard keeps tracking it.
  */
-export function drawScreenSource(ctx: CanvasRenderingContext2D, source: string | undefined): void {
+export function drawScreenSource(
+  ctx: CanvasRenderingContext2D,
+  source: string | undefined,
+  opts: { maxRight?: number; y?: number } = {}
+): void {
   if (!source) return;
+  // U-2 Patch A (Market-Standard Visual Audit — THE DISCLOSURE BELONGS TO
+  // THE PLATE): the line right-aligns INTO an optional bound so a scene can
+  // reserve its figure zone — the disclosure reads in full, the figure
+  // keeps its silhouette, nothing overlaps. Default stays the full-width
+  // right anchor every other scene already certifies.
+  const y = opts.y ?? 1014;
+  const right = Math.min(opts.maxRight ?? 1810, 1810);
+  const maxW = Math.max(360, right - 200);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   setFont(ctx, 26, 500, FONT_UI);
@@ -1828,8 +1840,8 @@ export function drawScreenSource(ctx: CanvasRenderingContext2D, source: string |
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
   const txt = `Source: ${source}`;
-  const tw = Math.min(ctx.measureText(txt).width, 1660);
-  ctx.fillText(txt, 1810, 1014, 1660);
-  registerText('source-tag', 1810 - tw, 1014 - 26, tw, 34, true);
+  const tw = Math.min(ctx.measureText(txt).width, maxW);
+  ctx.fillText(txt, right, y, maxW);
+  registerText('source-tag', right - tw, y - 26, tw, 34, true);
   ctx.restore();
 }
