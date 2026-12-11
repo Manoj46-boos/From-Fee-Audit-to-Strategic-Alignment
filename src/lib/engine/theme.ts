@@ -21,6 +21,8 @@
 import { settleSquash } from './easing';
 import { declareHostContact, registerRect } from './collision';
 import { drawStageWorld } from './stage';
+// R-7 (market-standard visual audit — UPGRADE C): the fourth chapter tone.
+import { STEEL_TONE } from './upgrade-c';
 
 export interface Palette {
   /** room gradient — the deep slate-navy field (never black: blue-toned) */
@@ -131,6 +133,13 @@ export const TONE = (tone?: string): { main: string; soft: string; vivid?: strin
       return { main: PALETTE.goldDisplay, soft: PALETTE.goldWash, vivid: PALETTE.goldDisplay };
     case 'muted':
       return { main: PALETTE.sage, soft: rgba(PALETTE.sage, 0.14) };
+    // R-7 (market-standard visual audit — THE FOURTH TONE, fixes B-5):
+    // chapters 3 and 4 both ran 'up' (jade) — the film's middle four minutes
+    // read as one continuous green room and the chapter-rhythm signal died.
+    // 'steel' (hue ~200deg, saturation-capped like the others per the S-9
+    // clamp) gives chapter four its own room without breaking the palette law.
+    case 'steel':
+      return { main: STEEL_TONE.main, soft: STEEL_TONE.soft, vivid: STEEL_TONE.vivid };
     default:
       return { main: PALETTE.ink, soft: PALETTE.bgSoft };
   }
@@ -590,7 +599,7 @@ export function scenePlate(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
-  tone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral',
+  tone: 'up' | 'down' | 'gold' | 'neutral' | 'steel' = 'neutral',
   strength = 0.95,
   family: string | null = null,
   opts: { furniture?: boolean } = {}
@@ -599,12 +608,15 @@ export function scenePlate(
     tone === 'up' ? PALETTE.upSoft
     : tone === 'down' ? PALETTE.downSoft
     : tone === 'gold' ? PALETTE.goldWash
+    // R-7: the steel room washes its own family (the S-9 cap holds)
+    : tone === 'steel' ? STEEL_TONE.soft
     : PALETTE.bgSoft;
   // the chapter wash routes through the vivid accents, at dark-room alpha
   const soft = mixHex(
     softBase,
     tone === 'down' ? PALETTE.down
     : tone === 'gold' ? PALETTE.gold
+    : tone === 'steel' ? STEEL_TONE.main
     : PALETTE.up,
     0.22
   );
@@ -713,7 +725,7 @@ export function paintBg(
   W: number,
   H: number,
   t = 0,
-  chapterTone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral'
+  chapterTone: 'up' | 'down' | 'gold' | 'neutral' | 'steel' = 'neutral'
 ): void {
   // base gradient, bled past the camera envelope
   const base = ctx.createLinearGradient(0, -96, 0, H + 96);
@@ -728,6 +740,9 @@ export function paintBg(
     chapterTone === 'up' ? PALETTE.up
     : chapterTone === 'down' ? PALETTE.down
     : chapterTone === 'gold' ? PALETTE.gold
+    // R-7: the steel room — chapter four's own wash, treated exactly like
+    // 'up' (same strength band); the hex values carry the hue difference.
+    : chapterTone === 'steel' ? STEEL_TONE.main
     : PALETTE.sage;
   // per-chapter hue drift so consecutive rooms never read identical
   {
@@ -736,7 +751,10 @@ export function paintBg(
       1: [PALETTE.up, 0.0],
       2: [PALETTE.gold, 0.24],
       // S-9: the audit's ch4 room (1-based) rides the same cap
-      3: [mixHex(PALETTE.up, PALETTE.sage, 0.45), 0.14],
+      // R-7: ch4's room is STEEL now — the drift target moves from the jade
+      // mix to sage so the steel hue stays steel (a whisper of desaturation,
+      // never a green return).
+      3: [PALETTE.sage, 0.12],
       // U6b/D10 (Counsellor fix pack): the pale-gold (ch4) and washed-silver
       // (ch6) rooms washed the navy cards out — the one-dark-mass value law
       // the composition system itself demands. The gold wash caps at 0.10

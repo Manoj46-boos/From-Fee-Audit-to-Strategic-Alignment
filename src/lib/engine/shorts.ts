@@ -141,6 +141,43 @@ export function pickShortMoments(tl: Timeline): ShortSpec[] {
   return list.filter((x): x is ShortSpec => x !== null);
 }
 
+/** R-11 (market-standard visual audit — THE SHORTS FUNNEL FROM THE EXISTING
+ *  RENDERER): the report's three vertical feeders for THIS film — the
+ *  $50,000 cold open, the Wells Fargo case file, the four doors — as
+ *  render-ready ShortSpecs, wired into the publishing loop's upload kit
+ *  (scripts/publish-kit.mjs --render-shorts encodes them 1080x1920 through
+ *  the production ffmpeg path). These scenes have no native 9:16 drawer, so
+ *  drawShortFrame renders its safe inset crop; the feed-gate discipline
+ *  ships a 320px twin of each short's first frame with the kit. */
+export function pickSuiteShorts(tl: Timeline): ShortSpec[] {
+  const beatOf = (key: string) => tl.beats.find((b) => b.beat.scene.sceneKey === key);
+  const out: ShortSpec[] = [];
+  const b50 = beatOf('hook-50k');
+  if (b50) out.push({
+    startMs: b50.startMs, durMs: 11000,
+    title: 'The invoice your statements never show: $50,000 a year',
+    hooks: ['half a point, priced in dollars', 'arithmetic, not a benchmark'],
+    cropX: 0.05, native: 'stats',
+  });
+  // the Wells Fargo case — the film's most persuasive frame set (SEC 2023-159)
+  const bCase = beatOf('c2-case');
+  if (bCase) out.push({
+    startMs: bCase.startMs, durMs: 13000,
+    title: '10,900 accounts. $26.8M overcharged. Settled.',
+    hooks: ['the fee discount never entered the billing system', 'reconcile the charge, not the promise'],
+    cropX: 0.05, native: 'text',
+  });
+  // the payoff — the four-door decision
+  const bDoors = beatOf('c7-doors');
+  if (bDoors) out.push({
+    startMs: bDoors.startMs, durMs: 15000,
+    title: 'Renew, renegotiate, restructure — or replace?',
+    hooks: ['one of four decisions', 'the decision is the film'],
+    cropX: 0.05, native: 'text',
+  });
+  return out;
+}
+
 /** The beat active at an absolute timeline time. */
 function beatAt(tl: Timeline, tMs: number) {
   for (const b of tl.beats) {
@@ -1211,7 +1248,21 @@ export function drawShortFrame(
     // drawers (R7i), and the vertical captions + title band stay full-size,
     // so the small inset type is context, never the reading surface.
     const fw = W;
-    const fh = fw * (1080 / 1920); // 607.5
+    // R-11 ART FIX (panel pass 2): the letterboxed frame's own title row
+    // double-headered the short's title band ("duplicate serif headline").
+    // The clean-frame mode draws the film frame WITHOUT its top 180 design
+    // px (the scene's titleRow + chapter label live there) — the short's
+    // band is the one headline; the film frame shows its data band + sources.
+    const cleanFrame = (opts as { shortCleanFrame?: boolean }).shortCleanFrame === true;
+    // RUBRIC ITERATION (panel pass 3): the film's BOTTOM text rows (the
+    // lesson band, the source line, the caption zone) echoed the short's own
+    // caption/footnote layers inside the letterbox. The clean-frame window is
+    // now the DATA BAND ONLY (source y 180..800): no film title, no film
+    // footnotes — the short's band is the one headline, its caption the one
+    // caption, its channel mark the one footer.
+    const srcY = cleanFrame ? 180 : 0;
+    const srcH = cleanFrame ? 620 : 1080;
+    const fh = fw * (srcH / 1920); // 607.5 at full, ~349 clean
     const fy = 410 + (1080 - fh) / 2;
     // P2-5 (audit Table 4 — "kill letterboxed panels"): the phone panel
     // read the v5 inset-card matte as a letterboxed TV on a phone ("a
@@ -1223,12 +1274,21 @@ export function drawShortFrame(
     ctx.save();
     try { ctx.filter = 'blur(26px)'; } catch { /* older canvas: unblurred fill still full-bleed */ }
     const fhFull = W * (1920 / 1080); // 1920 tall at canvas width
-    ctx.drawImage(offscreen, 0, 0, 1920, 1080, (W - W) / 2, (H - fhFull) / 2, W, fhFull);
+    // R-11 ART (panel final note): the ambient field drew the FULL film
+    // frame — stretched into the 9:16 box it read as a faint offset echo of
+    // every film text row behind the sharp letterbox. In clean-frame mode
+    // the ambient draws from the SAME data band as the letterbox (blurred,
+    // fill-stretched): atmosphere without a second copy of any text layer.
+    if (cleanFrame) {
+      ctx.drawImage(offscreen, 0, srcY, 1920, srcH, 0, (H - W * (srcH / 1920)) / 2, W, W * (srcH / 1920) + 260);
+    } else {
+      ctx.drawImage(offscreen, 0, 0, 1920, 1080, (W - W) / 2, (H - fhFull) / 2, W, fhFull);
+    }
     ctx.filter = 'none';
     ctx.fillStyle = rgba(PALETTE.bgTop, 0.34);
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
-    ctx.drawImage(offscreen, 0, 0, 1920, 1080, 0, fy, fw, fh);
+    ctx.drawImage(offscreen, 0, srcY, 1920, srcH, 0, fy, fw, fh);
   }
 
   // 2b) 100-JUDGE PANEL / PHASE 1 item 4 — THE FACE-FIRST ENTRY, RE-STAGED

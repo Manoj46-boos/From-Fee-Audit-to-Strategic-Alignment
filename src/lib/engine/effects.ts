@@ -578,7 +578,7 @@ export function chapterAccent(
   W: number,
   H: number,
   t: number,
-  tone: 'up' | 'down' | 'gold' | 'neutral'
+  tone: 'up' | 'down' | 'gold' | 'neutral' | 'steel'
 ): void {
   ctx.save();
   const x = Math.min(W - 300, W * 0.84 + Math.sin(t / 7000) * 8

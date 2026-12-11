@@ -70,8 +70,8 @@ export interface Pose {
    *  and every contact-verb scene), and the fist/count set. 'palm'
    *  survives as a call-site alias that the renderer maps to 'point'.
    *  The four-finger splay fan is retired. */
-  lHand?: 'fist' | 'grip' | 'count1' | 'count2' | 'count3' | 'palm' | 'point';
-  rHand?: 'fist' | 'grip' | 'count1' | 'count2' | 'count3' | 'palm' | 'point';
+  lHand?: 'fist' | 'grip' | 'count1' | 'count2' | 'count3' | 'palm' | 'point' | 'thumb';
+  rHand?: 'fist' | 'grip' | 'count1' | 'count2' | 'count3' | 'palm' | 'point' | 'thumb';
   /** 100-JUDGE PANEL / Phase 1 item 3 — TAKE GRAMMAR (report §6 Phase 1):
    * 0..1 blink closure the take() helper drives through its overshoot
    * (closed → opening across the settle). The v2 renderer multiplies it
@@ -169,7 +169,36 @@ export const POSES: Record<string, Pose> = {
   // facepalm: dismay — palm to forehead, head bowed, concerned brows
   facepalm: { ...base(), lean: 4, headTilt: 12, rootY: 2, lAU: -10, lAL: -6, rAU: 78, rAL: 222, browRaise: 0.1, browAngle: 18, smile: 0 },
   // thumbsUp: earned optimism — fist raised beside the head, big smile
-  thumbsUp: { ...base(), lean: -3, headTilt: -4, lAU: -18, lAL: -14, rAU: 85, rAL: 150, browRaise: 0.5, smile: 0.75 },
+  // A-7 (market-standard visual audit): the farewell gesture renders the
+  // dedicated THUMBS-UP glyph (fist mass + one raised thumb capsule) —
+  // the open palm it inherited read as a generic wave on the last frame
+  // the subscriber sees (Sheet D, endScreen crop).
+  thumbsUp: { ...base(), lean: -3, headTilt: -4, lAU: -18, lAL: -14, rAU: 85, rAL: 150, browRaise: 0.5, smile: 0.75, rHand: 'thumb' },
+  // ── R-3 (market-standard visual audit — UPGRADE A): STANCE VARIANCE ──
+  // Three asymmetric rest silhouettes (the anti-mannequin keys). Premium
+  // presenters do not stand in one mark for 20 minutes; each stance reads
+  // differently at 160px: STEP-OUT (wide base, hands low-left), HIP-COCK
+  // (weight on one hip, near arm parked on the hip), HANDS-BEHIND
+  // (presentation pause, chest open, chin level). hostScene blends the
+  // hash-picked stance 45% under the beat's gesture pose (see
+  // stanceVariance below) so consecutive host beats never ship one
+  // silhouette while takes and gestures still own the arms.
+  // RUBRIC ITERATION (panel pass 2): the first key set's leg/lean deltas
+  // blended to a few degrees — invisible at view scale ("one stance, swapped
+  // arms"). The stance-defining channels now carry the intent words at
+  // 160px-legible deltas: STEP-OUT's wide base (legs ±20°), HIP-COCK's real
+  // weight shift (pelvis 20°, easy leg back), HANDS-BEHIND's chest-open
+  // lean. The arm keys stay as the pack wrote them (the gesture still owns
+  // the arms at the 0.45 arm band).
+  stepOut: { ...base(), lean: -6, pelvisTilt: -14, shoulderTilt: 7, headTilt: 2,
+    lLU: -20, lLL: 8, rLU: 24, rLL: -16, lAU: -8, lAL: -6, rAU: 22, rAL: 34,
+    shoulderDrop: 2, smile: 0.25 },
+  hipCock: { ...base(), lean: 7, pelvisTilt: 20, shoulderTilt: -10, headTilt: -3,
+    lLU: -8, lLL: 10, rLU: 18, rLL: -10, lAU: -12, lAL: -18, rAU: 14, rAL: 88, rHand: 'grip',
+    shoulderDrop: 4, smile: 0.2 },
+  handsBehind: { ...base(), lean: -9, pelvisTilt: 10, shoulderTilt: 5, headTilt: 1,
+    lLU: -10, lLL: 3, rLU: 12, rLL: -3, lAU: -34, lAL: 52, rAU: 30, rAL: -48,
+    lHand: 'grip', rHand: 'grip', smile: 0.3, browRaise: 0.1 },
   // ── P1-1 (report): asymmetric hero poses. The v5 pose set is near-mirror
   // symmetric (both arms at matched angles), so every "big" moment read as
   // the same mannequin stance. Three deliberately ASYMMETRIC hero poses —
@@ -294,6 +323,24 @@ export const POSES: Record<string, Pose> = {
   // GRIP glyph (closed contact).
   crossed: { ...base(), lean: 2, headTilt: 4, lAU: -55, lAL: 118, rAU: 55, rAL: -80, lLU: -6, rLU: 8, rLL: 4, browAngle: 12, smile: 0.06, browRaise: 0.14, pelvisTilt: -2, shoulderDrop: 4, lHand: 'grip', rHand: 'grip' },
 };
+
+// ── R-3 (market-standard visual audit — UPGRADE A): STANCE VARIANCE ─────────
+// The audit measured runs of 5-6 consecutive character-led stagings shipping
+// one silhouette ("host beat = nothing new" — the top drop-off driver between
+// hooks); the anchor-rotation lint detects them but nothing acts. This
+// deterministic rotation gives hostScene a stable stance identity per beat so
+// two consecutive host beats never ship the same silhouette: hash → one of
+// the three stances, blended 45% with the beat's own gesture pose (the
+// gesture still owns the arms mid-sentence).
+export const STANCE_KEYS = ['stepOut', 'hipCock', 'handsBehind'] as const;
+export type StanceKey = typeof STANCE_KEYS[number];
+
+export function stanceVariance(beatKey: string): StanceKey {
+  const h = hash01(
+    String(beatKey).split('').reduce((a, c) => a + c.charCodeAt(0) * 7.13, 11)
+  );
+  return STANCE_KEYS[Math.floor(h * 3) % 3];
+}
 
 export function blendPose(a: Pose, b: Pose, t: number): Pose {
   const o = {} as Pose;

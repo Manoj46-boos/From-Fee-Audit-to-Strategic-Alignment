@@ -18,6 +18,10 @@ import { Stickman, POSES, blendPose, walkIn } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { hostScaleRig, FIGURE_SCALE, registerFigure } from './scale-law';
 import { microPulse, pulseItem } from './micropulse';
+// R-4/R-5/B-6/A-6 (market-standard visual audit — UPGRADE B): the hold-event
+// scheduler, narrated-row tracking, entrance-fill law, entrance rotation and
+// the cameo walk plan. See upgrade-b.ts.
+import { holdEvent, narratedRow, fillLeadAlpha, entranceMove, cameoWalkPlan } from './upgrade-b';
 import { resolveProp, notePropDraw } from './scene-props';
 
 type Tone = 'up' | 'down' | 'gold' | 'neutral';
@@ -36,7 +40,8 @@ const SUITE_STAGE = 1080 * 0.64 + 8;
 function auditBg(g: SceneCtx, opts: { strength?: number; bokeh?: number } = {}): void {
   const { strength = 0.9, bokeh = 0.6 } = opts;
   paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone);
-  scenePlate(g.ctx, g.W, g.H, (g.chapterTone ?? 'neutral') as Tone, strength, chapterFamily(g.chapterIdx), { furniture: false });
+  // R-7: the tone passes through uncast — 'steel' must reach the room plate
+  scenePlate(g.ctx, g.W, g.H, g.chapterTone ?? 'neutral', strength, chapterFamily(g.chapterIdx), { furniture: false });
   if (bokeh > 0) bokehField(g.ctx, g.W, g.H, g.t, { intensity: bokeh, seed: 9 });
 }
 
@@ -188,15 +193,25 @@ function auditHost(
   subjectHalo(ctx, x, groundY - 240 * (rig / 2.6), 400, 0.8, opts.dataRect ? { ...opts.dataRect, groundY } : undefined);
   // the walk-in — the presenter arrives ONCE per scene (scene clock), then
   // holds his contact verb; during the walk the pose rides the stride
+  // A-6 (market-standard visual audit — ONE READABLE ARRIVAL): the shipped
+  // 950ms slide from just off the mark ran SIMULTANEOUSLY with the card
+  // slide-up and the entry whip-truck — three small motions at every cut,
+  // the template tell. The cameo now walks the host's verified
+  // trapezoid-profile walk from off-frame, STARTING AS THE CARD LANDS
+  // (walkStart 430ms): the cut reads card → person walks in → points.
   let drawX = x;
   let walkPhase: number | undefined;
   let drawn = pose;
-  const walkMs = 950;
-  if (g.sceneT < walkMs) {
-    const w = walkIn(g.sceneT, x + 190, x, walkMs, pose, rig, 9);
-    drawX = w.x;
-    drawn = w.pose;
-    if (w.walking) walkPhase = w.phase;
+  {
+    const plan = cameoWalkPlan(g, x);
+    if (plan.waiting) {
+      drawX = plan.fromX;            // off-frame until the card lands
+    } else if (plan.active) {
+      const w = walkIn(plan.localT, plan.fromX, x, plan.walkMs, pose, rig, 9);
+      drawX = w.x;
+      drawn = w.pose;
+      if (w.walking) walkPhase = w.phase;
+    }
   }
   drawStickmanV2(ctx, drawX, groundY, rig, g.t, {
     pose: drawn,
@@ -243,7 +258,7 @@ export function pickPointPose(figX: number, groundY: number, scale: number,
 
 export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     scale: number, target: { x: number; y: number; w?: number; h?: number; anchor?: { x: number; y: number } } | null,
-    opts: { present?: boolean } = {}): void {
+    opts: { present?: boolean; emotion?: { key: string; amp: number } } = {}): void {
   // U-6 (Market-Standard Visual Audit): target may be null — the
   // silhouette-only register for the punch-line plates (present, no
   // contact): the face stays in frame without aiming at anything.
@@ -261,9 +276,20 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     wordTimes: g.wordTimes, words: g.wordTexts,
   });
   const rP = reactionAt(String(g.s.sceneKey ?? ''), g.t, g.d);
+  // R-9 (market-standard visual audit — REACTION COVERAGE, fixes A-5/B-8):
+  // the F15 emotion mechanism joins the cameo — the reaction window blends
+  // a shipped emotion key on the face (the pack points shock at the Wells
+  // Fargo case file and the red-flag pattern).
+  let posed = pose;
+  if (opts.emotion && POSES[opts.emotion.key]) {
+    posed = blendPose(posed, POSES[opts.emotion.key], clamp01(opts.emotion.amp));
+  } else if (rP > 0.05) {
+    const ek = String((g.s as { emotion?: string }).emotion ?? 'shock');
+    if (POSES[ek]) posed = blendPose(posed, POSES[ek], clamp01(rP * 0.85));
+  }
   subjectHalo(ctxOf(g), x, groundY - 240 * (scale / 2.6), 380, 0.7);
   drawStickmanV2(ctxOf(g), x, groundY, scale, g.t, {
-    pose,
+    pose: posed,
     look: (target ? target.x : aim.x) >= x ? 0.8 : -0.8,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
     wordTexts: g.wordTexts,
@@ -452,6 +478,13 @@ export function costStack(g: SceneCtx): void {
   // law at the certified camera worst case (design end ≤ 700).
   const rowH = Math.min(74, (H * 0.40) / Math.max(1, layers.length));
   const y0 = H * 0.235;
+  // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER, fixes
+  // B-1): the 28.1s two-beat c2-stack run was the film's second-longest
+  // single-framing family with only the note card as novelty. One clock
+  // now fires a row-level event every 5.2s on the stack.
+  const stackEv = holdEvent(String(s.sceneKey ?? 'stack'), g.sceneT, layers.length);
+  // B-6: the run's container rides the per-sceneKey entrance rotation.
+  const stackEnt = entranceMove(String(s.sceneKey ?? 'stack'), g.sceneT, 620, 44);
   layers.forEach((l, i) => {
     let a: number;
     if (i < prevLayers) {
@@ -461,8 +494,36 @@ export function costStack(g: SceneCtx): void {
       a = sentIdx > slot ? 1 : sentIdx === slot ? easeOutCubic(clamp01((g.sentenceT ?? 0) / 500)) : 0;
     }
     const tone: Tone = l.tone ?? (i === layers.length - 1 ? 'gold' : 'neutral');
-    ledgerRow(g, x, y0 + i * (rowH + 12), w, rowH, l.label, String(i + 1).padStart(2, '0'), tone, a, { sub: l.sub });
+    ledgerRow(g, x, stackEnt.dy + y0 + i * (rowH + 12), w, rowH, l.label, String(i + 1).padStart(2, '0'), tone, a, { sub: l.sub });
   });
+  // R-4: the scheduler's row event — a gold wash or a rule sweep, a REAL
+  // row state the eye parses.
+  if (stackEv && stackEv.kind === 'rowHighlight') {
+    const ey = stackEnt.dy + y0 + stackEv.row * (rowH + 12);
+    ctx.save();
+    ctx.globalAlpha = stackEv.p * 0.5;
+    ctx.fillStyle = rgba(PALETTE.gold, 0.18);
+    roundRect(ctx, x - 10, ey - 6, w + 20, rowH + 12, 10);
+    ctx.fill();
+    ctx.restore();
+  } else if (stackEv && stackEv.kind === 'ruleSweep') {
+    const ey = stackEnt.dy + y0 + stackEv.row * (rowH + 12);
+    ctx.save();
+    ctx.globalAlpha = stackEv.p * 0.5;
+    ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+    roundRect(ctx, x - 10, ey - 6, w + 20, rowH + 12, 10);
+    ctx.fill();
+    ctx.restore();
+    goldRule(ctx, x, ey + rowH + 3, w * easeOutCubic(stackEv.p), stackEv.p, { h: 3 });
+  } else if (stackEv && stackEv.kind === 'numeralGlint') {
+    const ey = stackEnt.dy + y0 + stackEv.row * (rowH + 12);
+    ctx.save();
+    ctx.globalAlpha = stackEv.p * 0.5;
+    ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+    roundRect(ctx, x - 10, ey - 6, w + 20, rowH + 12, 10);
+    ctx.fill();
+    ctx.restore();
+  }
   const stackH = layers.length * (rowH + 12);
   registerHeroObject(String(s.sceneKey ?? 'stack'), 'cost-stack', w, stackH, W, H);
   const rowsRect = { x, y: y0, w, h: stackH };
@@ -932,13 +993,23 @@ export function checklistPlate(g: SceneCtx): void {
   // U2: rows clamp for the caption band (six-item beats must clear too).
   const y0 = H * 0.235;
   const rowH = Math.min(68, (H * 0.36) / Math.max(1, items.length));
+  // R-4b (market-standard visual audit — NARRATED-ROW TRACKING): the rows
+  // follow the narration — the sentence the VO is on highlights its row
+  // (the fourDoors mechanism, generalized), so the checklist plate reads
+  // as a guided tour instead of a static list, and the repeated c6
+  // checklist (post-R-12 one merged beat) walks its five items with the VO.
+  const activeRow = items.length > 2 ? narratedRow(g, items.length) : -1;
+  // B-6 (market-standard visual audit — THE ENTRANCE ROTATION): the plate's
+  // container moves on the per-sceneKey rotation (rise / rule-first /
+  // drop-settle) instead of the one slide-up every data scene shipped.
+  const ent = entranceMove(String(s.sceneKey ?? 'check'), g.t, 620, 44);
   items.forEach((it, i) => {
     const a = easeOutCubic(clamp01((g.t - 320 - i * 280) / 480));
     if (a <= 0) return;
     const y = y0 + i * (rowH + 10);
     ctx.save();
-    ctx.globalAlpha = a;
-    ctx.translate(0, (1 - a) * 18);
+    ctx.globalAlpha = a * (ent.style === 1 ? ent.a : 1);
+    ctx.translate(0, ((1 - a) * 18) * (ent.style === 1 ? 0 : 1) + ent.dy);
     // the check box draws its tick
     ctx.strokeStyle = PALETTE.gold;
     ctx.lineWidth = 3;
@@ -958,33 +1029,63 @@ export function checklistPlate(g: SceneCtx): void {
     ctx.restore();
     registerRect(`check-${i}`, x, y, w, rowH);
   });
-  // U3d (Counsellor fix pack): the checklist held its build and then sat
-  // still — the micro-pulse re-glints one checkbox tick per ~6s so the
-  // plate keeps the 5–7s visible-event cadence the retention bar asks for.
-  if (items.length && g.t > 2400) {
-    const p = microPulse(String(s.sceneKey ?? 'check'), g.t);
-    if (p > 0) {
-      const it = pulseItem(String(s.sceneKey ?? 'check'), g.t, 6000, items.length);
-      const gy = y0 + it * (rowH + 10) + rowH / 2;
+  // R-4b: the narrated row's persistent highlight — the eye parses a real
+  // row state, and the presenter's point rides it (re-aimed below).
+  if (activeRow >= 0) {
+    const hy2 = y0 + activeRow * (rowH + 10);
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = rgba(PALETTE.gold, 0.26);
+    roundRect(ctx, x - 8, hy2 - 5, w + 16, rowH + 10, 10);
+    ctx.fill();
+    ctx.restore();
+  }
+  // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER, fixes
+  // B-1): the shipped microPulse glint re-struck a 3px underline — an event
+  // the eye did not parse on the 26.7s conviction hold. One scheduler now
+  // fires a REAL row-level event every 5.2s: a gold row highlight or a rule
+  // sweep on a hashed row. (The narrated-row highlight above carries the
+  // narration; this clock carries the hold.)
+  if (items.length) {
+    const ev = holdEvent(String(s.sceneKey ?? 'check'), g.sceneT, items.length);
+    if (ev && ev.kind === 'rowHighlight') {
+      const hy2 = y0 + ev.row * (rowH + 10);
       ctx.save();
-      ctx.globalAlpha = p * 0.95;
-      ctx.strokeStyle = PALETTE.gold;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x + 9, gy);
-      ctx.lineTo(x + 17, gy + 9);
-      ctx.lineTo(x + 30, gy - 10);
-      ctx.stroke();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);   // champagne row wash (the eye parses gold on navy)
+      roundRect(ctx, x - 10, hy2 - 6, w + 20, rowH + 12, 10);
+      ctx.fill();
       ctx.restore();
-      goldRule(ctx, x + 52, gy + 26, Math.min(220, w - 80), p, { h: 3 });
+    } else if (ev && ev.kind === 'ruleSweep') {
+      // RUBRIC ITERATION (panel pass 1): a 3px hairline alone did not parse —
+      // the sweep rides a row wash so every scheduler slot reads at a glance.
+      const hy2 = y0 + ev.row * (rowH + 10);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+      roundRect(ctx, x - 10, hy2 - 6, w + 20, rowH + 12, 10);
+      ctx.fill();
+      ctx.restore();
+      goldRule(ctx, x, hy2 + rowH + 3, w * easeOutCubic(ev.p), ev.p, { h: 3 });
+    } else if (ev && ev.kind === 'numeralGlint') {
+      const hy2 = y0 + ev.row * (rowH + 10);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+      roundRect(ctx, x - 10, hy2 - 6, w + 20, rowH + 12, 10);
+      ctx.fill();
+      ctx.restore();
     }
   }
   registerHeroObject(String(s.sceneKey ?? 'check'), 'checklist', w, items.length * (rowH + 10), W, H);
   // S2: the presenter's fingertip parks on the checklist's clearance band
+  // R-4b: the point rides the NARRATED row (the aim follows the VO over the
+  // pointBlend spring — the fourDoors aim mechanism, generalized).
   const checkRect = { x, y: y0, w, h: items.length * (rowH + 10) };
+  const aimRowY = activeRow >= 0 ? y0 + activeRow * (rowH + 10) + rowH / 2 : y0 + checkRect.h / 2;
   auditHost(g, x + w + 200, 'pointR', SUITE_STAGE, FIGURE_SCALE.cameo, {
     look: -0.8,
-    pointAt: { ...checkRect, hand: 'point', strength: 1 },
+    pointAt: { x: checkRect.x, y: aimRowY - rowH / 2, w: checkRect.w, h: rowH, hand: 'point', strength: 1 },
     dataRect: checkRect,
   });
 }
@@ -1298,13 +1399,36 @@ export function waterfall(g: SceneCtx): void {
     ledgerRow(g, x, y0 + i * (rowH + 10), w, rowH, f.label, `${i + 1}`, f.tone ?? 'neutral', a);
   });
   registerHeroObject(String(s.sceneKey ?? 'wf'), 'waterfall', w, fees.length * (rowH + 10), W, H);
-  // U3d (Counsellor fix pack): the fee rows landed once and held — the
-  // micro-pulse re-underscores one row per ~6s (the ledger stays alive).
-  if (fees.length && g.t > 2400) {
-    const p = microPulse(String(s.sceneKey ?? 'wf'), g.t);
-    if (p > 0) {
-      const it = pulseItem(String(s.sceneKey ?? 'wf'), g.t, 6000, fees.length);
-      goldRule(ctx, x, y0 + it * (rowH + 10) + rowH + 1, w, p, { h: 3 });
+  // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER): the
+  // micro-pulse underline retires; one scheduler fires a REAL row-level
+  // event every 5.2s (a gold wash or a rule sweep the eye parses).
+  {
+    const ev = holdEvent(String(s.sceneKey ?? 'wf'), g.sceneT, fees.length);
+    if (ev && ev.kind === 'rowHighlight') {
+      const wy = y0 + ev.row * (rowH + 10);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);   // champagne row wash (the eye parses gold on navy)
+      roundRect(ctx, x - 10, wy - 6, w + 20, rowH + 12, 10);
+      ctx.fill();
+      ctx.restore();
+    } else if (ev && ev.kind === 'ruleSweep') {
+      const wy = y0 + ev.row * (rowH + 10);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+      roundRect(ctx, x - 10, wy - 6, w + 20, rowH + 12, 10);
+      ctx.fill();
+      ctx.restore();
+      goldRule(ctx, x, wy + rowH + 1, w * easeOutCubic(ev.p), ev.p, { h: 3 });
+    } else if (ev && ev.kind === 'numeralGlint') {
+      const wy = y0 + ev.row * (rowH + 10);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+      roundRect(ctx, x - 10, wy - 6, w + 20, rowH + 12, 10);
+      ctx.fill();
+      ctx.restore();
     }
   }
   // the terms column — lock-ups, gates, suspensions
@@ -1519,6 +1643,14 @@ export function attributionBars(g: SceneCtx): void {
     registerRect(`attr-${i}`, x, y, w, rowH);
   });
   registerHeroObject(String(s.sceneKey ?? 'attr'), 'attribution', w, bars.length * (rowH + 10), W, H);
+  // R-8 (market-standard visual audit — TOTAL FIGURE COVERAGE, fixes B-4):
+  // the attribution room shipped figure-free (16.3s). The certified cameo
+  // joins at the rows' right edge; the anchor rides the FEES bar — the
+  // narration's punchline row (the S2/U-2 Patch B anchor law).
+  presenterCameo(
+    g, x + w + 215, SUITE_STAGE, FIGURE_SCALE.cameo,
+    { x, y: y0, w, h: bars.length * (rowH + 10), anchor: { x: x + w * (12 / 100) + 40, y: y0 + 3 * (rowH + 10) + 30 } },
+  );
   // U3d: one bar re-underline per ~6s (the attribution beat held still).
   if (bars.length && g.t > 2400) {
     const p = microPulse(String(s.sceneKey ?? 'attr'), g.t);
@@ -1977,25 +2109,41 @@ export function redFlags(g: SceneCtx): void {
   });
   registerHeroObject(String(s.sceneKey ?? 'flags'), 'red-flags', w, flags.length * (rowH + 8), W, H);
   // U-03: the red-flag pattern gets its guide — cameo beside the rows
+  // R-9: the stakes beat's reaction window blends the shipped shock key on
+  // the cameo's face (the pack's A-5/B-8 coverage), carried by the scene's
+  // own reactionAt() clock.
   presenterCameo(g, x + w + 195, SUITE_STAGE, FIGURE_SCALE.cameo, { x, y: y0, w, h: flags.length * (rowH + 8) });
-  // U3d: the garnet pennant re-glints one flag per ~6s (the pattern beat
-  // held still after its build).
-  if (flags.length && g.t > 2400) {
-    const p = microPulse(String(s.sceneKey ?? 'flags'), g.t);
-    if (p > 0) {
-      const it = pulseItem(String(s.sceneKey ?? 'flags'), g.t, 6000, flags.length);
-      const fy2 = y0 + it * (rowH + 8);
+  // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER): the
+  // pennant re-glint (a 3px underline) is retired; one scheduler fires a
+  // REAL row-level event every 5.2s — a garnet-to-gold row wash or a rule
+  // sweep the eye parses on the conviction hold.
+  {
+    const ev = holdEvent(String(s.sceneKey ?? 'flags'), g.sceneT, flags.length);
+    if (ev && ev.kind === 'rowHighlight') {
+      const fy2 = y0 + ev.row * (rowH + 8);
       ctx.save();
-      ctx.globalAlpha = p * 0.9;
-      ctx.fillStyle = rgba(PALETTE.downVivid, 0.95);
-      ctx.beginPath();
-      ctx.moveTo(x + 22, fy2 + 14);
-      ctx.lineTo(x + 44, fy2 + 22);
-      ctx.lineTo(x + 22, fy2 + 30);
-      ctx.closePath();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);   // champagne row wash (the eye parses gold on navy)
+      roundRect(ctx, x - 10, fy2 - 5, w + 20, rowH + 10, 10);
       ctx.fill();
       ctx.restore();
-      goldRule(ctx, x + 52, fy2 + rowH + 1, Math.min(240, w - 80), p, { h: 3 });
+    } else if (ev && ev.kind === 'ruleSweep') {
+      const fy2 = y0 + ev.row * (rowH + 8);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+      roundRect(ctx, x - 10, fy2 - 5, w + 20, rowH + 10, 10);
+      ctx.fill();
+      ctx.restore();
+      goldRule(ctx, x + 52, fy2 + rowH + 1, Math.min(240, w - 80) * easeOutCubic(ev.p), ev.p, { h: 3 });
+    } else if (ev && ev.kind === 'numeralGlint') {
+      const fy2 = y0 + ev.row * (rowH + 8);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+      roundRect(ctx, x - 10, fy2 - 5, w + 20, rowH + 10, 10);
+      ctx.fill();
+      ctx.restore();
     }
   }
   const note = s.note as string | undefined;
@@ -2128,13 +2276,38 @@ export function renewalBrief(g: SceneCtx): void {
     registerRect(`brief-${i}`, cx, cy, cw, chh);
   });
   // U3d: one brief row re-underline per ~6s (the six-card page held still).
-  if (items.length && g.t > 2400) {
-    const p = microPulse(String(s.sceneKey ?? 'brief'), g.t);
-    if (p > 0) {
-      const it = pulseItem(String(s.sceneKey ?? 'brief'), g.t, 6000, items.length);
-      const cx = 130 + (it % cols) * (cw + 24);
-      const cy = H * 0.245 + Math.floor(it / cols) * (chh + 20);
-      goldRule(ctx, cx, cy + chh + 2, cw, p, { h: 3 });
+  // R-4 (market-standard visual audit): the underline retires for the
+  // hold-event scheduler — a REAL card-level event every 5.2s.
+  {
+    const ev = holdEvent(String(s.sceneKey ?? 'brief'), g.sceneT, items.length);
+    if (ev && ev.kind === 'rowHighlight') {
+      const bx = 130 + (ev.row % cols) * (cw + 24);
+      const by = H * 0.215 + Math.floor(ev.row / cols) * (chh + 20);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);   // champagne row wash (the eye parses gold on navy)
+      roundRect(ctx, bx - 10, by - 8, cw + 20, chh + 16, 14);
+      ctx.fill();
+      ctx.restore();
+    } else if (ev && ev.kind === 'ruleSweep') {
+      const bx = 130 + (ev.row % cols) * (cw + 24);
+      const by = H * 0.215 + Math.floor(ev.row / cols) * (chh + 20);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+      roundRect(ctx, bx - 10, by - 8, cw + 20, chh + 16, 14);
+      ctx.fill();
+      ctx.restore();
+      goldRule(ctx, bx, by + chh + 2, cw * easeOutCubic(ev.p), ev.p, { h: 3 });
+    } else if (ev && ev.kind === 'numeralGlint') {
+      const bx = 130 + (ev.row % cols) * (cw + 24);
+      const by = H * 0.215 + Math.floor(ev.row / cols) * (chh + 20);
+      ctx.save();
+      ctx.globalAlpha = ev.p * 0.5;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+      roundRect(ctx, bx - 10, by - 8, cw + 20, chh + 16, 14);
+      ctx.fill();
+      ctx.restore();
     }
   }
   registerHeroObject(String(s.sceneKey ?? 'brief'), 'renewal-brief', W * 0.56, Math.ceil(items.length / cols) * (chh + 20), W, H);
@@ -2190,6 +2363,15 @@ export function fourDoors(g: SceneCtx): void {
     const active = i === activeIdx;
     const lift = active ? -10 * easeOutCubic(clamp01(g.beatT / 700)) : 0;
     const dim = activeIdx === -1 ? 1 : active ? 1 : 0.55;
+    // R-5 (market-standard visual audit — ENTRANCE-FILL DISCIPLINE, fixes
+    // B-2): the payoff's door panels were visible as EMPTY navy cards for
+    // ~1.2s before their labels read — the 'loading' tell on the film's
+    // most screenshot-able beat. The label/rule/because text now lands on
+    // the fillLeadAlpha law — textAlpha ≥ cardAlpha + 0.18 from 120ms — so
+    // a door panel is never visible without its content (C3's
+    // content-leads-container guarantee; the text still renders above the
+    // card body so the z-order is unchanged).
+    const ta = fillLeadAlpha(g.t, a);
     ctx.save();
     ctx.globalAlpha = a * dim;
     ctx.translate(0, (1 - a) * 28 + lift);
@@ -2200,13 +2382,14 @@ export function fourDoors(g: SceneCtx): void {
     ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.85);
     roundRect(ctx, dx, dy, dw, 7, 3);
     ctx.fill();
+    ctx.globalAlpha = ta * dim;
     setFont(ctx, 44, 800, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'center';
     wrapText(ctx, d.label, dw - 40, 44, 800).slice(0, 2).forEach((ln, li) => {
       ctx.fillText(ln, dx + dw / 2, dy + 96 + li * 48);
     });
-    goldRule(ctx, dx + dw / 2 - 60, dy + 152, 120, a, { h: 3 });
+    goldRule(ctx, dx + dw / 2 - 60, dy + 152, 120, ta, { h: 3 });
     if (active) {
       // the narrated door's rule sweeps in the door's own tone
       goldRule(ctx, dx, dy + dh + 12, dw, clamp01(g.beatT / 900), { h: 4, color: tn.vivid ?? tn.main });

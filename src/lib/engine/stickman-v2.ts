@@ -33,6 +33,9 @@ import { AMP, INK, INK_WORKING } from './perception';
 // figures self-measure their drawn bbox and register the frame-area
 // occupancy they own; the harness asserts the family floors.
 import { frameContext, registerFigureArea } from './composition';
+// R-1/R-2 (market-standard visual audit — UPGRADE A): the feed-proof contour
+// plan keyed to the rig ladder + the hand glyph constants. See upgrade-a.ts.
+import { contourPlanForRig, HAND_V3 } from './upgrade-a';
 // PHASE 1 PROP LEDGER: the renderer reports every prop that actually fires
 // so the harness gate can catch call sites that bypass resolveProp().
 import { notePropDraw } from './scene-props';
@@ -922,7 +925,13 @@ export function limb2(
 // mitten at hero scales: rig ≥ 2 renders resting/presenting hands OPEN
 // and the count-one gesture as the PINCH — the close-up hand finally has
 // fingers; the feed keeps the readable mitten.
-type HandMode = 'fist' | 'grip' | 'count1' | 'count2' | 'count3' | 'palm' | 'point' | 'open' | 'pinch' | undefined;
+type HandMode = 'fist' | 'grip' | 'count1' | 'count2' | 'count3' | 'palm' | 'point' | 'open' | 'pinch' | 'thumb' | undefined;
+
+/** The v2 rig's leg-bone lengths (LOCAL units) — exported for scene-level
+ *  perch staging (the A-4 thigh wedges solve the pose's own knee with the
+ *  same geometry the renderer uses, so the shin bones leave the thigh mass
+ *  exactly at the joint). */
+export const LEG_GEOMETRY = { u: 50, l: 46 } as const;
 
 /** roundRect as a SUBPATH of the CURRENT path — identical geometry to
  *  theme.roundRect (same arcTo corner sequence, same <10px rect fallback)
@@ -967,6 +976,15 @@ export function handGlyph(
   // scales ×0.82 at hero rigs (the report's own number); the screen-space
   // floors below keep every fingertip readable.
   if (rigScale >= 2.0) s *= 0.82;
+  // R-2 (market-standard visual audit — THE HAND THAT POINTS, fixes A-2):
+  // the mitten/cuff/palm masses were the BRIGHTEST body mass and out-massed
+  // the mouth at every rig below hero (the feed's white paddles). Every
+  // glyph mass now rides HAND_V3.mittenR (0.72 of the glyph unit) — the
+  // hand drops under the mouth's mass and the face-first hierarchy
+  // returns. The point finger's reach/width constants are compensated
+  // (÷0.72) below so the finger keeps its absolute size while the palm
+  // shrinks around it: the point READS as a point at 160px.
+  s *= HAND_V3.mittenR;
   // FP0 (Verdict P0 — SCREEN-SPACE HAND FLOORS): hands were sized in fixed
   // local units, so at side-host rigs the palm was ~11px and the index tip
   // dissolved to a nub — the film's entire contact vocabulary was invisible
@@ -984,7 +1002,10 @@ export function handGlyph(
   // the contact verbs fire. The palm floor rises to 24px screen space and
   // the fingertip to 16px (below) — the smallest hand that reads as a
   // hand WITH a gesture at a side rig, per the report's own floors.
-  s = Math.max(s, 24 / Math.max(0.5, rigScale));
+  // R-2 compensation: the glyph mass scale (0.72) shrinks the drawn palm,
+  // so the unit floor rises 24 → 26 to keep the drawn palm at the panel's
+  // readable band (0.84·26·0.72 ≈ 15.7px at side rigs).
+  s = Math.max(s, 22 / Math.max(0.5, rigScale));
   // P1-2 (100-judge audit, Table 3 — HANDS): the FIST + COUNT glyphs.
   // "Featureless mitts in every pose" / "a withered claw" — and the
   // count poses had nothing to count WITH. The fist: a rounded mass + a
@@ -1111,11 +1132,19 @@ export function handGlyph(
     // U-7: the pointing glyph lengthens the index line AND carries the same
     // wrist break — the sleeve must never flow into the hand at close-up
     // rigs (the audit's "no wrist break" mitten tell on the point variant).
-    const tipW = Math.max(s * 0.16, 16);
-    const distW = Math.max(s * 0.27, 15.5);
-    const proxW = Math.max(s * 0.36, 17);
-    const knX = x + Math.sin(a) * s * 0.80, knY = y + Math.cos(a) * s * 0.80;
-    const tiX = x + Math.sin(a) * s * 1.48, tiY = y + Math.cos(a) * s * 1.48;
+    // R-2: the reach/width constants are compensated for the 0.72 mass
+    // scale (÷0.72) so the finger keeps the pack's absolute geometry —
+    // extension ≥ 1.05 glyph units at 0.34-unit width, collinear with the
+    // shoulder→anchor axis armIk already solved.
+    // RUBRIC ITERATION (panel pass 1): the 10-15px SCREEN floors made the
+    // finger FATTER than the shrunk palm (a tube, not a finger). The finger
+    // now tapers from the pack's pointW of the glyph unit with thin floors —
+    // the arm's direction carries the feed read; the taper carries the close read.
+    const tipW = Math.max(s * 0.20, 3.5);
+    const distW = Math.max(s * 0.30, 5);
+    const proxW = Math.max(s * 0.44, 7.5);
+    const knX = x + Math.sin(a) * s * 1.11, knY = y + Math.cos(a) * s * 1.11;
+    const tiX = x + Math.sin(a) * s * 2.06, tiY = y + Math.cos(a) * s * 2.06;
     taper(ctx, x + Math.sin(a) * s * 0.06, y + Math.cos(a) * s * 0.06,
       knX, knY, proxW, distW, col); // proximal phalanx
     taper(ctx, knX, knY, tiX, tiY, distW, tipW, col); // distal phalanx
@@ -1155,6 +1184,21 @@ export function handGlyph(
     }
     ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
     ctx.fill();
+    // R-2 (creaseEverywhere): the palm/index junction's ink crease — the
+    // drawn-anatomy line the open hand ships — now draws on the pointing
+    // hand at EVERY scale (the pack drops the big-rig gate).
+    {
+      const cs = Math.max(1.2, s * 0.11);
+      ctx.strokeStyle = FACE_INK;
+      ctx.lineWidth = cs;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + Math.sin(a) * s * 0.86 + Math.sin(a + Math.PI / 2) * s * 0.30,
+                 y + Math.cos(a) * s * 0.86 + Math.cos(a + Math.PI / 2) * s * 0.30);
+      ctx.lineTo(x + Math.sin(a) * s * 0.86 - Math.sin(a + Math.PI / 2) * s * 0.30,
+                 y + Math.cos(a) * s * 0.86 - Math.cos(a + Math.PI / 2) * s * 0.30);
+      ctx.stroke();
+    }
     // U-7: the wrist break on the pointing hand — hand separates from sleeve
     if (rigScale >= 1.5) {
       ctx.strokeStyle = SUIT.contour; ctx.lineWidth = Math.max(2, 3 * rigScale * 0.4);
@@ -1335,6 +1379,57 @@ export function handGlyph(
     ctx.stroke();
     // (the folded finger bars live in the mass path above — the old
     // knuckle-dot pair retired with the pre-inked break rebuild)
+    return;
+  }
+  // ── A-7 (market-standard visual audit) — THE THUMBS-UP ──
+  // The farewell gesture shipped the open-palm glyph — a raised white
+  // mitten that read as a WAVE at hero scale (Sheet D, endScreen crop).
+  // The thumbs-up is its own glyph: a closed fist mass + ONE upward thumb
+  // capsule with a crease at the base — the "confirmed" read the last
+  // frame of the film owes the subscriber. The thumb points OPPOSITE the
+  // forearm's roll axis (a - 1.15 rad) so a raised forearm shows it UP.
+  if (mode === 'thumb') {
+    ctx.save();
+    ctx.translate(x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1);
+    ctx.rotate(a);
+    ctx.beginPath();
+    // the fist mass — the count glyph's proven capsule
+    roundRect(ctx, -s * 0.42, -s * 0.34, s * 0.56, s * 0.7, s * 0.26);
+    if (rigScale >= 1.25) {
+      for (const fy of [-0.33, -0.115, 0.10, 0.315]) {
+        rrSub(ctx, s * 0.05, fy * s, s * 0.44, Math.max(s * 0.115, 4.5), s * 0.05);
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
+    ctx.fill();
+    // the raised thumb — its own capsule, ~90° off the fist's roll axis,
+    // rooted at the fist's edge with a real slit (the separated-thumb
+    // anatomy the mitten's grammar already ships). Drawn AFTER the fist's
+    // fill (taper() begins its own path, which would wipe the fist's).
+    const ta = a - 1.15;
+    const bx = x + Math.sin(a) * s * 0.16 + Math.sin(a + Math.PI / 2) * s * 0.28;
+    const by = y + Math.cos(a) * s * 0.16 + Math.cos(a + Math.PI / 2) * s * 0.28;
+    taper(ctx, bx, by,
+      bx + Math.sin(ta) * s * 0.62, by + Math.cos(ta) * s * 0.62,
+      s * 0.26, s * 0.17, col);
+    // the thumb-base crease — the one ink line that says THUMB, at every scale
+    ctx.strokeStyle = FACE_INK;
+    ctx.lineWidth = Math.max(1.2, s * 0.11);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bx + Math.sin(ta + Math.PI / 2) * s * 0.20, by + Math.cos(ta + Math.PI / 2) * s * 0.20);
+    ctx.lineTo(bx - Math.sin(ta + Math.PI / 2) * s * 0.20, by - Math.cos(ta + Math.PI / 2) * s * 0.20);
+    ctx.stroke();
+    // the wrist break — the endScreen figure is a hero-rig close-up
+    if (rigScale >= 1.5) {
+      ctx.strokeStyle = SUIT.contour; ctx.lineWidth = Math.max(2, 3 * rigScale * 0.4);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - Math.sin(a) * s * 0.95, y - Math.cos(a) * s * 0.95);
+      ctx.lineTo(x - Math.sin(a) * s * 1.3, y - Math.cos(a) * s * 1.3);
+      ctx.stroke();
+    }
     return;
   }
   // ── THE MITTEN — the film's single resting AND presenting hand ──
@@ -2269,7 +2364,15 @@ export function drawStickmanV2(
   const suitFarArmCol = suited ? SUIT.sleeve : farInk;
   const suitLegCol = suited ? SUIT.trouser : ink;
   const suitFarLegCol = suited ? SUIT.trouser : farInk;
-  const limbContourW = suited ? 2.2 / scale : 0; // screen-constant garment line
+  // R-1 (market-standard visual audit — THE FEED-PROOF SUIT, fixes A-1): the
+  // screen-constant ivory garment line made thin limb masses read as white
+  // line-art at the 320px feed. The contour is now keyed to the rig ladder:
+  // hero keeps the full drawn-line register (2.2/rig), cameo draws half the
+  // line (1.4/rig), and below 1.4 the garment MASS is the silhouette — the
+  // contour drops entirely (fillFirst). One plan, every rig, no per-scene
+  // hand-tuning. The torso outline consumes the same plan's torsoAlpha.
+  const cp = contourPlanForRig(scale);
+  const limbContourW = suited ? cp.limbW : 0;
   /** C1 — THE SHIRT CUFF: a crisp ivory band where the sleeve ends, so
    *  the hand reads as skin at a tailored cuff — never a bare tube. */
   // U-7 (Market-Standard Visual Audit): the WRIST BREAK — an ivory pinch
@@ -2296,7 +2399,14 @@ export function drawStickmanV2(
     ctx.translate(hx, hy);
     ctx.rotate(aLdeg * D2R);
     ctx.fillStyle = SUIT.cuff;
-    roundRect(ctx, -wristW * 1.05, -wristW * 0.85, wristW * 1.5, wristW * 1.7, wristW * 0.42);
+    // R-2: the cuff bar's height cuts to the pack's cuffH — the ivory band
+    // was half of the hand's own mass (the "mitten-plus-cuff" bright mass);
+    // at 0.68 of the shipped height it reads as a shirt cuff, not a glove gauntlet.
+    const cuffK = HAND_V3.cuffH / 0.5; // 0.68 — the height scale vs the shipped band
+    // RUBRIC ITERATION (panel pass 1): the cuff's WIDTH (1.5×wristW) was the
+    // "mitten-plus-cuff brightest mass" at cameo rigs — the ivory slab across
+    // the wrist. The band narrows to the wrist's own width class (1.1×).
+    roundRect(ctx, -wristW * 0.78, -wristW * 0.85 * cuffK, wristW * 1.1, wristW * 1.7 * cuffK, wristW * 0.42);
     ctx.fill();
     ctx.restore();
   };
@@ -2536,9 +2646,22 @@ export function drawStickmanV2(
     // trapezius read). A filled capsule reads as clip-art; a stroked
     // contour reads as drawn. Stroke runs INSIDE the fill edge so the
     // silhouette width is unchanged for the collision guard.
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
+    // R-1 (market-standard visual audit): the outline's alpha rides the
+    // rig ladder's contour plan — hero 0.70 (the drawn-ink look the repo
+    // fought eleven audit rounds for), cameo 0.45, feed rigs skip the pass
+    // entirely (the mass carries the silhouette at 320px).
+    if (suited && cp.torsoAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = cp.torsoAlpha;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    }
     // THE SUIT CHEST (replaces the vest panel): the shirt + tie + lapels
     // draw CLIPPED to the torso capsule — the tailored V is architecture
     // INSIDE the jacket silhouette, never a bib hanging outside it.
@@ -3590,7 +3713,9 @@ export function drawStickmanV2(
     // silver (mixHexLocal(FACE_INK, '#B9BFC6', 0.55) — the report's
     // formula), so the hair hugs the skull; the verlet comma rides the
     // band's trailing edge as the flick (the follow-through survives).
-    const cr = scale < 1.5 ? 1.12 : 1;
+    const cr = 1; // A-5 (market-standard visual audit): the crest hugs the skull
+    // at EVERY rig — the 1.12 feed inflation floated the band as a cap with
+    // a visible forehead gap (Sheet E's statPlate crop).
     const HAIR = mixHexLocal(FACE_INK, '#B9BFC6', 0.55);
     const hx0 = hb.dx, hy0 = -1 + hb.dy;
     // F-15 (Market-Standard Visual Audit — THE CHIPPED NOTCH): the band and

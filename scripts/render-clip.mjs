@@ -341,6 +341,21 @@ console.log(`\nvideo ✓ (${drawn} frames in ${((Date.now() - t0) / 1000 / 60).t
   }
 }
 
+// ── R-10 (market-standard visual audit): THE GATE THAT CATCHES SILENT SCENES ─
+// director.ts counts every scene drawer that threw and fell back to a bare
+// background (PANEL-9 R5), but nothing FAILED the render on it — a whole
+// scene could render as a bare room for 25,020 frames and still ship with
+// exit 0. The clip runner now lists the silent scenes and fails with exit 5:
+// a film can never again ship a scene the viewer never saw.
+{
+  const errs = director.sceneRenderErrors ?? [];
+  if (errs.length) {
+    console.error(`[scenes] ${errs.length} scene(s) fell back to a bare background:`);
+    for (const e of errs) console.error(`  - ${e.scene}: ${String(e.message).slice(0, 160)}`);
+    process.exitCode = 5;                        // the silent-scene gate
+  }
+}
+
 // ── mux (audio sliced from the cached full mix) ──
 const wavPath = outArg.replace(/\.mp4$/, '.wav');
 if (!noAudio && fs.existsSync(MIX_CACHE)) {

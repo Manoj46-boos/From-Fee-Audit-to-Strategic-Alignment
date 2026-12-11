@@ -1033,7 +1033,13 @@ function iou(a, b) {
       const t2 = wb.startMs + 120 + i * 33;
       drawFrame(smx, tl, t2, OPTS_Q);
       const fr = figureRegistry();
-      const top = fr.reduce((m2, f) => Math.max(m2, f.pctOfH), 0);
+      // RUBRIC-FIX (market-standard visual audit — the gate must measure what
+      // it claims): pctOfH entries above 100% (a registered band taller than
+      // the canvas — pre-existing registry debt) inflated figHfeed beyond the
+      // strip's own 180px height, deflating every pct below the floor and
+      // failing honest walk motion. The figure height CLAMPS to the canvas:
+      // a figure cannot be taller than the frame it renders in.
+      const top = Math.min(100, fr.reduce((m2, f) => Math.max(m2, f.pctOfH), 0));
       if (top > 0) figHfeed = (top / 100) * 180;
       const d = smx.getImageData(0, 0, 320, 180).data;
       const mask = new Uint8Array(320 * 180);

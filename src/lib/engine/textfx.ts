@@ -9,6 +9,8 @@ import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './e
 import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, kicker as kickText } from './theme';
 import { registerPill, registerFixed } from './collision';
 import { captionDuplicatesHeadline } from './scene-context';
+// R-7 (market-standard visual audit — UPGRADE C): the fourth chapter tone.
+import { STEEL_TONE } from './upgrade-c';
 
 export interface CaptionWord {
   t: number; // ms, absolute timeline time
@@ -256,7 +258,7 @@ export function drawChapterCard(
   title: string,
   progress: number, // overall video progress 0..1
   totalChapters = 10,
-  tone: 'up' | 'down' | 'gold' | 'neutral' = 'up'
+  tone: 'up' | 'down' | 'gold' | 'neutral' | 'steel' = 'up'
 ): void {
   const p = clamp01(t / Math.min(dur, 500));
   const out = clamp01((t - (dur - 260)) / 260);
@@ -264,10 +266,12 @@ export function drawChapterCard(
   ctx.save();
   ctx.globalAlpha = a;
   // THE PLATE — deep navy with the chapter's tone breathing in the corner
+  // (R-7: the steel room rides its own soft/wash hexes)
   const soft =
     tone === 'down' ? PALETTE.downSoft
     : tone === 'gold' ? PALETTE.goldWash
     : tone === 'neutral' ? PALETTE.bgSoft
+    : tone === 'steel' ? STEEL_TONE.soft
     : PALETTE.upSoft;
   ctx.fillStyle = rgba(mixSoft(soft), 1.0);
   ctx.fillRect(0, 0, W, H);
@@ -283,6 +287,7 @@ export function drawChapterCard(
     tone === 'down' ? PALETTE.down
     : tone === 'gold' ? PALETTE.gold
     : tone === 'up' ? PALETTE.up
+    : tone === 'steel' ? STEEL_TONE.main
     : PALETTE.sage;
   cw.addColorStop(0, rgba(washCol, 0.22));
   cw.addColorStop(1, rgba(washCol, 0));

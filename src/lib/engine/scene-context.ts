@@ -24,6 +24,11 @@ export interface SceneCtx {
   /** S4 (Market-Standard Visual Audit): the sceneKey run's total duration
    *  (ms) — the run-scaled build schedules derive from it. */
   sceneDur: number;
+  /** R-6 (market-standard visual audit — THE RUN-CLOCK FIX): absolute time
+   *  (ms) inside the sceneKey RUN — from the sceneKey's FIRST start in the
+   *  film, so it survives interrupted re-entry seams (a host beat between
+   *  two visits of the same sceneKey no longer resets a build keyed on it). */
+  runT: number;
   /** S10 (Market-Standard Visual Audit): the current beat's duration (ms) —
    *  the host body-event scheduler keys on it (a beat over the static
    *  budget gets its mid-beat reposition at the 52% seam). */
@@ -60,8 +65,9 @@ export interface SceneCtx {
   nextVideoTitle: string;
   /** v8: this chapter's ambient wash tone (the chapter color journey).
    *  Scenes pass this to paintBg() so a 20-minute film travels through
-   *  color instead of one flat white. Optional for backward compat. */
-  chapterTone?: 'up' | 'down' | 'gold' | 'neutral';
+   *  color instead of one flat white. Optional for backward compat.
+   *  R-7: 'steel' joins the journey (chapters 3 and 4 separate at a glance). */
+  chapterTone?: 'up' | 'down' | 'gold' | 'neutral' | 'steel';
   /** 100-JUDGE PANEL / Phase 4 item 4.3 — the beat's chapter index (0-based).
    *  The value-plane rotation keys to it (theme.valuePlaneFor), so a scene's
    *  material alternates with the chapter rhythm without per-beat script
@@ -137,6 +143,20 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // (px 960, py 470 — the doors' own band) at 0.20: the held beat reads, and
   // every option holds ≥70px of frame-edge margin at the peak.
   'c7-doors': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: 0.20, px: 960, py: 470 },
+  // R-9 (market-standard visual audit — REACTION COVERAGE, fixes A-5/B-8):
+  // the script's other stakes moments join the close-up register — the
+  // Wells Fargo overcharge (c2-case), the red-flag pattern (c6-flags) and
+  // the replace-transition warning (c7-transition). Close-up count 4 → 7,
+  // concentrated where the narration carries stakes. Amplitudes ride the
+  // certified band (AMP.reactionAmp) where the staging can take it: the
+  // case folder and the flag rows are left-anchored clusters whose pivots
+  // keep the content inside the frame at 0.32; the transition beat's
+  // full-width serif block runs the c7-doors precedent (0.20, pivot on the
+  // text) — the same guard arbitration the S7 note records for wide
+  // stagings (a 0.32 push crops the statement mid-line).
+  'c2-case': { atFrac: 0.52, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 660, py: 460 },
+  'c6-flags': { atFrac: 0.55, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 720, py: 470 },
+  'c7-transition': { atFrac: 0.5, durMs: AMP.reactionWindowMs, amp: 0.20, px: 1300, py: 500 },
 };
 
 /**

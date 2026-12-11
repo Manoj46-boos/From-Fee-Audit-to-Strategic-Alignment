@@ -220,7 +220,7 @@ export const SCRIPT: ChapterSpec[] = [
           gesture: 'close',
           headline: 'ONE PAGE AT THE END.',
           sub: 'Renew · renegotiate · restructure · or replace — with evidence for the choice.',
-          kicker: 'the contract for the next 17 minutes',
+          kicker: 'the contract for the next fifteen', // R-12 (market-standard visual audit): the film runs 13.9-15.0 — '17 minutes' was the one internal inconsistency a careful viewer catches; the pack's exact wording keeps the chip inside the frame edge (the longer 'fifteen minutes' variant ran the kicker 99px past the bound in the guard sweep)
         }),
       },
     ],
@@ -784,8 +784,14 @@ export const SCRIPT: ChapterSpec[] = [
     beats: [
       // U-01 cut map item 2 (continued): the stress question rides the
       // continuity checklist that answers it.
+      // R-12 (market-standard visual audit — DUPLICATE BEAT REMOVAL, fixes
+      // B-7): the second c6-check beat shipped the SAME five items on the
+      // SAME staging — 26.7s of one framing with only tick marks changing.
+      // Its narration folds into this beat (the sentences walk the rows via
+      // the R-4b narrated-row tracker); the duplicate STAGING is gone and
+      // the run saves ~11s of dead hold.
       {
-        vo: "Ask what matters when markets fall and your banker is on a plane: if you leave tomorrow, who decides, where is the mandate documented, who has authority to act?",
+        vo: "Ask what matters when markets fall and your banker is on a plane: if you leave tomorrow, who decides, where is the mandate documented, who has authority to act? Can the backup locate your liquidity needs and restricted holdings? Can your representative reach the right team? Is the knowledge in the records \u2014 or one person's memory? Test it before you need it.",
         pauseAfter: 410,
         scene: P('checklistPlate', 'c6-check', {
           title: 'Test continuity before you need it',
@@ -795,20 +801,6 @@ export const SCRIPT: ChapterSpec[] = [
             'Investment authority — who holds it',
             'Payment verification — the secure process',
             'The institution’s records, not one person’s memory',
-          ],
-        }),
-      },
-      {
-        vo: "Can the backup locate your liquidity needs and restricted holdings? Can your representative reach the right team? Is the knowledge in the records \u2014 or one person's memory? Test it before you need it.",
-        pauseAfter: 410,
-        scene: P('checklistPlate', 'c6-check', {
-          title: 'Test continuity before you need it',
-          items: [
-            'The backup contact — by name',
-            'The escalation route — in writing',
-            'Investment authority — who holds it',
-            'Payment verification — the secure process',
-            'The institution\u2019s records, not one person\u2019s memory',
           ],
         }),
       },

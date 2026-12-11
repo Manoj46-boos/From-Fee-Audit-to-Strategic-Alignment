@@ -13,6 +13,8 @@ import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, beatAt } from './timeline';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
+// R-7 (market-standard visual audit — UPGRADE C): the fourth chapter tone.
+import { CHAPTER_TONES_V2 } from './upgrade-c';
 import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction , declaredSourceBound, resetSourceBound } from './collision';
 import { AMP, HERO } from './perception';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
@@ -79,15 +81,7 @@ export interface RenderOptions {
  *  film travels through color instead of one flat navy. Cost chapters lean
  *  gold, incentive chapters lean jade, stress leans garnet, the decision
  *  chapter resolves gold. Applied as a breathing corner wash in paintBg. */
-const CHAPTER_TONES: Array<'up' | 'down' | 'gold' | 'neutral'> = [
-  'neutral', // ch0 — the invoice you may never see
-  'gold',    // ch1 — test one: the real cost
-  'up',      // ch2 — test two: the incentives
-  'up',      // ch3 — test three: the mandate
-  'gold',    // ch4 — test four: the personalization
-  'down',    // ch5 — test five: the stress
-  'gold',    // ch6 — the decision
-];
+const CHAPTER_TONES: Array<'up' | 'down' | 'gold' | 'neutral' | 'steel'> = CHAPTER_TONES_V2;
 
 interface Group {
   startMs: number;
@@ -129,6 +123,14 @@ function computeGroups(tl: Timeline): Group[] {
   const SCENE_CAP_MS = 12000;
   // pass 1 — build the run of consecutive beats sharing a sceneKey,
   // collecting all sentence seams as candidate boundaries.
+  // R-6 (market-standard visual audit — THE RUN-CLOCK FIX, fixes B-3):
+  // runStartMs is the SCENEKEY's first start anywhere in the film — for
+  // uninterrupted runs this is the run's own start (unchanged behavior),
+  // but an INTERRUPTED run (the same sceneKey re-entering after a host
+  // beat, e.g. the two hook-invoice visits around hook-promise) inherits
+  // its first visit's start, so a build keyed on g.runT lands ONCE for
+  // the whole sceneKey and survives the re-entry seam.
+  const firstStartByKey = new Map<string, number>();
   let i = 0;
   while (i < tl.beats.length) {
     const key = tl.beats[i].beat.scene.sceneKey;
@@ -166,8 +168,10 @@ function computeGroups(tl: Timeline): Group[] {
     // noCap runs push ONE group spanning the whole beat (choreography-safe).
     const runStart = seams[0];
     const runEnd = tl.beats[end].endMs;
+    if (!firstStartByKey.has(key)) firstStartByKey.set(key, runStart);
+    const keyStart = firstStartByKey.get(key) ?? runStart;
     if (noCap) {
-      groups.push({ startMs: runStart, endMs: runEnd, beatIdx: i, runStartMs: runStart, runEndMs: runEnd });
+      groups.push({ startMs: runStart, endMs: runEnd, beatIdx: i, runStartMs: keyStart, runEndMs: runEnd });
       i = end + 1;
       continue;
     }
@@ -192,7 +196,7 @@ function computeGroups(tl: Timeline): Group[] {
         // terminates the loop when the tail fits
         gTo = runEnd;
       }
-      groups.push({ startMs: gFrom, endMs: gTo, beatIdx: i, runStartMs: runStart, runEndMs: runEnd });
+      groups.push({ startMs: gFrom, endMs: gTo, beatIdx: i, runStartMs: keyStart, runEndMs: runEnd });
       gFrom = gTo;
     }
     i = end + 1;
@@ -831,6 +835,11 @@ export function drawFrame(
     // events key on it).
     t: bt,
     sceneT: bt + (beat.startMs - tl.beats[group.beatIdx].startMs),
+    // R-6 (market-standard visual audit — THE RUN-CLOCK FIX): absolute time
+    // inside the sceneKey RUN (from the sceneKey's FIRST start — see
+    // computeGroups). Builds keyed on it survive interrupted re-entry
+    // seams: the relationship P&L lands once per sceneKey, never replays.
+    runT: t - group.runStartMs,
     sceneDur: group.runEndMs - group.runStartMs,
     beatDurMs: beatDur,
     d: groupDur,

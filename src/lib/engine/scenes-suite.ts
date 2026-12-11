@@ -11,8 +11,8 @@
 import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, fmtCountUp, hashStr, landPulse } from './easing';
 import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, TYPE_FLOOR, goldRule, kicker as kickText, mixHex } from './theme';
 import { bokehField, drawK3D, softBloom, kMotifs, lightRays, slideUp, subjectHalo, microShake, impactRing, depthShift, camState } from './effects';
-import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, launchPulse, walkSmear, take, heroTake, gestureForSentence } from './stickman';
-import { drawStickmanV2, talkAt, armIk } from './stickman-v2';
+import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, launchPulse, walkSmear, take, heroTake, gestureForSentence, stanceVariance, Pose } from './stickman';
+import { drawStickmanV2, talkAt, armIk, LEG_GEOMETRY } from './stickman-v2';
 import { SceneCtx, declareOnScreenHeadline, reactionAt } from './scene-context';
 import { pivotTakeStart, stageMoves, stageRestIdx, stageStartIdx } from './pivots';
 import { wrapText } from './charts';
@@ -24,11 +24,30 @@ import { microPulse } from './micropulse';
 import { statCard } from './charts';
 import { presenterCameo } from './scenes-audit';
 
+/** R-3 iteration — the split blend: `armKeys` ride `armT` (the beat's gesture
+ *  still owns them); everything that defines the SILHOUETTE's weight (legs,
+ *  pelvis, lean, shoulders, head) rides `stanceT`. */
+const STANCE_ARM_KEYS = new Set(['lAU', 'lAL', 'rAU', 'rAL', 'lHand', 'rHand']);
+function twoBandBlend(base: Pose, stance: Pose, armT: number, stanceT: number): Pose {
+  const o = {} as Pose;
+  (Object.keys(base) as (keyof Pose)[]).forEach((k) => {
+    const av = base[k], bv = stance[k];
+    if (typeof av === 'string' || typeof bv === 'string') {
+      (o as unknown as Record<string, unknown>)[k] = stanceT < 0.5 ? (av ?? bv) : (bv ?? av);
+      return;
+    }
+    const t = STANCE_ARM_KEYS.has(String(k)) ? armT : stanceT;
+    (o as unknown as Record<string, unknown>)[k] = (av ?? 0) + ((bv ?? 0) - (av ?? 0)) * t;
+  });
+  return o;
+}
+
 // ── THE COUNSELLOR'S STAGE ───────────────────────────────────────────────────
 export const HOST_GROUND = 1080 * 0.655;
 // U-11: the host rig IS the ladder's hero rung — no per-scene floats.
 export const HOST_SCALE = FIGURE_SCALE.hero;
 const HOST_BLOCKS = [1920 * 0.245, 1920 * 0.31, 1920 * 0.375];
+const D2R = Math.PI / 180; // the rig's degree convention (A-4 perch thigh solve)
 
 type Tone = 'up' | 'down' | 'gold' | 'neutral';
 
@@ -39,7 +58,8 @@ function suiteBg(
 ): void {
   const { strength = 0.8, bokeh = 0.8, rays = false } = opts;
   paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone);
-  scenePlate(g.ctx, g.W, g.H, (g.chapterTone ?? 'neutral') as Tone, strength, chapterFamily(g.chapterIdx));
+  // R-7: the tone passes through uncast — 'steel' must reach the room plate
+  scenePlate(g.ctx, g.W, g.H, g.chapterTone ?? 'neutral', strength, chapterFamily(g.chapterIdx));
   if (bokeh > 0) {
     bokehField(g.ctx, g.W, g.H, g.t, { intensity: bokeh, seed: 5 });
   }
@@ -402,10 +422,28 @@ export function hostScene(g: SceneCtx): void {
     wordTimes: g.wordTimes,
     words: g.wordTexts,
   });
+  // R-3 (market-standard visual audit — STANCE VARIANCE, fixes A-3): a
+  // deterministic hash picks one of the three asymmetric rest stances per
+  // beat (sceneKey + sentence id — consecutive beats of one run rotate too)
+  // and blends it 45% under the beat's gesture pose. Consecutive host beats
+  // never ship one silhouette; takes, lean-ins and the perch blend ON TOP,
+  // so gestures and the sit still own the body where they fire.
+  // The blend waits out the first 4.5s of a run — the chapter-card ceremony
+  // owns that window (the composition floors assert the shipped staging on
+  // the transition frame), and the build owns the opening.
+  // RUBRIC ITERATION (panel pass 1): a flat 45% blend moved only the arms —
+  // the panel read three beats as "one stance, swapped arms". The stance
+  // split-blends: the STANCE keys (legs / pelvis / lean / shoulders — the
+  // silhouette's weight) blend at 0.8, the ARMS stay with the gesture at
+  // 0.45 — stances read at 160px while gestures still own the arms.
+  // The chapter-card ceremony exemption narrows to the card's first second.
+  const cardWindow = g.sceneT < 1200;
+  const stance = POSES[stanceVariance(String(s.sceneKey ?? 'host') + '|' + String(g.sentenceId ?? ''))];
+  const grounded = cardWindow ? basePose : twoBandBlend(basePose, stance, 0.45, 0.8);
   // the pivot take — chapter openers and turn sentences
   const pt = pivotTakeStart(s.sceneKey as string, g.sentenceId, g.sentenceT, g.t, g.sceneT, 150, g.chapterIdx, g.sentenceDurMs);
-  let pose = basePose;
-  if (pt >= 0) pose = take(basePose, g.t, pt);
+  let pose = grounded;
+  if (pt >= 0) pose = take(grounded, g.t, pt);
   // U-4 Patch A (the leanIn take): on the 55% seam of any 10s+ quote beat
   // the presenter TAKES a held lean — the body re-parses without a cut, no
   // snap (the take() cascade carries it). Standing hosts only; the perch
@@ -425,6 +463,15 @@ export function hostScene(g: SceneCtx): void {
   }
   // the reaction window — the held close-up read
   const rP = reactionAt(s.sceneKey as string, g.t, g.d);
+  // R-9 (market-standard visual audit — REACTION COVERAGE, fixes A-5/B-8):
+  // the stakes beats whose REACTIONS windows fire (c7-transition among
+  // them) blend the shipped emotion keys at the window — the mechanism F15
+  // built, pointed at three more beats. The perch/sit keys still win where
+  // the sit is live (the emotion blends UNDER the take/perch order below).
+  if (rP > 0.05 && !perch) {
+    const ek = String((s as { emotion?: string }).emotion ?? 'wry');
+    if (POSES[ek]) pose = blendPose(pose, POSES[ek], clamp01(rP * 0.85));
+  }
   // U-07 (RAISE THE REACTION REGISTER ABOVE PERCEPTION): faceScale rode
   // 1 + rP*0.10 — a few pixels of head; the film's most emotional beats
   // were dead systems (F-12). The window now pushes to the report's 1.32
@@ -502,6 +549,14 @@ export function hostScene(g: SceneCtx): void {
       hostBody: true,
       prop,
       satchel,
+      // A-4 (market-standard visual audit — THE PERCH SUPPORT): the resting
+      // hand parks ON the plinth's top surface beside the hip (the contact
+      // verb, eased in with the sit settle) — the shipped pose rested the
+      // hand on the plinth's top-LEFT corner while the hips sat right of
+      // it, so the support read as levitation rather than weight.
+      contact: perch && sitP > 0.5
+        ? { x: perchX + 62, y: hy + 8 - 46 * HOST_SCALE + 8, hand: 'palm' as const, easeAt: 420 }
+        : undefined,
       // U-07: the reaction window lifts the jaw ceiling — the held expression
       // reads at feed scale (the report's "jaw multiplier 1.4 during the
       // window"); normal speech keeps the C1 1.25 cap.
@@ -513,19 +568,37 @@ export function hostScene(g: SceneCtx): void {
       // pass 1: the far limbs (behind the thigh mass)
       drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, { ...drawOpts, phase: 'far' }, 7);
       // pass 2: THE THIGH MASS — suit cloth, hip to knee, volume-preserving
-      const hipY = (hy + 8) - POSES.sitBack.rootY * HOST_SCALE;   // the drawn hip line
-      const kneeX = finalX + 20 * HOST_SCALE;
-      for (const [cloth, yOff] of [['#111B2A', -9], ['#16273C', 9]] as const) {
-        const ty = hipY + 6 * HOST_SCALE + yOff * HOST_SCALE * 0.55;
+      // A-4 (market-standard visual audit — THE UNIFIED SIT): the shipped
+      // wedges ran hip → a FIXED kneeX 20px forward, but the pose's own
+      // knees solve at hip + sin(lLU)·U_LEG (≈+42/+48·scale) — the wedges
+      // ended ~40px short of the joint, so the two drawn thigh masses read
+      // as a separate dark shape from the shin bones (Sheet D perch crop),
+      // and their tops sat below the torso capsule's hip line leaving an
+      // empty room gap. Each thigh now runs FROM THE DRAWN HIP LINE (root
+      // tucked UNDER the torso so no gap survives) TO THE POSE'S OWN KNEE
+      // (the same LEG_GEOMETRY the rig solves) — one continuous silhouette:
+      // torso → thigh → shin.
+      const drawThigh = (hipDX: number, aUdeg: number, cloth: string): void => {
+        const hx2 = finalX + hipDX * HOST_SCALE;
+        const hy2 = (hy + 8) - POSES.sitBack.rootY * HOST_SCALE;
+        const kx2 = hx2 + Math.sin(aUdeg * D2R) * LEG_GEOMETRY.u * HOST_SCALE;
+        const ky2 = hy2 + Math.cos(aUdeg * D2R) * LEG_GEOMETRY.u * HOST_SCALE;
+        const dx2 = kx2 - hx2, dy2 = ky2 - hy2;
+        const L2 = Math.hypot(dx2, dy2) || 1;
+        const nx2 = -dy2 / L2, ny2 = dx2 / L2; // the thigh's normal
+        const wHip = 15 * HOST_SCALE, wKnee = 11.5 * HOST_SCALE;
         ctx.fillStyle = cloth;
         ctx.beginPath();
-        ctx.moveTo(finalX - 10 * HOST_SCALE, ty - 12 * HOST_SCALE);
-        ctx.quadraticCurveTo((finalX + kneeX) / 2, ty - 14 * HOST_SCALE, kneeX, ty - 6 * HOST_SCALE);
-        ctx.lineTo(kneeX, ty + 10 * HOST_SCALE);
-        ctx.quadraticCurveTo((finalX + kneeX) / 2, ty + 16 * HOST_SCALE, finalX - 10 * HOST_SCALE, ty + 12 * HOST_SCALE);
+        ctx.moveTo(hx2 + nx2 * wHip, hy2 + ny2 * wHip);
+        ctx.lineTo(kx2 + nx2 * wKnee, ky2 + ny2 * wKnee);
+        ctx.arc(kx2, ky2, wKnee, Math.atan2(ny2, nx2), Math.atan2(-ny2, -nx2));
+        ctx.lineTo(hx2 - nx2 * wHip, hy2 - ny2 * wHip);
+        ctx.arc(hx2, hy2, wHip, Math.atan2(-ny2, -nx2), Math.atan2(ny2, nx2));
         ctx.closePath();
         ctx.fill();
-      }
+      };
+      drawThigh(-7, POSES.sitBack.lLU, '#111B2A');   // the far thigh (deeper cloth)
+      drawThigh(7, POSES.sitBack.rLU, '#16273C');   // the near thigh
       // pass 3: everything else (torso, near limbs) with the re-keyed pose
       drawStickmanV2(ctx, finalX, hy + 8, HOST_SCALE, g.t, { ...drawOpts, phase: 'rest' }, 7);
     } else {
@@ -573,7 +646,13 @@ export function invoiceHook(g: SceneCtx): void {
   // clock — the five columns land once, in the opening choreography, and
   // NEVER replay at the beat seams (the old beat-local clock re-faded the
   // whole plate at every boundary of the three-beat run).
-  const appear = (i: number) => easeOutCubic(clamp01((g.sceneT - 400 - i * 480) / 520));
+  // R-6 (market-standard visual audit — THE RUN-CLOCK FIX, fixes B-3): the
+  // build keys on g.runT — absolute time inside the sceneKey RUN — so the
+  // interrupted re-entry (the hook-promise host beat between the two
+  // hook-invoice visits) no longer resets the P&L: the five columns land
+  // ONCE for the whole run and the plate never empties (the S4 contract
+  // becomes true on screen).
+  const appear = (i: number) => easeOutCubic(clamp01((g.runT - 400 - i * 480) / 520));
   // the fee example the film already wrote for the $50,000 card — routed
   // into the plate it belongs to (S3): the direct-fee column carries the
   // worked arithmetic, the other four carry their line items as mini
@@ -585,9 +664,10 @@ export function invoiceHook(g: SceneCtx): void {
     ['distribution', 'trailing', 'placement'],
     ['cash spread', 'credit margin', 'conditions'],
 ];
-  // the glass plate
+  // the glass plate — its rise keys on the run clock too: the plate itself
+  // re-fading at the re-entry seam was the other half of the B-3 vanish.
   {
-    const rise = slideUp(g.sceneT, 620, 44);
+    const rise = slideUp(g.runT, 620, 44);
     ctx.save();
     ctx.translate(0, rise.dy);
     ctx.globalAlpha = rise.a;
@@ -723,8 +803,10 @@ export function invoiceHook(g: SceneCtx): void {
   declareHostContact('invoice-host');
 
   // THE CLOSING LINE of the open — "the invoice" phrase rides a champagne underline
-  if (g.t > 5200) {
-    const a = easeOutCubic(clamp01((g.t - 5200) / 600));
+  // (R-6: keyed on the run clock with the build — the underline belongs to
+  // the ledger's own choreography, not to the re-entry seam)
+  if (g.runT > 5200) {
+    const a = easeOutCubic(clamp01((g.runT - 5200) / 600));
     ctx.save();
     ctx.globalAlpha = a;
     setFont(ctx, 40, 600, FONT_DISPLAY);
@@ -802,15 +884,25 @@ export function statPlate(g: SceneCtx): void {
   // impression the film gets. The count-up still runs (0.7-2.2s window
   // below); only the FIRST reveal moves earlier.
   const numA = easeOutCubic(clamp01(g.t / 300));
-  const val = Number(String(big).replace(/[^0-9.]/g, '')) || 0;
   // U3a: count up with the film's own thousands separator; the settled
   // frame draws the script's own string ($50,000) — the count never
   // de-formats the payoff numeral (the panel's comma note).
   const countP = clamp01((g.t - 700) / 1500);
   const easedV = easeOutCubic(countP);
+  // B-9 (market-standard visual audit — THE SHARE-CARD COUNT, fixes B-9):
+  // the count-up passed through plausible-looking wrong numbers ($0 at
+  // 0.3s; $17,452 → $47,198 mid-window) — arithmetic the film never
+  // states, one screenshot away from being shared AS the claim. The count
+  // now runs as a LEFT-TO-RIGHT DIGIT REVEAL over the script's own string:
+  // every intermediate frame is a true prefix of $50,000 behind champagne
+  // slot masks — the count's life survives, and no frame ever shows a
+  // number the film does not state.
   const shown = countP >= 1
     ? big
-    : '$' + String(Math.round(val * easedV)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    : big.split('').map((ch, i) => {
+        const revealN = Math.ceil(easedV * big.length);
+        return i < revealN ? ch : (/[0-9]/.test(ch) ? '·' : ch);
+      }).join('');
   ctx.save();
   ctx.translate(cx + 34, cy + 240);
   ctx.scale(0.92 + 0.08 * numA, 0.92 + 0.08 * numA);
@@ -1135,6 +1227,20 @@ export function quotePlate(g: SceneCtx): void {
   ctx.restore();
   registerRect('quote-card', px, py, pw, Math.min(ph, H * 0.58));
   registerHeroObject(String(s.sceneKey ?? 'quote'), 'quote-card', pw, Math.min(ph, H * 0.58), W, H);
+  // R-8 (market-standard visual audit — TOTAL FIGURE COVERAGE, fixes B-4):
+  // the quote cards shipped figure-free — 16s text plates with no presenter,
+  // no aiming, no reaction (the 'slide' where secondary audiences leave).
+  // The certified cameo rung joins the card: the Counsellor parks on the
+  // clearance band at the card's right edge and declares the contact (the
+  // same pattern as gapBars), so the source-quote rooms keep the
+  // 'person at the whiteboard' contract.
+  presenterCameo(
+    g, W * 0.865, 1080 * 0.64 + 8, 1.7,
+    { x: px, y: py, w: pw, h: Math.min(ph, H * 0.58) },   // the letter card
+  );
+  declareHostContact('quote-card');   // the cameo arm parks on the card's
+                                      // clearance band; the card rect is the
+                                      // declared contact (same pattern as gapBars)
 }
 
 function ctxOf(g: SceneCtx): CanvasRenderingContext2D {
@@ -1177,7 +1283,11 @@ export function closingPlate(g: SceneCtx): void {
     const size = i === 0 ? 96 : 72;
     setFont(ctx, size, 700, FONT_DISPLAY);
     ctx.textAlign = 'center';
-    const a = easeOutCubic(clamp01((g.t - 500 - i * 350) / 600));
+    // R-5 (market-standard visual audit — ENTRANCE-FILL DISCIPLINE, fixes
+    // B-2): the serif line landed at 500ms — the desk slab + the seal sat
+    // EMPTY for ~0.8s on the film's closing thesis beat. Line one moves
+    // 500 → 180ms: text lands with (never after) its container.
+    const a = easeOutCubic(clamp01((g.t - (i === 0 ? 180 : 500) - (i === 0 ? 0 : 350)) / (i === 0 ? 420 : 600)));
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = i === 0 ? PALETTE.ink : PALETTE.goldDisplay;
@@ -1287,6 +1397,15 @@ export function commentPrompt(g: SceneCtx): void {
     });
     registerRect('comment-chips', rowStartX, cy2 + 22, Math.min(cx2 - rowStartX, rowMaxW), 58);
   }
+  // R-8 (market-standard visual audit — TOTAL FIGURE COVERAGE, fixes B-4):
+  // the final engagement beat shipped figure-free with a static ~12s tail
+  // (B-10). The Counsellor joins at the silhouette register (U-6) — the
+  // seal owns the left third, the presenter stands beside it presenting the
+  // question card without crossing it — and his talk-cycle motion carries
+  // the tail while the chips' settle stagger lands.
+  presenterCameo(
+    g, W * 0.115, 1080 * 0.64 + 8, 1.7, null, { present: true },
+  );
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1371,12 +1490,21 @@ export function endScreen(g: SceneCtx): void {
     registerRect('watch-next', cx2, cy, cw2, ch2);
   }
 
-  // the Counsellor — right, thumbs up, farewell (U-11: hero rung)
+  // the Counsellor — right, farewell (U-11: hero rung)
+  // B-10 (market-standard visual audit): the farewell gesture aims at the
+  // WATCH NEXT card — the last 40 seconds decide the session's next video,
+  // and the un-aimed ending left the click path to chance. Choreography:
+  // while the chip lands (first half of the beat) the hero POINTS AT the
+  // WATCH NEXT chip; on the farewell hold the arm releases into A-7's
+  // dedicated thumbs-up glyph — the send-off confirms the relationship.
   {
     const hy = H * 0.66;
     const hx = W * 0.80;
     subjectHalo(ctx, hx, hy - 250, 430, 0.9);
     const pose = Stickman.poseAt(g.t, { gesture: 'thumbsUp', speaking: g.speaking, seed: 21 });
+    // the WATCH NEXT chip's rect — the aim target (mirror the block above)
+    const wnx = W * 0.075 + 40;
+    const wny = Math.min(H * 0.22 + H * 0.44 + 44, 644);
     drawStickmanV2(ctx, hx, hy, FIGURE_SCALE.hero, g.t, {
       pose,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
@@ -1386,6 +1514,7 @@ export function endScreen(g: SceneCtx): void {
       look: -0.5,
       subject: true,
       hostBody: true,
+      pointAt: g.t < 8000 ? { x: wnx, y: wny, w: 480, h: 78, hand: 'point', strength: 1, bend: 1 } : undefined,
     }, 21);
     registerFigure('end-host', 'end-host', 'subject', FIGURE_SCALE.hero, g.H, true);
     declareHostContact('end-host');
