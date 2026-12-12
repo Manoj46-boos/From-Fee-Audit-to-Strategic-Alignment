@@ -1,0 +1,27 @@
+frame t=271508ms · camera dx=72.5 dy=20.3 scale=1.074 · content=12 contact=1 text=2
+
+HAND point@1433,396 [contact] rect(1411,374 44x44) screen(1517,382 47x47)
+   !!INSIDE     0.0px  (dx 0.0, dy 0.0)  card@1250,374 (1250,374 250x160)
+   !!INSIDE     0.0px  (dx 0.0, dy 0.0)  flow-3 (1250,374 250x160)
+     gap   264.9px  (dx 0.0, dy 264.9)  band-note (370,665 1180x41)
+     gap   279.7px  (dx 0.0, dy 279.7)  stickman@1595,699 (1438,679 314x82)
+
+contact point@1433,396  (1411,374 44x44)
+content kicker:WHO GETS PAID   (110,101 545x35)
+content goldRule@110,212  (110,212 120x4)
+content card@170,374  (170,374 250x160)
+content flow-0  (170,374 250x160)
+content card@530,374  (530,374 250x160)
+content flow-1  (530,374 250x160)
+content card@890,374  (890,374 250x160)
+content flow-2  (890,374 250x160)
+content card@1250,374  (1250,374 250x160)
+content flow-3  (1250,374 250x160)
+content stickman@1595,699  (1438,679 314x82)
+content band-note  (370,665 1180x41)
+
+READING TEXT (2):
+   scene-title  (120,165 1167x67)
+   source-tag  (858,988 952x34) [screen]
+
+hand-vs-text: CLEAN

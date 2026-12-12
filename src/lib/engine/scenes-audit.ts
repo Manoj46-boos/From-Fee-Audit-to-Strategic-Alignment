@@ -2451,7 +2451,17 @@ export function fourDoors(g: SceneCtx): void {
       beatT: g.beatT,
       subject: true,
       hostBody: true,
-      pointAt: { ...doorRect, hand: 'point', strength: 1, bend: 1 },
+      // P2 (the render sweep — THE MIRRORED LEFT-POINTING ELBOW): the rig
+      // MIRRORS (flip), so this screen-left aim is a rig-space RIGHT-point —
+      // and the F-07 doctrine (bend -1 = elbow down on a solved point) must
+      // flip WITH the rig. The shipped bend: 1 folded the elbow UP here (the
+      // upper arm rode high, the forearm dropped onto the door — the wing
+      // the BEFORE_P2 render convicts); bend -1 seats the elbow below the
+      // shoulder→hand line. The UNFLIPPED audit sites are the mirror case:
+      // there the solver default (+1) is already the natural sign (the
+      // controlled bend matrix, tools/probe-p2-bend.mjs — bend -1 wings an
+      // unflipped left point at every target height), so they stay default.
+      pointAt: { ...doorRect, hand: 'point', strength: 1, bend: -1 },
       jaw2x: rP > 0.4 ? 1.4 : 1,
       jawBoost: rP > 0.4,
     }, 7);

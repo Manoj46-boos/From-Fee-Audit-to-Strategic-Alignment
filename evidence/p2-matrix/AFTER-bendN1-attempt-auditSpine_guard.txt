@@ -1,0 +1,23 @@
+frame t=99271ms · camera dx=33.7 dy=25.3 scale=1.074 · content=9 contact=1 text=1
+
+HAND point@1054,411 [contact] rect(1032,389 44x44) screen(1071,403 47x47)
+     gap    61.8px  (dx 61.8, dy 0.0)  spine-1 (130,376 845x72)
+     gap    67.6px  (dx 61.8, dy 27.6)  spine-0 (130,292 845x72)
+     gap    67.8px  (dx 61.8, dy 28.1)  spine-2 (130,460 845x72)
+     gap   133.4px  (dx 61.8, dy 118.3)  spine-3 (130,544 845x72)
+
+contact point@1054,411  (1032,389 44x44)
+content kicker:THE AUDIT SPIN  (110,101 291x35)
+content goldRule@110,212  (110,212 120x4)
+content spine-0  (130,292 845x72)
+content spine-1  (130,376 845x72)
+content spine-2  (130,460 845x72)
+content spine-3  (130,544 845x72)
+content spine-4  (130,628 845x72)
+content chip:at the end: a   (1085,150 521x53)
+content stickman@1225,699  (1035,679 380x82)
+
+READING TEXT (1):
+   scene-title  (81,170 333x67)
+
+hand-vs-text: CLEAN

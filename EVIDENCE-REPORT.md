@@ -72,3 +72,49 @@ temporal fixes, guard sweep logs). Independent reviewer verdict: 25/25.
 13. **P-3** — production renders fail fast on an incomplete manifest; an
     explicit `--allow-estimated` flag fills gaps with the audit's estimated
     word timings for offline preview renders (the evidence path used here).
+
+## P2 — the pointAt elbow sign: the mirrored site (render-review pass)
+
+The render review chased a left-pointing elbow fold ("the elbow folds upward
+with bend: 1") across every pointAt solve, and the investigation ended with a
+narrower, verified fix than the opening hypothesis:
+
+**The fold lives on the MIRRORED site.** The fourDoors hero is the only
+left-pointing solve behind a MIRRORED rig (`flip: true` — the P1 fix that
+re-aimed the arm). The mirror flips the aim AND the elbow doctrine: with the
+solver default `bend: 1`, the rendered arm folds the elbow UP onto the
+pointed door (BEFORE_P2_fourDoors — the wing). `bend: -1` — the F-07
+elbow-down sign, flipped with the rig — seats the elbow below the
+shoulder→hand line (AFTER_P2_fourDoors). One line changes; the fingertip pad
+is identical (1500,237 → 1500,237) and hand-vs-text stays CLEAN.
+
+**The first hypothesis — sweep `bend: -1` onto the seven UNFLIPPED sites —
+died on its own render evidence.** The attempt shipped (archived under
+`evidence/p2-matrix/AFTER-bendN1-attempt-*`), and both the BEFORE/AFTER pairs
+and the independent panel convicted all seven: bend −1 WINGS an unflipped
+left point (elbow to chin height, forearm dropping toward the row), with new
+head-crowding on endScreen and auditSpine. The controlled matrix
+(`tools/probe-p2-bend.mjs` — one pose, one target per height, only the bend
+varies; `evidence/p2-matrix/bend-matrix-panel.jpg`) settles the geometry:
+`bend +1` is the natural sign at every target height (above / at / below the
+shoulder) and for both pose classes (pointR and pointL); `bend −1` wings it
+everywhere. The sweep was REVERTED, and the reverted builds render
+BYTE-IDENTICAL to the shipped state on all eight sampled scenes (8/8 `cmp`).
+The unflipped sites — statPlate, costStack, auditSpine, checklistPlate ×2,
+moneyFlow, endScreen, plus the dormant ledgerBuild and the already-correct
+hook-invoice/presenterCameo sites — stay on the solver default.
+
+Verification (measured, not asserted — crop estimates are unreliable, so
+the guard's own registry is the referee):
+
+- `tools/guard-rects.mjs` (kept as a harness tool) dumps the registered
+  rects per frame: every `point@…` fingertip pad and `contact@…` palm, the
+  nearest content-rect edge gaps, and the hand-vs-text pass under the
+  guard's own criteria (≥8px depth / ≥300px²).
+- The fingertip pads are IDENTICAL before/after in every pair (the bend flip
+  moves the elbow, never the wrist target); hand-vs-text CLEAN throughout.
+- fourDoors BEFORE (bend 1) vs AFTER (bend −1): the elbow seats low, the
+  reach reads level onto the door; the door gap stays the designed contact.
+
+Rubric: `docs/remediation-rubric.md` §P2 (P2-a..P2-d).
+

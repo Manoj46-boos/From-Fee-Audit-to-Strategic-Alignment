@@ -1,0 +1,23 @@
+frame t=166682ms · camera dx=51.0 dy=13.5 scale=1.105 · content=9 contact=1 text=1
+
+HAND point@1060,397 [contact] rect(1037,375 44x44) screen(1097,372 49x49)
+     gap    25.0px  (dx 25.0, dy 0.0)  check-1 (170,332 845x68)
+     gap    25.0px  (dx 25.0, dy 0.0)  check-2 (170,410 845x68)
+     gap    64.2px  (dx 25.0, dy 59.1)  check-0 (170,254 845x68)
+     gap    79.4px  (dx 25.0, dy 75.4)  check-3 (170,488 845x68)
+
+contact point@1060,397  (1037,375 44x44)
+content kicker:ASK EACH ONE,   (110,101 469x35)
+content goldRule@110,212  (110,212 120x4)
+content check-0  (170,254 845x68)
+content check-1  (170,332 845x68)
+content check-2  (170,410 845x68)
+content check-3  (170,488 845x68)
+content check-4  (170,566 845x68)
+content goldRule@170,637  (170,637 709x3)
+content stickman@1215,699  (1058,679 314x82)
+
+READING TEXT (1):
+   scene-title  (72,147 478x68)
+
+hand-vs-text: CLEAN

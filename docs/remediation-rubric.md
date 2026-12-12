@@ -60,3 +60,41 @@ fails the render, not the viewer.
 Independent panel (final pass): the gate demonstrably works end-to-end; the
 shipped film is collision-free at the sampled frames and the four stops are
 resolved. Panel scores: identity 8/10 · interaction 8/10 · pacing 8.5/10.
+
+## P2 — the pointAt elbow sign: the mirrored site (render-review pass)
+
+Reviewing the renders produced TWO findings, and the first hypothesis died on
+its own evidence:
+
+1. **The observed fold-up is the MIRRORED site.** The fourDoors hero (the
+   only left-pointing solve behind a MIRRORED rig, `flip: true`) renders the
+   raised-wing fold with the solver's default `bend: 1`: the upper arm rides
+   high, the forearm drops onto the pointed door. The flip mirrors the aim,
+   and the F-07 elbow doctrine (`bend −1` = elbow-down on a solved point)
+   must flip WITH the rig — the P1 fix flipped the aim and left the sign.
+2. **`bend −1` is the WRONG sign for the UNFLIPPED left-pointing sites.** The
+   first attempt swept −1 onto the seven unflipped solves (statPlate,
+   costStack, auditSpine, checklistPlate ×2, moneyFlow, endScreen); the
+   BEFORE/AFTER pairs + the independent panel convicted every one of them —
+   bend −1 WINGS an unflipped left point (elbow to chin height, forearm
+   dropping), with new head-crowding on endScreen/auditSpine. The controlled
+   matrix (one pose, one target per height, only the bend varies —
+   `tools/probe-p2-bend.mjs`, `evidence/p2-matrix/`) settles it: bend +1 is
+   the natural sign at every target height; bend −1 wings it at every height,
+   for the pointR AND the pointL pose classes. The sweep was REVERTED; the
+   reverted builds render byte-identical to the shipped state (8/8 cmp).
+
+| ID | Check (pass =) | Evidence pair |
+|----|----------------|---------------|
+| P2-a | the fourDoors elbow seats BELOW the shoulder→hand line (bend −1 through the mirrored rig) — no wing on the pointed door | `evidence/BEFORE_P2_fourDoors_753.6s.png` / `AFTER_P2_fourDoors_753.6s.png` |
+| P2-b | the seven unflipped left-pointing solves stay on the solver default (+1) and render BYTE-IDENTICAL to the shipped state after the revert (the −1 attempt archived as the disproven direction) | `cmp` 8/8 identical (statPlate, invoiceHook, costStack, auditSpine, checklistPlate ×2, moneyFlow, endScreen); attempt set: `evidence/p2-matrix/AFTER-bendN1-attempt-*` |
+| P2-c | the bend flip moves the elbow, never the wrist target: the fingertip pads are identical before/after in every pair, and hand-vs-text stays CLEAN | `evidence/BEFORE_P2_*_guard.txt` / `AFTER_P2_fourDoors_guard.txt` (tools/guard-rects.mjs) |
+| P2-d | the controlled matrix reproduces the finding synthetically: bend +1 natural / bend −1 winged, at above/at/below-shoulder targets, pointR and pointL poses | `evidence/p2-matrix/bend-matrix-panel.jpg`, `pointL-bend-pair.jpg`, `coststack-3way.jpg` |
+
+Panel ledger note: the archived invoiceHook attempt pair is a zero-delta
+(byte-identical) render — by design: the cold-open host's pointAt already
+carried `bend: -1` in shipped code (F-07), so the −1 attempt never touched
+that scene; its archive entry records the sweep's untouched control, not a
+stale render.
+
+

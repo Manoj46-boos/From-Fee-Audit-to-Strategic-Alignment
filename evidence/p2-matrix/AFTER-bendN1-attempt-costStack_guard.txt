@@ -1,0 +1,24 @@
+frame t=130663ms · camera dx=45.4 dy=25.5 scale=1.059 · content=9 contact=1 text=2
+
+HAND point@1041,402 [contact] rect(1019,380 44x44) screen(1068,396 47x47)
+     gap    25.4px  (dx 25.4, dy 0.0)  row:DEDUCTED INS (150,340 845x74)
+     gap    60.4px  (dx 25.4, dy 54.8)  row:DIRECTLY DEB (150,254 845x74)
+     gap   210.4px  (dx 206.2, dy 41.9)  card@1258,150 (1258,150 430x190)
+     gap   210.4px  (dx 206.2, dy 41.9)  stack-note (1258,150 430x190)
+
+contact point@1041,402  (1019,380 44x44)
+content kicker:ASK FOR THEM S  (110,101 474x35)
+content goldRule@110,212  (110,212 120x4)
+content row:DIRECTLY DEB  (150,254 845x74)
+content row:DEDUCTED INS  (150,340 845x74)
+content card@1258,150  (1258,150 430x190)
+content kicker:KEEP SEPARATE  (1286,180 249x34)
+content stack-note  (1258,150 430x190)
+content stickman@1200,699  (1043,679 314x82)
+content satchel-chart  (1317,400 224x139)
+
+READING TEXT (2):
+   scene-title  (105,176 602x66)
+   source-tag  (966,988 844x34) [screen]
+
+hand-vs-text: CLEAN

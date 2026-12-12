@@ -1,0 +1,22 @@
+frame t=12673ms · camera dx=43.8 dy=20.8 scale=1.039 · content=4 contact=1 text=0
+
+HAND point@498,316 [contact] rect(464,282 68x68) screen(489,293 70x70)
+     gap    14.7px  (dx 14.7, dy 0.0)  card@546,238 (546,238 1135x420)
+     gap    14.7px  (dx 14.7, dy 0.0)  ledger (546,238 1135x420)
+     gap    52.1px  (dx 52.1, dy 0.0)  kicker:THE RELATIONSH (582,250 452x39)
+     gap   504.4px  (dx 252.8, dy 436.5)  goldRule@775,770 (775,770 600x4)
+
+contact point@498,316  (464,282 68x68)
+host    hostBody@307,778  (203,359 208x112)
+host    hostBodyDome@307,778  (240,229 135x130)
+host    hostBodyApex@307,778  (263,133 88x96)
+host    hostBodyHip@307,778  (78,471 458x369)
+host    stickman@307,778  (182,746 250x96)
+content card@546,238  (546,238 1135x420)
+content kicker:THE RELATIONSH  (582,250 452x39)
+content ledger  (546,238 1135x420)
+content goldRule@775,770  (775,770 600x4)
+
+READING TEXT (0):
+
+hand-vs-text: CLEAN

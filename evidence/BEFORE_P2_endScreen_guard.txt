@@ -1,0 +1,22 @@
+frame t=823477ms · camera dx=45.6 dy=19.6 scale=1.119 · content=4 contact=1 text=0
+
+HAND point@1288,352 [contact] rect(1254,318 68x68) screen(1334,312 76x76)
+     gap   468.3px  (dx 468.3, dy 0.0)  card@144,238 (144,238 691x475)
+     gap   468.3px  (dx 468.3, dy 0.0)  end-card (144,238 691x475)
+     gap   720.3px  (dx 659.9, dy 288.7)  watch-next (184,644 480x78)
+     gap   961.2px  (dx 961.2, dy 0.0)  kicker:NEXT WEEK (180,282 215x39)
+
+contact point@1288,352  (1254,318 68x68)
+host    hostBody@1536,713  (1432,294 208x112)
+host    hostBodyDome@1536,713  (1468,164 135x130)
+host    hostBodyApex@1536,713  (1492,68 88x96)
+host    hostBodyHip@1536,713  (1307,406 458x369)
+host    stickman@1536,713  (1411,682 250x96)
+content card@144,238  (144,238 691x475)
+content kicker:NEXT WEEK  (180,282 215x39)
+content end-card  (144,238 691x475)
+content watch-next  (184,644 480x78)
+
+READING TEXT (0):
+
+hand-vs-text: CLEAN

@@ -1,0 +1,20 @@
+frame t=5572ms · camera dx=13.2 dy=7.1 scale=1.054 · content=7 contact=1 text=0
+
+HAND point@1075,417 [contact] rect(1053,395 44x44) screen(1071,394 47x47)
+   !!INSIDE     0.0px  (dx 0.0, dy 0.0)  card@115,259 (115,259 998x400)
+   !!INSIDE     0.0px  (dx 0.0, dy 0.0)  stat-big (149,349 930x190)
+   !!INSIDE     0.0px  (dx 0.0, dy 0.0)  stat-card (115,259 998x400)
+     gap   234.2px  (dx 0.0, dy 234.2)  stat-note (151,661 908x78)
+
+contact point@1075,417  (1053,395 44x44)
+content card@115,259  (115,259 998x400)
+content chip:HALF A POINT,   (149,289 471x52)
+content stat-big  (149,349 930x190)
+content goldRule@151,527  (151,527 400x4)
+content stat-card  (115,259 998x400)
+content stat-note  (151,661 908x78)
+content stickman@1244,718  (1054,698 379x82)
+
+READING TEXT (0):
+
+hand-vs-text: CLEAN
