@@ -113,7 +113,12 @@ export const POSES: Record<string, Pose> = {
   // bearing (with pelvisTilt + it carries the weight), right leg easy,
   // head committing toward the content side. The figure now rests like
   // a person waits, not like a puppet hangs.
-  idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -6, lLL: -1, rLU: 16, rLL: 10, lAU: -16, lAL: -34, rAU: 12, rAL: 40 },
+  // U5 (Market-Standard Visual Audit — HANDS v4): the idle hang's far hand
+  // parked at the crotch line (a third white blob at the hip, the audit's
+  // mitten-at-crotch finding). The forearm tucks closer to the body and
+  // the elbow eases in — the mitten rests BESIDE the trouser seam, not
+  // under the jacket hem (lAL -34 -> -12, lAU -16 -> -8).
+  idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -6, lLL: -1, rLU: 16, rLL: 10, lAU: -8, lAL: -12, rAU: 12, rAL: 40 },
   // B13 (Visual Quality Audit — THE CAMERA DOES ALL THE ACTING): the
   // sentence-spring poses are the body's own voice — their gesture
   // register rises ~28% so the BODY carries the energy the camera
@@ -126,7 +131,14 @@ export const POSES: Record<string, Pose> = {
   // with the plain mitten (the splay-fan palm is retired).
   pointR: { ...base(), rAU: 78, rAL: 96, lAU: -8, lAL: -6, headTilt: -3, lean: 3, lLU: -8, rLU: 9, rLL: 5, rHand: 'point' },
   pointL: { ...base(), lAU: -78, lAL: -96, rAU: 8, rAL: 6, headTilt: 3, lean: -2, lLU: -7, rLU: 9, rLL: 5, lHand: 'point' },
-  present: { ...base(), lAU: -26, lAL: -32, rAU: 54, rAL: 76, smile: 0.5, lean: 2, lLU: -8, rLU: 9, rLL: 6 }, // PHASE-1: the mitten presents
+  // U12 (Market-Standard Visual Audit — THE MIRRORED DOUBLE-GESTURE): the
+  // shipped 'present' key raised BOTH arms (lAU -26/lAL -32 + rAU 54/rAL
+  // 76) — statPlate's $50,000 presentation read as a robotic mirrored
+  // double-point, "a duplicated gesture no presenter makes" (the audit's
+  // S-12 scene finding; standardCompare ran the same oddity). Presenting
+  // is a ONE-ARM verb: the near arm presents, the far arm rests at the
+  // idle hang. Every present staging inherits the fix.
+  present: { ...base(), lAU: -8, lAL: -10, rAU: 54, rAL: 76, smile: 0.5, lean: 2, lLU: -8, rLU: 9, rLL: 6 }, // PHASE-1: the mitten presents · U12: one arm
   think: { ...base(), rAU: 14, rAL: 150, lAU: -14, lAL: -10, headTilt: 5, browRaise: 0.35 },
   shrug: { ...base(), lAU: -66, lAL: -132, rAU: 68, rAL: 128, headTilt: 6, browRaise: 0.6, smile: 0.15 },
   wave: { ...base(), rAU: 104, rAL: 152, lAU: -8, lAL: -6, smile: 0.7, browRaise: 0.4 },

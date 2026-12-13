@@ -1199,15 +1199,10 @@ export function handGlyph(
                  y + Math.cos(a) * s * 0.86 - Math.cos(a + Math.PI / 2) * s * 0.30);
       ctx.stroke();
     }
-    // U-7: the wrist break on the pointing hand — hand separates from sleeve
-    if (rigScale >= 1.5) {
-      ctx.strokeStyle = SUIT.contour; ctx.lineWidth = Math.max(2, 3 * rigScale * 0.4);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x - Math.sin(a) * s * 0.95, y - Math.cos(a) * s * 0.95);
-      ctx.lineTo(x - Math.sin(a) * s * 1.3, y - Math.cos(a) * s * 1.3);
-      ctx.stroke();
-    }
+    // U-7: the wrist break on the pointing hand — RETIRED (U5 final: the
+    // transverse ivory stroke read as the second bar of the dumbbell pair;
+    // the seated cuff carries the separation).
+    void rigScale;
     return;
   }
   // ── 100-JUDGE VISUAL AUDIT (Phase 1) — THE OPEN PALM ──
@@ -1421,15 +1416,8 @@ export function handGlyph(
     ctx.moveTo(bx + Math.sin(ta + Math.PI / 2) * s * 0.20, by + Math.cos(ta + Math.PI / 2) * s * 0.20);
     ctx.lineTo(bx - Math.sin(ta + Math.PI / 2) * s * 0.20, by - Math.cos(ta + Math.PI / 2) * s * 0.20);
     ctx.stroke();
-    // the wrist break — the endScreen figure is a hero-rig close-up
-    if (rigScale >= 1.5) {
-      ctx.strokeStyle = SUIT.contour; ctx.lineWidth = Math.max(2, 3 * rigScale * 0.4);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x - Math.sin(a) * s * 0.95, y - Math.cos(a) * s * 0.95);
-      ctx.lineTo(x - Math.sin(a) * s * 1.3, y - Math.cos(a) * s * 1.3);
-      ctx.stroke();
-    }
+    // the wrist break — RETIRED (U5 final, panel pass 2): the transverse
+    // ivory stroke behind the thumb read as the dumbbell's second bar.
     return;
   }
   // ── THE MITTEN — the film's single resting AND presenting hand ──
@@ -1456,11 +1444,20 @@ export function handGlyph(
   // scallops are RETIRED and the thumb is a SEPARATED capsule — a real
   // slit between palm and thumb, the notch that reads as anatomy at any
   // scale the mitten serves (below rig 1.5).
-    ctx.save();
-  ctx.translate(x + Math.sin(a) * s * 0.4, y + Math.cos(a) * s * 0.4);
+  // U5 (Market-Standard Visual Audit — KILL THE DUMBBELL): the palm mass
+  // tucks closer to the wrist (translate 0.4s -> 0.2s, mass 1.3s x 0.98s ->
+  // 0.95s x 0.84s) so the seated cuff and the palm touch as ONE silhouette,
+  // and at rigs >= 1.25 TWO PRE-INKED FINGER NOTCHES break the leading
+  // edge — the hand reads as a hand, never as a ball/rolled-paper prop.
+  ctx.save();
+  ctx.translate(x + Math.sin(a) * s * 0.2, y + Math.cos(a) * s * 0.2);
   ctx.rotate(a);
   ctx.beginPath();
-  roundRect(ctx, -s * 0.65, -s * 0.46, s * 1.3, s * 0.98, s * 0.44);
+  roundRect(ctx, -s * 0.55, -s * 0.42, s * 0.95, s * 0.84, s * 0.38);
+  if (rigScale >= 1.25) {
+    rrSub(ctx, s * 0.18, -s * 0.22, s * 0.34, s * 0.10, s * 0.05);
+    rrSub(ctx, s * 0.18, s * 0.02, s * 0.34, s * 0.10, s * 0.05);
+  }
   ctx.restore();
   // the thumb — its own capsule, rooted off the palm's edge with a real
   // slit between the masses (the separated-thumb anatomy)
@@ -2380,19 +2377,11 @@ export function drawStickmanV2(
   // (inside handGlyph it sits UNDER the cuff and vanishes — the panel's
   // residual finding). Screen-floored width; rig >= 1.5 only.
   const drawWristBreak = (hx: number, hy: number, aLdeg: number): void => {
-    if (scale < 1.5) return;
-    const aW = aLdeg * D2R;
-    // a TRANSVERSE ivory bar across the sleeve at the wrist — the tailor's
-    // break the premium read expects (the old segment ran ALONG the forearm
-    // and read as a pinstripe, not a separator).
-    const px = Math.sin(aW + Math.PI / 2), py = Math.cos(aW + Math.PI / 2);
-    ctx.strokeStyle = SUIT.contour;
-    ctx.lineWidth = Math.max(2.4, scale * 1.7);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(hx - Math.sin(aW) * 17 + px * 11, hy - Math.cos(aW) * 17 + py * 11);
-    ctx.lineTo(hx - Math.sin(aW) * 17 - px * 11, hy - Math.cos(aW) * 17 - py * 11);
-    ctx.stroke();
+    // U5 final (panel pass 2): RETIRED at every rig — even at hero close-ups
+    // the transverse ivory stroke behind the hand contributed to the
+    // 'bar + ball' dumbbell read the audit convicted (the seated cuff band
+    // already separates hand from sleeve; the break was a second bar).
+    void hx; void hy; void aLdeg;
   };
   const drawWristCuff = (hx: number, hy: number, aLdeg: number, wristW: number): void => {
     ctx.save();
@@ -2403,10 +2392,17 @@ export function drawStickmanV2(
     // was half of the hand's own mass (the "mitten-plus-cuff" bright mass);
     // at 0.68 of the shipped height it reads as a shirt cuff, not a glove gauntlet.
     const cuffK = HAND_V3.cuffH / 0.5; // 0.68 — the height scale vs the shipped band
-    // RUBRIC ITERATION (panel pass 1): the cuff's WIDTH (1.5×wristW) was the
-    // "mitten-plus-cuff brightest mass" at cameo rigs — the ivory slab across
-    // the wrist. The band narrows to the wrist's own width class (1.1×).
-    roundRect(ctx, -wristW * 0.78, -wristW * 0.85 * cuffK, wristW * 1.1, wristW * 1.7 * cuffK, wristW * 0.42);
+    // U5 (Market-Standard Visual Audit — HANDS v4, ONE WRIST ONE HAND): the
+    // transverse ivory bar sat one wrist-length BEHIND the palm — bar and
+    // ball read as a dumbbell / rolled paper / IV drip at every working
+    // scale (the audit's S-05, the single biggest 'cheap stick-figure' tell
+    // left). The band NARROWS to the report's 0.5x-wrist sliver and SEATS
+    // INTO the forearm touching the palm's back edge: cuff and hand fuse
+    // into ONE silhouette — a tailored seam, not a separate prop.
+    // Panel pass 3: the 1.0x band still poked out as a second pill at hero
+    // rigs (the palm mass runs 0.59x at hero) — 0.55x wide × 0.80x tall,
+    // right edge at the palm's back edge.
+    roundRect(ctx, -wristW * 0.95, -wristW * 0.40 * cuffK, wristW * 0.75, wristW * 0.80 * cuffK, wristW * 0.22);
     ctx.fill();
     ctx.restore();
   };
@@ -2765,9 +2761,27 @@ export function drawStickmanV2(
     // 100-JUDGE PANEL REPORT (fix A3 — THE HEM): a 3px ink line across the
     // capsule's bottom edge — the gold mass becomes a hemmed garment
     // instead of a leotard. Skips the prof (ink torso: ink on ink).
+    // U6 (Market-Standard Visual Audit — HEM IN CLOTH, NOT IVORY): the hem
+    // drew in the ivory ink register — the BRIGHTEST mass on the lower
+    // torso, reading as a white belt / waistband under the jacket (S-06).
+    // The seam now draws in a darkened jacket-navy mix (the shoulder-line
+    // seam family) at 2.2px: it reads as a seam in the cloth; the shirt
+    // triangle, tie and lapels stay ivory.
+    // Panel pass 3: the torso capsule's own ivory OUTLINE still traced the
+    // bottom cap — the last ivory wedge at the hem. The bottom cap re-fills
+    // in the cloth navy inside the capsule clip (the drawn outline lives on
+    // everywhere else), then the cloth seam lands on it.
     if (!prof) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 3;
+      ctx.save();
+      torsoPath();
+      ctx.clip();
+      ctx.fillStyle = torsoMass;
+      const capTop = Math.min(lY(0.14, 0), rY(0.14, 0));
+      const capBot = Math.max(lY(0, 0), rY(0, 0));
+      ctx.fillRect(Math.min(lX(0, 0), rX(0, 0)) - 60, capTop - 4, Math.abs(rX(0, 0) - lX(0, 0)) + 120, capBot - capTop + 10);
+      ctx.restore();
+      ctx.strokeStyle = mixHexLocal(OUTFIT.tee, '#0A1420', 0.45);
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(lX(0.045, wH * 0.86), lY(0.045, wH * 0.86));
       ctx.lineTo(rX(0.045, wH * 0.86), rY(0.045, wH * 0.86));
@@ -3308,36 +3322,35 @@ export function drawStickmanV2(
     ctx.translate(hand.ex + 10, hand.ey - 26);
     ctx.rotate(-0.12 + Math.sin(t / 900 + seed) * 0.02);
     ctx.fillStyle = PALETTE.card;
-    roundRect(ctx, -4, -30, 52, 64, 7);
+    // S15/U12 (Market-Standard Visual Audit — THE ILLEGIBLE PROP CARD): the
+    // card shipped 52x64 SCREEN px with 13px value text and a 6.5px label —
+    // an illegible prop (the audit's "either enlarge to >= 20px or drop the
+    // text"). The card grows to 88x104 and the label DROPS: the beat's
+    // number renders value-only at a >= 20px floor (fitted to the card).
+    roundRect(ctx, -6, -34, 88, 104, 9);
     ctx.fill();
     ctx.strokeStyle = ink;
     ctx.lineWidth = 3;
-    roundRect(ctx, -4, -30, 52, 64, 7);
+    roundRect(ctx, -6, -34, 88, 104, 9);
     ctx.stroke();
     ctx.fillStyle = PALETTE.gold;
-    roundRect(ctx, 4, -20, 36, 14, 4);
+    roundRect(ctx, 4, -22, 68, 20, 5);
     ctx.fill();
     // A3 (market review): the card carries the beat's OWN number — value
-    // first, label under the band. The grey placeholder lines retire: a
-    // card the host holds is a card the viewer can read.
+    // only, fitted to the card's inner width (the label retired: at this
+    // scale it could only ever be dust).
     if (r.holdCardData) {
       // (direct ctx.font, not setFont — this is a MINIATURE card in rig
       // units; the TYPE_FLOOR clamp would inflate the text past the plate)
-      ctx.font = '700 13px Inter, sans-serif';
-      let vSize = 13;
-      while (vSize > 8 && ctx.measureText(r.holdCardData.value).width > 40) {
+      let vSize = 30;
+      ctx.font = `700 ${vSize}px Inter, sans-serif`;
+      while (vSize > 20 && ctx.measureText(r.holdCardData.value).width > 72) {
         vSize -= 1;
         ctx.font = `700 ${vSize}px Inter, sans-serif`;
       }
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = 'left';
-      ctx.fillText(r.holdCardData.value, 4, 9);
-      ctx.font = '600 6.5px Inter, sans-serif';
-      ctx.fillStyle = rgba(PALETTE.inkSoft, 0.9);
-      const lab = r.holdCardData.label.length > 20
-        ? r.holdCardData.label.slice(0, 19) + '...'
-        : r.holdCardData.label;
-      ctx.fillText(lab, 4, 22);
+      ctx.fillText(r.holdCardData.value, 8, 22);
     } else {
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.75);
       roundRect(ctx, 4, 2, 30, 5, 2.5);

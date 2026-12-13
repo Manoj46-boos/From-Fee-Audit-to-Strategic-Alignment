@@ -136,10 +136,17 @@ export function drawThumbnail(
   // ── THE HERO OBJECT: the meridian seal, large, right of center ──
   drawK3D(ctx, W * 0.70, H * 0.40, 120, 1, 0, true, 0.28);
 
-  // ── the Counsellor — reacting, center-right on the horizon line ──
+  // ── the Counsellor — reacting, right of center on the horizon line ──
+  // U3 (Market-Standard Visual Audit — CLEAR THE FACE): the shipped staging
+  // drew the figure at W*0.505 (rig 2.2) while the serif punchline's
+  // fit-check box ran 620px wide to x=676 — every variant ended its second
+  // punch line ON the head (the asset's emotional hook, partially behind
+  // the text). The figure moves right (W*0.585) and one rung smaller (rig
+  // 2.0); the punchline box narrows to 470px and starts higher (y=128) —
+  // >= 60px of clearance between the serif and the face in every variant.
   {
-    const rig = 2.2;
-    const gx = W * 0.505;
+    const rig = 2.0;                  // was 2.2
+    const gx = W * 0.585;             // was 0.505
     const gy = H * 0.94;
     // the spotlight pool
     const pool = ctx.createRadialGradient(gx, gy - 200, 0, gx, gy - 200, 300);
@@ -160,10 +167,10 @@ export function drawThumbnail(
 
   // ── THE PUNCHLINE — ivory Playfair with a heavy navy stroke ──
   {
-    const px = 56;
-    let py = 138;
+    const px = 64;                    // U3: was 56
+    let py = 128;                     // U3: was 138
     for (const line of v.punch) {
-      const size = fitCheck(ctx, line, 620, 120, 800, FONT_DISPLAY);
+      const size = fitCheck(ctx, line, 470, 108, 800, FONT_DISPLAY);   // U3: was (620, 120)
       ctx.font = `800 ${size}px ${FONT_DISPLAY}`;
       ctx.lineWidth = 14;
       ctx.lineJoin = 'round';
@@ -208,7 +215,9 @@ export function drawThumbnail(
     ctx.fillStyle = '#101B28';
     ctx.textAlign = 'left';
     ctx.fillText(v.badge.big, bx + 26, by + 52);
-    setFont(ctx, 24, 700, FONT_UI);
+    // U3: the badge label rides its own 28px floor — the shipped 24px
+    // triggered the engine's type-floor warning and still rendered.
+    setFont(ctx, 28, 700, FONT_UI);
     ctx.fillStyle = rgba('#101B28', 0.85);
     ctx.fillText(label, bx + 26, by + 82);
     ctx.textAlign = 'left';

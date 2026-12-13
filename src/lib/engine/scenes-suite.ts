@@ -9,7 +9,7 @@
  */
 
 import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, fmtCountUp, hashStr, landPulse } from './easing';
-import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, TYPE_FLOOR, goldRule, kicker as kickText, mixHex } from './theme';
+import { PALETTE, TONE, card, chip, chipWidth, rgba, roundRect, setFont, glowBlob, paintBg, scenePlate, chapterFamily, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, TYPE_FLOOR, goldRule, kicker as kickText, mixHex, ellipsize } from './theme';
 import { bokehField, drawK3D, softBloom, kMotifs, lightRays, slideUp, subjectHalo, microShake, impactRing, depthShift, camState } from './effects';
 import { Stickman, POSES, blendPose, walkIn, nodPulse, accentPulse, launchPulse, walkSmear, take, heroTake, gestureForSentence, stanceVariance, Pose } from './stickman';
 import { drawStickmanV2, talkAt, armIk, LEG_GEOMETRY } from './stickman-v2';
@@ -161,8 +161,19 @@ function suiteHostSmall(
     /** F15 (Counsellor fix pack — THE FACE ACTS): blend the figure's pose
      *  toward a keyed emotion ("shock" / "wry" — the shipped keys the audit
      *  found idle) by a 0..1 amplitude, so the reaction close-ups read on
-     *  the face, not just the arms. */
-    emotion?: { key: string; amp: number };
+     *  the face, not just the arms.
+     *  U12 (Market-Standard Visual Audit): keepArms — the emotion blend
+     *  re-asserts the gesture's own arm angles at 0.7 after the blend, so
+     *  a two-armed emotion key (shock's flung pair) can never override a
+     *  one-arm presenting silhouette back into the mirrored double-point
+     *  the audit convicted on statPlate. The face keeps the full emotion. */
+    emotion?: { key: string; amp: number; keepArms?: boolean };
+    /** U12 (Market-Standard Visual Audit — ONE-ARM PRESENTING): force the
+     *  far arm to the trouser-seam rest (80% toward idle) — poseAt's sentence
+     *  spring may lift the far arm while pointAt solves the near arm, and
+     *  the pair reads as the mirrored double-point the audit convicted on
+     *  statPlate. The far hand glyph drops to the resting language. */
+    farArmRest?: boolean;
   } = {}
 ): void {
   const ctx = g.ctx;
@@ -180,7 +191,19 @@ function suiteHostSmall(
     words: g.wordTexts,
   });
   if (opts.emotion && POSES[opts.emotion.key]) {
+    const gestureArms = { rAU: pose.rAU, rAL: pose.rAL, lAU: pose.lAU, lAL: pose.lAL, rHand: pose.rHand, lHand: pose.lHand };
     pose = blendPose(pose, POSES[opts.emotion.key], clamp01(opts.emotion.amp));
+    if (opts.emotion.keepArms) {
+      pose = blendPose(pose, { ...pose, ...gestureArms } as Pose, 0.85);
+    }
+  }
+  if (opts.farArmRest) {
+    pose = {
+      ...pose,
+      lAU: pose.lAU * 0.2 - 8 * 0.8,
+      lAL: pose.lAL * 0.2 - 10 * 0.8,
+      lHand: undefined,
+    } as Pose;
   }
   subjectHalo(ctx, x, groundY - 250 * rigScale, 430, 0.85, opts.dataRect ? { ...opts.dataRect, groundY } : undefined);
   drawStickmanV2(ctx, x, groundY, rig, g.t, {
@@ -393,8 +416,12 @@ export function hostScene(g: SceneCtx): void {
           // hip band — the top-left quadrant is the one zone clear of the
           // figure, the type column (x >= 960) and the caption band, at every
           // host block.
+          // EDGE FIX (guard, 392.7s): at the certified camera swing the
+          // card's left border crossed the frame edge by 18-24px (the gold
+          // border clipped on screen). cx3 64 -> 96 clears the edge at the
+          // camera worst case and stays clear of the figure envelope.
           const cw3 = 276, ch3 = 190;
-          const cx3 = 64, cy3 = 120;
+          const cx3 = 96, cy3 = 120;
           statCard(ctx, {
             x: cx3, y: cy3, w: cw3, h: ch3,
             big: cutaway.value, label: cutaway.label,
@@ -422,6 +449,22 @@ export function hostScene(g: SceneCtx): void {
     wordTimes: g.wordTimes,
     words: g.wordTexts,
   });
+  // U7 (Market-Standard Visual Audit — LIFE DURING SPEECH, THE THREE-POSE
+  // MICRO-CYCLE): the shipped host composed ONE pose per sentence and froze
+  // in it — an 8-frame strip over 0.56s of active narration showed an
+  // identical body (the audit's S-07: "a paper doll with a talking mouth").
+  // The composed pose now runs a slow 1.6s triangle across three variants of
+  // itself (base -> emphasis -> rest) plus a word-accent weight pulse: the
+  // body always TRAVELS, and emphasis arrives on stressed words instead of a
+  // frozen stance. The cycle composes AFTER the stance variance (it must act
+  // on the pose that actually draws, not a pre-dilution) and BEFORE the
+  // take()/emotion blends. Pure functions of (g.t, g.wordTimes) — scrub-safe.
+  const cycle = (g.t % 1600) / 1600;
+  const cyclePhase = cycle < 0.4 ? 1 : cycle < 0.7 ? 2 : 0;   // emphasis / rest / base
+  // the emphasis/rest keys ride ON TOP of the composed pose (deltas, not
+  // overrides — the report's three variants of the BASE pose)
+  const EMB = (p: Pose): Pose => ({ ...p, lean: p.lean + 3, headTilt: p.headTilt - 3, rAL: p.rAL + 14, rAU: p.rAU + 6, browRaise: (p.browRaise ?? 0) + 0.25 });
+  const RST = (p: Pose): Pose => ({ ...p, lean: p.lean - 2, headTilt: p.headTilt + 2, rAL: p.rAL - 10, rAU: p.rAU - 5 });
   // R-3 (market-standard visual audit — STANCE VARIANCE, fixes A-3): a
   // deterministic hash picks one of the three asymmetric rest stances per
   // beat (sceneKey + sentence id — consecutive beats of one run rotate too)
@@ -439,7 +482,20 @@ export function hostScene(g: SceneCtx): void {
   // The chapter-card ceremony exemption narrows to the card's first second.
   const cardWindow = g.sceneT < 1200;
   const stance = POSES[stanceVariance(String(s.sceneKey ?? 'host') + '|' + String(g.sentenceId ?? ''))];
-  const grounded = cardWindow ? basePose : twoBandBlend(basePose, stance, 0.45, 0.8);
+  const groundedRaw = cardWindow ? basePose : twoBandBlend(basePose, stance, 0.45, 0.8);
+  // U7: the micro-cycle + the word-accent pulse — applied to the pose that
+  // draws, only while the narration is live (a listener holds his rest).
+  let grounded = groundedRaw;
+  if (g.speaking && cyclePhase === 1) grounded = blendPose(groundedRaw, EMB(groundedRaw), 0.55);
+  if (g.speaking && cyclePhase === 2) grounded = blendPose(groundedRaw, RST(groundedRaw), 0.45);
+  // the word-accent weight pulse: a 180ms hip settle on each stressed word
+  // (wordTimes are beat-local — convert to the group clock the cycle runs on)
+  let accent = 0;
+  for (const wt of g.wordTimes) {
+    const d = g.t - (wt - g.beatT);
+    if (d >= 0 && d < 180) accent = Math.max(accent, 1 - d / 180);
+  }
+  if (accent > 0) grounded = blendPose(grounded, { ...grounded, pelvisTilt: (grounded.pelvisTilt ?? 0) + 4 * accent } as Pose, 0.6);
   // the pivot take — chapter openers and turn sentences
   const pt = pivotTakeStart(s.sceneKey as string, g.sentenceId, g.sentenceT, g.t, g.sceneT, 150, g.chapterIdx, g.sentenceDurMs);
   let pose = grounded;
@@ -496,11 +552,25 @@ export function hostScene(g: SceneCtx): void {
       // trouser mass separates from the navy furniture: the audit's "the
       // navy jacket and navy block fuse into one mass" dies here. The gold
       // hairline on the top edge stays.
+      // B-04 (Market-Standard Visual Audit — THE SLAB GAINS THICKNESS): the
+      // sit read as "a flat slab with no thickness or material — floating
+      // above a shadow". A front lip (a darker band under the face) and a
+      // seated contact shadow now give the slab depth and material at every
+      // scale — furniture, not a decal.
       ctx.fillStyle = rgba(PALETTE.shadow, 0.38);
       roundRect(ctx, perchX - 177, top + 13, 340, hy + 18 - top, 12);
       ctx.fill();
       ctx.fillStyle = mixHex(PALETTE.card, '#2A4763', 0.35);
       roundRect(ctx, perchX - 170, top, 340, hy + 18 - top, 12);
+      ctx.fill();
+      // the front lip — the slab's thickness, one value step deeper
+      ctx.fillStyle = mixHex(PALETTE.card, '#101B28', 0.55);
+      roundRect(ctx, perchX - 170, hy + 2, 340, 14, 6);
+      ctx.fill();
+      // the seated contact shadow — the sitter's weight ON the slab
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.45);
+      ctx.beginPath();
+      ctx.ellipse(perchX, top + 6, 150, 9, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
       ctx.lineWidth = 1.5;
@@ -652,7 +722,13 @@ export function invoiceHook(g: SceneCtx): void {
   // hook-invoice visits) no longer resets the P&L: the five columns land
   // ONCE for the whole run and the plate never empties (the S4 contract
   // becomes true on screen).
-  const appear = (i: number) => easeOutCubic(clamp01((g.runT - 400 - i * 480) / 520));
+  // S13 + U12 (Market-Standard Visual Audit — EARLY CONTENT): the cold
+  // open's plate held near-empty for the film's most watched seconds — the
+  // first column only completed at ~0.9s and the fifth at ~2.8s (the
+  // audit's dead-plate finding). The build tightens: the first column
+  // lands fully by ~0.65s and all five by ~2.1s, so the plate carries
+  // content from the first beat of the promise.
+  const appear = (i: number) => easeOutCubic(clamp01((g.runT - 260 - i * 360) / 420));
   // the fee example the film already wrote for the $50,000 card — routed
   // into the plate it belongs to (S3): the direct-fee column carries the
   // worked arithmetic, the other four carry their line items as mini
@@ -1004,7 +1080,13 @@ export function statPlate(g: SceneCtx): void {
       hand: 'point', strength: 1,
     },
     dataRect: { x: cx, y: cy, w: cw, h: ch },
-    emotion: { key: 'shock', amp: rP * 0.85 },
+    // U12: keepArms + farArmRest — the $50,000 presenting silhouette stays
+    // ONE ARM (the pointAt-solved near arm); the shock key's flung pair may
+    // not re-mirror the double-point the audit convicted on exactly this
+    // beat (the face still takes the gasp), and poseAt's far-arm lift is
+    // rested to the trouser seam.
+    emotion: { key: 'shock', amp: rP * 0.85, keepArms: true },
+    farArmRest: true,
   });
   // U-2 Patch A (Market-Standard Visual Audit — THE DISCLOSURE BELONGS TO
   // THE PLATE): the source line right-aligns INTO the plate's zone — the
@@ -1064,7 +1146,12 @@ export function bigLine(g: SceneCtx): void {
   {
     const SUITE_STAGE = 1080 * 0.64 + 8;
     const side = g.chapterIdx % 2 === 0 ? 1 : -1;
-    const cxEdge = side === 1 ? W * 0.885 : W * 0.115;
+    // U12 (Market-Standard Visual Audit — FIGURE PLACEMENT PASS): the left
+    // seat at W*0.115 clipped the figure at the frame edge on the odd-
+    // chapter slams (c4-big's "WHICH CONSTRAINTS EXIST" rendered him
+    // half-out of frame — S-12). The left seat moves to W*0.155, keeping
+    // the registered envelope inside the frame at the camera worst case.
+    const cxEdge = side === 1 ? W * 0.885 : W * 0.155;
     presenterCameo(g, cxEdge, SUITE_STAGE, FIGURE_SCALE.cameo, null, { present: true });
     declareHostContact('bigline-0', 'bigline-1');
   }
@@ -1167,8 +1254,12 @@ export function questionPlate(g: SceneCtx): void {
   });
   // the signature rule — the letter's foot
   goldRule(ctx, cx + 42, cy + ch - 90, 180, clamp01((g.t - 700) / 500), { h: 3 });
+  // U11 (Market-Standard Visual Audit — SMALL-TYPE FLOORS): the footnote
+  // was the frame's whisper line — inkFaint at 0.9 on the glass card, the
+  // audit's "unreadable at 1080p, invisible at feed". The size holds the
+  // 26px floor; the ink rises to the readable soft register.
   setFont(ctx, 26, 500, FONT_UI);
-  ctx.fillStyle = rgba(PALETTE.inkFaint, 0.9);
+  ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
   if (note) wrapText(ctx, note, cw - 90, 26, 500).slice(0, 2).forEach((ln, i) => {
     ctx.fillText(ln, cx + 42, cy + ch - 52 + i * 34);
   });
@@ -1235,7 +1326,12 @@ export function quotePlate(g: SceneCtx): void {
   // same pattern as gapBars), so the source-quote rooms keep the
   // 'person at the whiteboard' contract.
   presenterCameo(
-    g, W * 0.865, 1080 * 0.64 + 8, 1.7,
+    // B-07 (Market-Standard Visual Audit): the shipped seat (0.865 of W)
+    // stood the figure ON the quote card's right edge — his silhouette
+    // competed with the quote text's last column. The seat moves to 0.90:
+    // the torso clears the card by ~80px, and the U8 touch beat still
+    // lands the hand ON the card's near edge (the designed contact).
+    g, W * 0.90, 1080 * 0.64 + 8, 1.7,
     { x: px, y: py, w: pw, h: Math.min(ph, H * 0.58) },   // the letter card
   );
   declareHostContact('quote-card');   // the cameo arm parks on the card's
@@ -1380,7 +1476,14 @@ export function commentPrompt(g: SceneCtx): void {
     // camera-safe bound — all five chips land on one row, fully inside at
     // the certified camera worst case (the probe measured reframe 1.12 +
     // drift: design content must end ≤ ~1700).
-    const rowStartX = 120;
+    // U12 (Market-Standard Visual Audit — FIGURE PLACEMENT PASS): the
+    // figure's seat sat at W*0.115 with the chip row starting at x=120 —
+    // the cameo stood ON the first agenda chip ('the real cost' partially
+    // behind his leg) and clipped at the left frame edge at the camera
+    // worst case (S-12). The seat moves right to W*0.155 and the chip row
+    // starts BEYOND the figure's registered envelope (seat + half-rig + air).
+    const cameoSeat = W * 0.155;
+    const rowStartX = Math.round(cameoSeat + 132);
     const rowMaxW = 1700 - rowStartX;
     let cx2 = rowStartX;
     let cy2 = qy + 320;
@@ -1397,14 +1500,46 @@ export function commentPrompt(g: SceneCtx): void {
     });
     registerRect('comment-chips', rowStartX, cy2 + 22, Math.min(cx2 - rowStartX, rowMaxW), 58);
   }
+  // R-4 (Market-Standard Visual Audit §4.3 — THE BINGE BRIDGE): the
+  // fourDoors + commentPrompt sequence is the natural bridge to the next
+  // video; the next-video title rides commentPrompt as a serif line (instead
+  // of leaving the bridge to the generic end card alone). ONE run-in line —
+  // gold label + Playfair title — sitting in the clear band between the
+  // agenda chips and the caption zone: the two-line block crossed the
+  // caption-zone floor (772) under this scene's 1.12-scale camera worst
+  // case at the guard's dense pass; the single line at baseline 700 clears
+  // it at the camera worst case.
+  {
+    const a = easeOutCubic(clamp01((g.t - 900) / 600));
+    if (a > 0 && g.nextVideoTitle) {
+      const base = 700;
+      ctx.save();
+      ctx.globalAlpha = a;
+      setFont(ctx, 26, 800, FONT_UI);
+      const kick = 'NEXT ON THIS CHANNEL  ';
+      ctx.fillStyle = PALETTE.goldInk;
+      ctx.textAlign = 'left';
+      const kw = ctx.measureText(kick).width;
+      ctx.fillText(kick, W * 0.42, base);
+      setFont(ctx, 34, 700, FONT_DISPLAY);
+      ctx.fillStyle = PALETTE.ink;
+      const nvt = ellipsize(ctx, g.nextVideoTitle, W * 0.58 - kw);
+      ctx.fillText(nvt, W * 0.42 + kw, base);
+      ctx.restore();
+      registerRect('comment-next', W * 0.42, base - 34, W * 0.5, 40);
+    }
+  }
   // R-8 (market-standard visual audit — TOTAL FIGURE COVERAGE, fixes B-4):
   // the final engagement beat shipped figure-free with a static ~12s tail
   // (B-10). The Counsellor joins at the silhouette register (U-6) — the
   // seal owns the left third, the presenter stands beside it presenting the
   // question card without crossing it — and his talk-cycle motion carries
   // the tail while the chips' settle stagger lands.
+  // U12: the seat moves 0.115 -> 0.155 of W — the shipped seat clipped the
+  // figure at the left frame edge at the camera worst case and parked him
+  // on the first agenda chip (S-12).
   presenterCameo(
-    g, W * 0.115, 1080 * 0.64 + 8, 1.7, null, { present: true },
+    g, W * 0.155, 1080 * 0.64 + 8, 1.7, null, { present: true },
   );
 }
 

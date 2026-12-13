@@ -132,8 +132,17 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // $50,000 arithmetic landing (hook-50k), the incentive chain's payoff
   // question (c3-flow), and the four-decision moment (c7-doors). Same
   // engine clocks, new scenes, Suite amplitudes.
-  'hook-50k': { atFrac: 0.34, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.paradox, px: 350, py: 550 },
-  'c3-flow': { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 1420, py: 560 },
+  // U1 (Market-Standard Visual Audit — CAP THE REACTION PUSH): a push of
+  // amp A pivoting at px shifts content horizontally by (960-px)*A. The
+  // shipped 0.4 push at px 1420 translated the title column LEFT by up to
+  // 184px — the moneyFlow kicker slid fully off the left edge and the
+  // headline landed flush at x=0-56 for ~1.5-2s of the film's core scene
+  // (the audit's S-01, measured by pixel scan at x=0). Right-pivoted
+  // reactions now cap at 0.16-0.20 (the ~90px shift budget of the 150px
+  // title column); the left-pivoted hook-50k drops to the report's 0.22;
+  // the close-up read still carries through faceScale + DOF + the veil.
+  'hook-50k': { atFrac: 0.34, durMs: AMP.reactionWindowMs, amp: 0.22, px: 420, py: 550 },
+  'c3-flow': { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: 0.16, px: 1280, py: 560 },
   // S7 (Market-Standard Visual Audit): the four-decision moment's push used
   // the film's near-max amplitude (0.32) pivoting at x=500 — at the peak it
   // swung the centered payoff row ~160px past the frame edge, cropping
@@ -154,8 +163,11 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // full-width serif block runs the c7-doors precedent (0.20, pivot on the
   // text) — the same guard arbitration the S7 note records for wide
   // stagings (a 0.32 push crops the statement mid-line).
-  'c2-case': { atFrac: 0.52, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 660, py: 460 },
-  'c6-flags': { atFrac: 0.55, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 720, py: 470 },
+  // U1: the case-folder and flag-row pushes join the capped band — the
+  // same left-anchored cluster class the S-01 measurement convicted on
+  // c3-flow (0.32 pivots shoved the kicker past the safe zone at the peak).
+  'c2-case': { atFrac: 0.52, durMs: AMP.reactionWindowMs, amp: 0.18, px: 760, py: 460 },
+  'c6-flags': { atFrac: 0.55, durMs: AMP.reactionWindowMs, amp: 0.18, px: 820, py: 470 },
   'c7-transition': { atFrac: 0.5, durMs: AMP.reactionWindowMs, amp: 0.20, px: 1300, py: 500 },
 };
 

@@ -80,7 +80,7 @@ export const PALETTE: Palette = {
   goldDeep: '#93783F',
   goldDisplay: '#E4C78C',
   goldInk: '#DCC084',
-  goldWash: '#243447',
+  goldWash: '#1B3247',
   up: '#1E8C77',
   upSoft: '#143339',
   down: '#B8524C',
@@ -163,6 +163,25 @@ export function rgba(hex: string, a: number): string {
   const g = parseInt(h.slice(2, 4), 16);
   const b = parseInt(h.slice(4, 6), 16);
   return `rgba(${r},${g},${b},${a})`;
+}
+
+/** U11 (Market-Standard Visual Audit — MEASURE-AND-ELLIPSIZE): the one-line
+ *  helper the small-type call sites consume — if the string does not fit
+ *  maxW, trim it and close with an ellipsis. Panel refinement (pass 2): the
+ *  trim prefers a WORD boundary — a character-trim ellipsis still read as a
+ *  mid-word clip ("liq…"). If a word boundary lands within the last 40% of
+ *  the trimmed string, break there; otherwise trim characters (very long
+ *  single words only). */
+export function ellipsize(ctx: CanvasRenderingContext2D, s: string, maxW: number): string {
+  if (ctx.measureText(s).width <= maxW) return s;
+  let t = s;
+  while (t.length > 1 && ctx.measureText(t + '...').width > maxW) t = t.slice(0, -1);
+  const cut = t.trimEnd();
+  const lastSpace = cut.lastIndexOf(' ');
+  if (lastSpace > cut.length * 0.6) {
+    return cut.slice(0, lastSpace).trimEnd() + '...';
+  }
+  return cut + '...';
 }
 
 export function hexLerp(a: string, b: string, t: number): string {
@@ -612,11 +631,19 @@ export function scenePlate(
     : tone === 'steel' ? STEEL_TONE.soft
     : PALETTE.bgSoft;
   // the chapter wash routes through the vivid accents, at dark-room alpha
+  // U9 (panel pass 3): the gold/steel accents mix with the navy family
+  // BEFORE entering the room plate (the raw champagne accent greying the
+  // #1B3247 base was the olive-fog source — the report's "navy family with
+  // a warm cast").
+  const navyAccent =
+    tone === 'gold' ? mixHex(PALETTE.gold, PALETTE.bgSoft, 0.45)
+    : tone === 'steel' ? mixHex(STEEL_TONE.main, PALETTE.bgSoft, 0.35)
+    : null;
   const soft = mixHex(
     softBase,
     tone === 'down' ? PALETTE.down
-    : tone === 'gold' ? PALETTE.gold
-    : tone === 'steel' ? STEEL_TONE.main
+    : tone === 'gold' ? (navyAccent as string)
+    : tone === 'steel' ? (navyAccent as string)
     : PALETTE.up,
     0.22
   );
@@ -739,10 +766,14 @@ export function paintBg(
   let wash =
     chapterTone === 'up' ? PALETTE.up
     : chapterTone === 'down' ? PALETTE.down
-    : chapterTone === 'gold' ? PALETTE.gold
-    // R-7: the steel room — chapter four's own wash, treated exactly like
-    // 'up' (same strength band); the hex values carry the hue difference.
-    : chapterTone === 'steel' ? STEEL_TONE.main
+    // U9 (Market-Standard Visual Audit — panel pass 2): the report's own
+    // sentence — "re-anchor them to the navy family with a warm cast" —
+    // applied to the corner-wash COLOR: the gold/steel rooms washed with
+    // raw champagne and read as olive fog. The wash hue now mixes 45% of
+    // the navy family into the champagne/steel accents — the corner glow
+    // keeps the chapter's warm identity ON a navy base.
+    : chapterTone === 'gold' ? mixHex(PALETTE.gold, PALETTE.bgSoft, 0.45)
+    : chapterTone === 'steel' ? mixHex(STEEL_TONE.main, PALETTE.bgSoft, 0.35)
     : PALETTE.sage;
   // per-chapter hue drift so consecutive rooms never read identical
   {
@@ -773,9 +804,16 @@ export function paintBg(
     const t2 = tint[washChapter];
     if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);
   }
+  // U9 (Market-Standard Visual Audit — DE-MUD THE MID-FILM ROOMS, second
+  // lever): the gold/steel corner washes desaturated the navy field into
+  // the grey-olive fog the audit convicted (chapters 2/5/6 — ~40% of the
+  // runtime). The report's own ratio (0.22 -> 0.16, -27%) applied to the
+  // paintBg corner strength: gold 0.17 -> 0.12, steel 0.17 -> 0.12 — the
+  // room keeps its chapter warmth, the navy boardroom reads through.
   const strength =
     chapterTone === 'neutral' ? 0.16
-    : chapterTone === 'gold' ? 0.17
+    : chapterTone === 'gold' ? 0.12
+    : chapterTone === 'steel' ? 0.12
     : chapterTone === 'down' ? 0.13
     : 0.17;
   // the corner washes breathe on a 6s clock — the room is alive

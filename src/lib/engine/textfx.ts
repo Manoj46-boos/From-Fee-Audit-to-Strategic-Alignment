@@ -6,8 +6,8 @@ import { chapterAccent, drawK3D } from './effects';
  */
 
 import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './easing';
-import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, kicker as kickText } from './theme';
-import { registerPill, registerFixed } from './collision';
+import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, kicker as kickText, ellipsize } from './theme';
+import { registerPill, registerFixed, registerRect } from './collision';
 import { captionDuplicatesHeadline } from './scene-context';
 // R-7 (market-standard visual audit — UPGRADE C): the fourth chapter tone.
 import { STEEL_TONE } from './upgrade-c';
@@ -163,8 +163,14 @@ export function drawCaptions(
 
   const fadeIn = clamp01((tMs - (active.start - 120)) / 120);
   const fadeOut = 1 - clamp01((tMs - active.end) / 260);
-  // F-18: the dimmed pill rides 0.45 alpha during the dedup window
-  const fade = Math.min(fadeIn, fadeOut) * (dedupDim ? 0.45 : 1);
+  // F-18: the dimmed pill rides 0.78 alpha during the dedup window —
+  // U10 (Market-Standard Visual Audit — KEEP CAPTIONS READABLE): the 0.45
+  // register tuned to avoid double-text shouting overshoots into
+  // invisibility after encode — on the rendered statement frames the pill
+  // sat at ~0.2-0.45 alpha and the sound-off viewer lost the payoff at the
+  // moment of maximum emphasis. 0.78 keeps the rhythm (the serif carries
+  // the line; the pill no longer whispers) without shouting.
+  const fade = Math.min(fadeIn, fadeOut) * (dedupDim ? 0.78 : 1);
   const enterMs = tMs - (active.start - 120);
   const enterE = springTo(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
   const enterDy = (1 - enterE) * 14;
@@ -247,6 +253,20 @@ export function drawCaptions(
   ctx.restore();
 }
 
+/** R-3 (Market-Standard Visual Audit §4.3 — CHAPTER RE-HOOKS): the Vault
+ *  Plate payoff chip — the chapter's layer + its payoff number/phrase, so a
+ *  skimming viewer gets the promise at every ceremony. One chip per card,
+ *  28px+ type, the 2.1s hold unchanged. Keyed by the card's 1-based index
+ *  (1..5 = the five tests, 6 = the decision; 7 falls back to the decision). */
+export const PAYOFF_CHIPS: Record<number, [string, string]> = {
+  1: ['the all-in number', '$50,000 on $10M — priced in dollars'],
+  2: ['the fund layer', '$ hidden in product costs'],
+  3: ['the mandate', 'who may act — and for whom'],
+  4: ['the evidence test', 'proof, not the adjective'],
+  5: ['the stress test', 'the bad-year answer, in writing'],
+  6: ['the decision', 'four doors — one chosen in writing'],
+};
+
 /** Chapter card — THE VAULT PLATE, the Suite's 0.9s interstitial. */
 export function drawChapterCard(
   ctx: CanvasRenderingContext2D,
@@ -289,7 +309,11 @@ export function drawChapterCard(
     : tone === 'up' ? PALETTE.up
     : tone === 'steel' ? STEEL_TONE.main
     : PALETTE.sage;
-  cw.addColorStop(0, rgba(washCol, 0.22));
+  // U9 (Market-Standard Visual Audit — DE-MUD THE MID-FILM ROOMS): the
+  // corner wash alpha drops 0.22 -> 0.16 on the gold/steel chapter cards —
+  // the wash tints the room without greying the reading surfaces (the
+  // ivory type keeps its contrast register on the desaturated families).
+  cw.addColorStop(0, rgba(washCol, tone === 'gold' || tone === 'steel' ? 0.16 : 0.22));
   cw.addColorStop(1, rgba(washCol, 0));
   ctx.fillStyle = cw;
   ctx.fillRect(0, 0, W, H);
@@ -344,16 +368,68 @@ export function drawChapterCard(
     ctx.moveTo(x, H * 0.355);
     ctx.lineTo(x + 300 * inA, H * 0.355);
     ctx.stroke();
-    // the title — Playfair ivory, one or two wrapped lines
-    setFont(ctx, 68, 700, FONT_DISPLAY);
+    // the title — Playfair ivory, up to three wrapped lines, never
+    // truncated (U4: the silent 2-line cap dropped the five-test promise's
+    // payoff word on cards 04 and 07)
+    setFont(ctx, 56, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    const lines = wrapTitle(ctx, title, W * 0.48);
+    const lines = wrapTitle(ctx, title, W * 0.52);
     lines.forEach((ln, i) => {
       ctx.globalAlpha = Math.min(1, a * 1.35) * easeOutCubic(clamp01((t - 80 - i * 70) / 300));
-      ctx.fillText(ln, x, H * 0.46 + i * 84);
+      ctx.fillText(ln, x, H * 0.44 + i * 74);
     });
+    // R-3 (Market-Standard Visual Audit §4.3 — CHAPTER RE-HOOKS): every
+    // Vault Plate carries the chapter's payoff number/phrase as a small
+    // chip, so a skimming viewer gets the promise at every ceremony. One
+    // chip, 28px+ type, the 2.1s hold unchanged. Registered so the card's
+    // content joins the composition floors (the S-14 sparse-hold read dies
+    // with real content, not chrome).
+    // (the card's index is the 1-based CHAPTER number: 2 = test one …
+    // 6 = test five, 7 = the decision — the numeral formula below keys the
+    // same way — so the chip table reads index-1)
+    const chip = PAYOFF_CHIPS[index - 1] ?? PAYOFF_CHIPS[6];
+    if (chip) {
+      // cy0 0.685 -> 0.615: the chip's mapped bottom crossed the caption-zone
+      // floor (772) under the card camera at the guard's dense pass — the
+      // chip now clears the zone at the camera worst case and holds 24px
+      // below the 3-line title block's descenders.
+      const cy0 = H * 0.615;
+      setFont(ctx, 28, 700, FONT_UI);
+      const label = chip[0].toUpperCase();
+      const lw = ctx.measureText(label).width;
+      setFont(ctx, 28, 600, FONT_UI);
+      const payoff = ellipsize(ctx, chip[1], W * 0.52 - lw - 84);
+      const pw = ctx.measureText(payoff).width;
+      const chw = lw + pw + 88;
+      const chipIn = easeOutCubic(clamp01((t - 420) / 380));
+      ctx.globalAlpha = a * chipIn;
+      ctx.fillStyle = rgba(PALETTE.card, 0.78);
+      roundRect(ctx, x, cy0, chw, 52, 26);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, x, cy0, chw, 52, 26);
+      ctx.stroke();
+      // the chip's gold diamond — the rail's own mark, carried into the chip
+      ctx.save();
+      ctx.translate(x + 30, cy0 + 26);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.fillRect(-5, -5, 10, 10);
+      ctx.restore();
+      ctx.textBaseline = 'middle';
+      setFont(ctx, 28, 700, FONT_UI);
+      ctx.fillStyle = PALETTE.goldInk;
+      ctx.fillText(label, x + 50, cy0 + 27);
+      setFont(ctx, 28, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(payoff, x + 50 + lw + 18, cy0 + 27);
+      ctx.textBaseline = 'alphabetic';
+      ctx.globalAlpha = a;
+      registerRect('chapter-chip', x, cy0, chw, 52);
+    }
     ctx.restore();
   }
   // the chapter's accent object — bottom band, background register
@@ -413,7 +489,13 @@ function wrapTitle(ctx: CanvasRenderingContext2D, title: string, maxW: number): 
     }
   }
   if (cur) lines.push(cur);
-  return lines.slice(0, 2);
+  // U4 (Market-Standard Visual Audit — NEVER TRUNCATED): the silent 2-line
+  // cap dropped the payoff word of the five-test promise — card 04 shipped
+  // "ask personalization to produce" ("evidence" gone) and card 07 shipped
+  // "restructure or" ("replace" gone), no ellipsis, no reflow. The cap
+  // rises to three lines; the 56px / 0.52W title block below keeps three
+  // lines clear of the meridian rail.
+  return lines.slice(0, 3);
 }
 
 /** Corner watermark: the meridian seal + the channel lockup. */

@@ -73,6 +73,7 @@ const timeline = require(path.join(BUILD, 'timeline.js'));
 const director = require(path.join(BUILD, 'director.js'));
 const audio = require(path.join(BUILD, 'audio.js'));
 const beds = require(path.join(BUILD, 'beds.js'));
+const effects = require(path.join(BUILD, 'effects.js'));
 
 // ── U-04 + U-05 + U-13: THE GATES RIDE THE PRODUCTION RENDER ────────────────
 // The audit's process bug: the type floor warned and shipped (F-02), the
@@ -84,7 +85,8 @@ const beds = require(path.join(BUILD, 'beds.js'));
 //                 fail the render (exit 2) instead of shipping.
 //   F-10 gate   — the timeline itself throws past the 16-minute band.
 const { setTypeFloorMode } = require(path.join(BUILD, 'theme.js'));
-const { collisionGuard, collectViolations } = require(path.join(BUILD, 'collision.js'));
+const collisionMod = require(path.join(BUILD, 'collision.js'));
+const { collisionGuard, collectViolations } = collisionMod;
 setTypeFloorMode('throw');
 collisionGuard.enabled = true;                 // the judge rides along now
 
@@ -295,9 +297,36 @@ const ff = spawn('ffmpeg', [
 ], { stdio: ['pipe', 'inherit', 'inherit'] });
 
 let drawn = 0;
+let titleEdgeViolations = [];
+const TITLE_EDGE_MIN_X = 40;   // the reading column's floor at the exact camera
 const t0 = Date.now();
 for (let f = startFrame; f < endFrame; f++) {
   drawFrame(ctx, tl, (f / FPS) * 1000, opts);
+  // ── 4.4 TITLE-EDGE GATE (Market-Standard Visual Audit) ──
+  // The audit's S-01/S-02 class: the kicker/headline column cropped at the
+  // left frame edge by the reaction push + whip/drift stack — the shipped
+  // guard EXEMPTED reaction windows from its exact-camera pass, so the
+  // crop class slipped every sweep. This gate measures the registered
+  // 'scene-title'/'scene-kicker' rects through the frame's EXACT camera
+  // (effects.camState — published after the reaction block) and counts a
+  // violation when the reading column maps left of x=40. The U1 amplitude
+  // caps + the -80 clamp prove themselves here, per frame, every render.
+  {
+    const cam = effects.camState;
+    if (cam && typeof cam.dx === 'number') {
+      // camState.dx publishes camX*scale (the guard's convention); the
+      // scene transform translates by camX unscaled, so recover camX first
+      const camX = cam.scale ? cam.dx / cam.scale : cam.dx;
+      for (const t of (collisionMod.collisionGuard.texts ?? [])) {
+        if (t.screen) continue;
+        if (t.id !== 'scene-title' && t.id !== 'scene-kicker') continue;
+        const x0 = (t.x - 960) * cam.scale + 960 + camX;
+        if (x0 < TITLE_EDGE_MIN_X) {
+          titleEdgeViolations.push({ f, t: Math.round((f / FPS) * 1000), id: t.id, x0: Math.round(x0) });
+        }
+      }
+    }
+  }
   let buf = canvas.toBuffer('raw');
   if (buf.length !== W * H * 4) {
     // the canvas surface reset under memory pressure — recreate, redraw once
@@ -338,6 +367,36 @@ console.log(`\nvideo ✓ (${drawn} frames in ${((Date.now() - t0) / 1000 / 60).t
     fs.writeFileSync(outArg.replace(/\.mp4$/, '.violations.json'), JSON.stringify(violations, null, 1));
     console.error(`[guard] ${violations.length} violations - see .violations.json`);
     process.exitCode = 2;                        // fail the render, not the viewer
+  }
+}
+
+// ── 4.4 TITLE-EDGE GATE verdict (Market-Standard Visual Audit §4.4) ──────
+{
+  if (titleEdgeViolations.length) {
+    fs.writeFileSync(outArg.replace(/\.mp4$/, '.title-edge.json'), JSON.stringify(titleEdgeViolations, null, 1));
+    console.error(`[title-edge] ${titleEdgeViolations.length} frame(s) mapped the reading column left of x=${TITLE_EDGE_MIN_X} - see .title-edge.json`);
+    process.exitCode = 6;                        // the title-edge gate
+  } else if (endFrame - startFrame > 300) {
+    console.log('[title-edge] clean - the reading column held x >= 40 at the exact camera');
+  }
+}
+
+// ── 4.3 NOVELTY GATE (Market-Standard Visual Audit §4.3) ─────────────────
+// The retention pacing upgrade: the novelty audit runs as a HARD gate on
+// the full render (not as an advisory tool) — a >=3s static window fails
+// the upload path exactly like the collision guard does (exit 7).
+{
+  const coveredAll = fromMs === 0 && endFrame >= tl.totalFrames - 2;
+  if (coveredAll && !args.includes('--skip-novelty')) {
+    console.log('novelty gate: auditing the rendered timeline (3s static window = fail)…');
+    try {
+      execSync('node tools/novelty-audit.mjs --out .render-assets/novelty-report.json',
+        { stdio: 'inherit', cwd: REPO });
+      console.log('novelty gate: clean');
+    } catch {
+      console.error('[novelty] dead windows found - the upload path fails (exit 7)');
+      process.exitCode = 7;
+    }
   }
 }
 

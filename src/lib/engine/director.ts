@@ -418,6 +418,13 @@ function cameraV2(
     // with the Phase-4 smear on the slam cuts.
     camX += dir * AMP.whipPx * whip;
     camY += 4 * whip;
+    // U2 SAFETY (Market-Standard Visual Audit — LEFT-EDGE SAFE ZONE): a
+    // negative-direction whip stacks on the negative sine drift at group
+    // entries and swings the title column to x=105 and past (the audit's
+    // S-02: moneyFlow's headline oscillated x=99-135 within one scene).
+    // The whip's negative extreme floors at -70px so the settle can never
+    // compound past the safe zone on negative drift.
+    if (camX < -70) camX = -70;
   }
   // P2 U10 (SIMPLIFY THE CAMERA — RETIRED): the micro-event scheduler
   // (a 700ms push + 14px truck every ~4s in chapters 1-3) fought the
@@ -552,6 +559,22 @@ function cameraV2(
     camX = camX * rs + (960 - spec.px) * (rs - 1);
     camY = camY * rs + (540 - spec.py) * (rs - 1);
     camScale *= rs;
+    // U1 SAFETY (Market-Standard Visual Audit — CAP THE REACTION PUSH):
+    // no combination of push + drift may translate the title column off
+    // the frame. The hard left-edge clamp bounds the composed camera even
+    // if a future amplitude regresses: at camX -80 the 150px title column
+    // still lands at x >= 70 on screen at the push's scale.
+    if (camX < -80) camX = -80;
+    // the composed left-edge guarantee: the title column (titleRow x=150)
+    // must map >= 40 at this exact camera. The scene transform maps a
+    // design x to screen as (x-960)*scale + 960 + camX. A right-pivoted
+    // push shifts everything left of the pivot left; when push + drift
+    // would land the reading column inside the floor, the camera trades
+    // the overshoot for pure offset — the close-up keeps its push, the
+    // text keeps its edge. (The report's own U1(b) mechanism, enforced on
+    // the composed state.)
+    const mappedTitle = (150 - 960) * camScale + 960 + camX;
+    if (mappedTitle < 40) camX += 40 - mappedTitle;
   }
   // P1-2 + PANEL-12/P2-2 (report §14.2): scene EXIT — a 4-GRAMMAR
   // ROTATION, stable and ordered by group index (deterministic):
