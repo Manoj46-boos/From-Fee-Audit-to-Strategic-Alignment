@@ -692,6 +692,12 @@ export function hostScene(g: SceneCtx): void {
     const exitX = finalX + exitP * 320;
     const wp = walkIn(exitP * 900, finalX, exitX, 900, pose, HOST_SCALE, 7);
     drawStickmanV2(ctx, wp.x, hy + 8, HOST_SCALE, g.t, {
+      // F17 residual (the P10 per-frame catch): at the right-column blocks
+      // the exit walker's head crossed the reading column for the beat's
+      // last 3-4 frames. The exit now FADES as it crosses (the classic
+      // walk-out-and-dissolve), so the headline reads at every frame and
+      // the transit reads as a natural exit, not a collision.
+      alpha: 1 - exitP * 0.85,
       pose: { ...wp.pose, headTilt: Math.min(wp.pose.headTilt ?? 0, 5) },
       look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,

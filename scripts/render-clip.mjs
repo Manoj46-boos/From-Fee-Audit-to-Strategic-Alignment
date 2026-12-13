@@ -390,6 +390,7 @@ console.log(`\nvideo ✓ (${drawn} frames in ${((Date.now() - t0) / 1000 / 60).t
     byKind[k] = (byKind[k] ?? 0) + 1;
     const env = String(v.id ?? '').startsWith('hostBody') || String(v.id ?? '').startsWith('stickman@');
     if (k === 'host' && v.depth < hostHardDepth) continue;       // envelope graze class
+    if (k === 'host' && String(v.id ?? '').startsWith('hostBodyWalk')) continue; // the exit/entry stride transit (the walker fades as it crosses)
     if (k === 'edge' && env) continue;                            // walking band at the camera worst case
     if (k === 'edge' && ['headline', 'scene-title', 'scene-kicker'].includes(String(v.id ?? ''))) continue; // the title-edge gate owns the reading column (own threshold + exit 6)
     hard.push(v);

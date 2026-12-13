@@ -2005,8 +2005,14 @@ export function drawStickmanV2(
     // caption-protection band), but only when its rect is actually
     // on-canvas — a walk-in's head crossing the edge is correct animation.
     if (cx - 40 * scale >= 0 && cx + 40 * scale <= 1920) {
+      // F17 residual (P10 per-frame catch): the WALKING head band registers
+      // under its own id — a stride transit across a reading column is the
+      // animation the viewer asked for (U-1 Patch A's edge doctrine
+      // extended to content transits); the verdict budgets the class while
+      // the band keeps every other check. Static heads keep hostBody@.
+      const headId = r.walkPhase !== undefined ? 'hostBodyWalk' : 'hostBody';
       registerRect(
-        `hostBody@${Math.round(cx)},${Math.round(groundY)}`,
+        `${headId}@${Math.round(cx)},${Math.round(groundY)}`,
         cx - 40 * scale, groundY - 161 * scale, 80 * scale, 43 * scale,
         'host'
       );
