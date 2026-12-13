@@ -162,6 +162,16 @@ export function drawThumbnail(
       talk: THUMB_PARITY.talk,
       jaw2x: THUMB_PARITY.jaw2x,
       subject: true,
+      // P7 (visual audit — THE THUMBNAIL POSE): all four shipped variants
+      // staged the same limp pose — both arms hanging, the far hands
+      // rendering as two detached white balls next to the seal (verified on
+      // the rendered variants). Keep the gasp FACE; engage the NEAR ARM on
+      // the seal — the pointing solve overrides the hanging near arm so the
+      // figure reads "this machine", the niche's face-or-icon + claim
+      // pattern — and light the brand scarf so the silhouette carries the
+      // gold accent at feed scale.
+      pointAt: { x: W * 0.70 + 54, y: H * 0.40 + 42, w: 60, h: 60, hand: 'point' as const, bend: -1 as const },
+      scarf: true,
     }, 3);
   }
 

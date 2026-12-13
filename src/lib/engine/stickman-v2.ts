@@ -1557,7 +1557,12 @@ function scarfTail(
   t = 0,
   seed = 0,
   walkMul = 1,
-  talkMul = 1
+  talkMul = 1,
+  /** UPGRADE P5 (suited register): the cloth gravity — the default hangs
+   *  the tail down the back (occluded by the suited torso capsule); the
+   *  shoulder-line register pulls the chain BACKWARD so the flick escapes
+   *  the silhouette (the audit's own law). */
+  grav: { x: number; y: number } = { x: -0.0002, y: 0.0011 }
 ): void {
   // P1 scarf v3 (100-judge dossier): the old 42/33/21-unit chest-length
   // ribbon hung DOWN the front of the gold torso and merged with it — the
@@ -1587,7 +1592,7 @@ function scarfTail(
   // flick stays at the shoulder line, the knot + collar carry the brand,
   // and the strap read is geometrically impossible.
   const rl = Math.hypot(14, 5);
-  const [fp, tp] = followChain(t, seed, anchor, { x: -14 / rl, y: 5 / rl }, 17, 14, -0.0002, 0.0011, 0.86);
+  const [fp, tp] = followChain(t, seed, anchor, { x: -14 / rl, y: 5 / rl }, 17, 14, grav.x, grav.y, 0.86);
   const fxp = fp.x, fyp = fp.y;       // the fold — chain node 1
   const ex = tp.x, ey = tp.y;         // the tip — chain node 2
   // ONE continuous tapered ribbon — root segment then fold segment,
@@ -1783,6 +1788,11 @@ export function drawStickmanV2(
      *  the voice's ballistic launch pulse (launchPulse). Squash on impact,
      *  stretch on launch: both halves of the classical pair. */
     stretch?: number;
+    /** F4 (visual audit — THE LAYOUT-AWARE HELD CARD): scene-space x bound;
+     *  the held card's right edge slides along the grip so it never crosses
+     *  the beat's reading column (the hook-value card covered its own
+     *  headline's sub copy). Undefined = the legacy hand-anchored card. */
+    holdCardBound?: number;
     /** AUDIT-3 / §3.1 (report Phase 3.1 — differentiate character two):
      *  'prof' draws the round-glasses + wide-torso variant (a different
      *  PERSON, not the host at another scale). The signature-scene coffee
@@ -2358,7 +2368,15 @@ export function drawStickmanV2(
   // INSIDE the clothes); depth is width + overlap + the knuckles.
   const suited = !prof && !worker;
   const suitArmCol = suited ? SUIT.sleeve : ink;
-  const suitFarArmCol = suited ? SUIT.sleeve : farInk;
+  // F3 (visual audit — THE FAR HAND IS NOT A FLOATING MITTEN): the far
+  // sleeve drew in the jacket's own cloth (#16273C) against the trousers
+  // (#111B2A) — under that ΔL the far arm's line died and the ivory hand
+  // read as a detached white ball at the hip (the rig's most common
+  // staging, verified on consecutive motion frames). The far cloth lifts
+  // one value step toward the key light and the far limb's drawn contour
+  // widens 1.4× (below) — the sleeve reads as an arm at every certified
+  // rig, and the hand reconnects to the shoulder.
+  const suitFarArmCol = suited ? '#1C3049' : farInk;
   const suitLegCol = suited ? SUIT.trouser : ink;
   const suitFarLegCol = suited ? SUIT.trouser : farInk;
   // R-1 (market-standard visual audit — THE FEED-PROOF SUIT, fixes A-1): the
@@ -2424,7 +2442,7 @@ export function drawStickmanV2(
     const counterSmear = (r.smear ?? 0) * 0.40;
     const farAU = pose.lAU + counterSmear * 8;   // small upward counter
     const farAL = pose.lAL - counterSmear * 12;  // small outward counter
-    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], suitFarArmCol, 0, 0.92, limbContourW); // iter-3: elbow mass; C1: the jacket sleeve
+    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], suitFarArmCol, 0, 0.92, limbContourW * 1.4); // iter-3: elbow mass; C1: the jacket sleeve · F3: the far contour widens so the sleeve reads
     // U4b (Counsellor fix pack — THE SHOULDER BRIDGE): the sleeve's base and
     // the jacket's shoulder line left a visible gap at raised gestures (the
     // audit's "sleeves hover / arms detach"). A shoulder-cap disc in the
@@ -2570,6 +2588,30 @@ export function drawStickmanV2(
       // emphasis beats instead of riding only the ambient clocks.
       t, seed, r.walkPhase !== undefined ? 1.6 : 1,
       1 + talkEnv0 * 1.2 + (r.smear ?? 0) * 2.5);
+  }
+  // UPGRADE P5 (visual audit — THE SIGNATURE CLOTH RENDERS, suited
+  // register): the scarf flag is EXPLICIT on the suited figure — only the
+  // cameo (rig >= 1.4) and the thumbnail pass true; undefined (every other
+  // scene) keeps the C6 retirement. The flag draws the verlet TAIL alone:
+  // C6's five-gold-fusion lesson stands (no knot, no collar band — the tie
+  // stays the one gold at the throat), and the flick escapes BACKWARD past
+  // the shoulder line drawn BEFORE the torso, so the body occludes the
+  // root and the film's most-engineered cloth layer finally renders once.
+  if (r.scarf === true && !prof && !worker && scale >= 1.4) {
+    const talkEnv1 = r.talk ?? 0;
+    // the anchor rides the SHOULDER LINE's BACK edge (not the neck centre):
+    // the neck-centre root is fully occluded by the torso capsule (the B3
+    // geometry), and the audit's own law is "the flick escapes the shoulder
+    // line". The back side follows the AIM (look < 0 = the figure faces
+    // screen-left, so the rig's +x is the back): root tucked at the
+    // shoulder corner, the 31-unit chain travels back-down OUTSIDE the
+    // silhouette at every aim — the strap read stays geometrically
+    // impossible (the ribbon never crosses the chest).
+    const backX = (r.look ?? 0) < 0 ? 1 : -1;
+    scarfTail(ctx, neckX + backX * 20, neckY + 8, 0, '#DCC084', '#8F7440',
+      t, seed, r.walkPhase !== undefined ? 1.6 : 1,
+      1 + talkEnv1 * 1.2 + (r.smear ?? 0) * 2.5,
+      { x: backX * 0.00055, y: 0.00035 });
   }
   {
     const tx0 = 0, ty0 = pelvisY + 4, tx1 = neckX, ty1 = neckY;
@@ -3318,8 +3360,26 @@ export function drawStickmanV2(
     // White card, gold number band, ink outline: a miniature of the film's
     // stat-card language, drawn at the near hand so the hold is exact.
     notePropDraw('holdCard');
+    // F4 (visual audit — THE LAYOUT-AWARE HELD CARD): the card is anchored
+    // to the HAND, not the layout — the hook-value beat's card covered the
+    // left edge of its own headline's sub copy. When the scene declares a
+    // reading-column bound the card yields in two steps: it SLIDES along
+    // the grip while the hand can still clamp the short side (≤ 60% of the
+    // card width); beyond that the card MIRRORS to the hand's left side
+    // with its right edge under the hand — the hold stays physical (the
+    // mitten lands on the card's near edge), and the reading column keeps
+    // its air at every pose phase, raised or lowered.
+    let cardShift = 0;
+    if (r.holdCardBound !== undefined) {
+      const cardRightScene = cx + (hand.ex + 10 + 82) * scale;
+      const overflow = cardRightScene - r.holdCardBound;
+      if (overflow > 0) {
+        const need = overflow / scale;
+        cardShift = need <= 88 * 0.6 ? -need : -(92 + 4);
+      }
+    }
     ctx.save();
-    ctx.translate(hand.ex + 10, hand.ey - 26);
+    ctx.translate(hand.ex + 10 + cardShift, hand.ey - 26);
     ctx.rotate(-0.12 + Math.sin(t / 900 + seed) * 0.02);
     ctx.fillStyle = PALETTE.card;
     // S15/U12 (Market-Standard Visual Audit — THE ILLEGIBLE PROP CARD): the
@@ -3344,7 +3404,11 @@ export function drawStickmanV2(
       // units; the TYPE_FLOOR clamp would inflate the text past the plate)
       let vSize = 30;
       ctx.font = `700 ${vSize}px Inter, sans-serif`;
-      while (vSize > 20 && ctx.measureText(r.holdCardData.value).width > 72) {
+      // F4 residual (independent panel): '$50,000' bottomed at the 20px
+      // floor still wider than the 72px budget — the last digit clipped at
+      // the card edge. The fit budget widens to the card's inner width
+      // (76px) and the floor drops to 15 so every value fits whole.
+      while (vSize > 15 && ctx.measureText(r.holdCardData.value).width > 76) {
         vSize -= 1;
         ctx.font = `700 ${vSize}px Inter, sans-serif`;
       }
@@ -3360,8 +3424,11 @@ export function drawStickmanV2(
     }
     ctx.restore();
     // the grip bar across the card edge — the fingers wrap the short side
+    // (F4: it tracks the card's shift; on the mirrored hold the fingers
+    // re-anchor to the card's right edge, under the hand)
     ctx.fillStyle = ink;
-    roundRect(ctx, hand.ex + 2, hand.ey - 34, 12, 30, 5);
+    const gripX = cardShift < -60 ? hand.ex + 92 + cardShift - 10 : hand.ex + 2 + cardShift;
+    roundRect(ctx, gripX, hand.ey - 34, 12, 30, 5);
     ctx.fill();
   }
   if (r.prop === 'coinStack') {

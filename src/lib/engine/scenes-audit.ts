@@ -12,11 +12,15 @@ import { bokehField, drawK3D, sparkles, impactRing, microShake, depthShift, subj
 import { SceneCtx, declareOnScreenHeadline, reactionAt } from './scene-context';
 import { lineChart } from './charts';
 import { wrapText } from './charts';
-import { registerRect, registerText, registerPill, declareHostContact } from './collision';
+import { registerRect, registerText, registerPill, declareHostContact, guardRects } from './collision';
 import { registerHeroObject } from './composition';
 import { Stickman, POSES, blendPose, walkIn, Pose } from './stickman';
 import { drawStickmanV2, talkAt, armIk } from './stickman-v2';
 import { hostScaleRig, FIGURE_SCALE, registerFigure } from './scale-law';
+// UPGRADE P4 (visual audit — THE CLASSICAL PAIR BECOMES VISIBLE): the voice's
+// ballistic launch pulse and the two-tier accent envelope drive the rig's
+// squash/stretch and speedline channels from the cameo's own word clock.
+import { accentPulse, launchPulse } from './stickman';
 import { microPulse, pulseItem } from './micropulse';
 // R-4/R-5/B-6/A-6 (market-standard visual audit — UPGRADE B): the hold-event
 // scheduler, narrated-row tracking, entrance-fill law, entrance rotation and
@@ -231,6 +235,17 @@ function auditHost(
     pointAt: opts.pointAt,
     walkPhase,
     subject: tier === 'subject',
+    // UPGRADE P5 (visual audit — THE SIGNATURE CLOTH RENDERS): the brand
+    // scarf rides EVERY cameo drawer from rig 1.4 up (the report's own
+    // register: "scarf: scale >= 1.4 on every cameo and the thumbnail").
+    scarf: rig >= 1.4,
+    // UPGRADE P4: the classical pair on the auditHost register too — the
+    // launch stretch rides the voice, the speedlines only on tier-1
+    // accent strikes; the walk plant squash derives from walkPhase.
+    stretch: g.speaking ? launchPulse(g.beatT, g.wordTimes) * 0.9 : 0,
+    armSmear: g.speaking
+      ? Math.max(0, accentPulse(g.beatT, g.wordTimes, g.wordTexts) - 0.55) * 2.2
+      : 0,
   }, 9);
   if (tier === 'subject') {
     void hostScaleRig;
@@ -286,11 +301,26 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     ? { x: target.x + (target.w ?? 0) - 14, y: target.y + (target.h ?? 0) - 18 }
     : aim;
   const gesture = mode === 'point' ? pickPointPose(x, groundY, scale, aim) : 'present';
+  // UPGRADE P1 (visual audit — THE LEFT-SEAT SILHOUETTE): the rig's authored
+  // sentence gestures raise the near arm screen-LEFT. On a right-seat cameo
+  // that swings toward the content (correct — verified on quotePlate/twrMwr);
+  // on a LEFT-seat silhouette (target === null, e.g. bigLine's slams) the
+  // same poses swing AWAY from the headline and the hand reached x≈0
+  // (clipped by the frame edge). When a silhouette stands LEFT of its aim
+  // the whole rig MIRRORS (flip), so every authored gesture now swings
+  // toward the content; the head look inverts with the mirror. Targeted:
+  // only the null-target register flips — solved-target cameos (pointAt
+  // overrides the arm angles every frame) keep today's geometry.
+  const flip = !target && aim.x > x;
   const pose = Stickman.poseAt(g.t, {
     gesture,
     speaking: g.speaking, seed: 7, sentenceId: g.sentenceId,
     prevSentenceId: g.prevSentenceId, sentenceT: g.sentenceT,
     wordTimes: g.wordTimes, words: g.wordTexts,
+    // UPGRADE P1b: the sentence-gesture list biases TOWARD the content —
+    // in rig space that is 'left' when mirrored (post-flip it renders
+    // screen-right, at the headline) and 'right' otherwise.
+    pointBias: flip ? 'left' : 'right',
   });
   const rP = reactionAt(String(g.s.sceneKey ?? ''), g.t, g.d);
   // R-9 (market-standard visual audit — REACTION COVERAGE, fixes A-5/B-8):
@@ -336,12 +366,41 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
   }
   drawStickmanV2(ctxOf(g), drawX, groundY, scale, g.t, {
     pose: posed,
-    look: (target ? target.x : aim.x) >= x ? 0.8 : -0.8,
+    flip,
+    // the head follows the AIM; under the P1 mirror the sign inverts
+    look: flip ? -0.8 : (aim.x >= x ? 0.8 : -0.8),
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
     subject: false,               // cameo register (smaller boil/face)
+    // UPGRADE P5 (visual audit — THE SIGNATURE CLOTH RENDERS): the gold
+    // scarf is the character's brand accent and the rig ships a verlet
+    // follow-through chain for it (scarfTail) — but no scene ever passed
+    // the flag, so the film's most-engineered cloth layer never rendered
+    // once. It draws from cameo rig up, where the flick escapes the
+    // shoulder line at feed scale; below 1.4 the mitten-band rule holds
+    // (the tail would dissolve to noise).
+    scarf: scale >= 1.4,
+    // UPGRADE P4 (visual audit — THE CLASSICAL PAIR BECOMES VISIBLE):
+    //   squash — one decaying half-sine at the walk-in's final foot-plant
+    //   stretch — the voice's ballistic launch pulse on sentence starts
+    //   armSmear — speedlines only on full-amplitude content-word strikes
+    //   (the smear-as-event rule: the pulse rides accentPulse, gated above
+    //   0.55 so only tier-1 strikes draw the trail)
+    squash: g.t >= 780 && g.t <= 1060
+      ? Math.sin(((g.t - 780) / 280) * Math.PI) * 0.85
+      : 0,
+    stretch: g.speaking ? launchPulse(g.beatT, g.wordTimes) * 0.9 : 0,
+    armSmear: g.speaking
+      ? Math.max(0, accentPulse(g.beatT, g.wordTimes, g.wordTexts) - 0.55) * 2.2
+      : 0,
+    // UPGRADE P10 (visual audit — THE GUARD THAT ACTUALLY GUARDS): the
+    // cameo joins the host-vs-content pass. It registered as 'participant',
+    // which that pass ignores — precisely why the F5 class (a figure ON a
+    // card) shipped unseen. New occlusions — a figure over undeclared
+    // content — now fail the render instead of shipping.
+    hostBody: true,
     // U-2 Patch B: the anchor rides through — the arm aims at the CONTENT
     // the narration names (the numeral, the bar tip), not the box corner.
     pointAt: pointOpts as never,
@@ -457,7 +516,9 @@ export function gapBars(g: SceneCtx): void {
       ctx.fillText(ln, bx + 38, by + 208 + li * 40);
     });
     if (b.note) {
-      setFont(ctx, 26, 500, FONT_UI);
+      // P9 (visual audit — FEED LEGIBILITY FLOOR): the card's trust note
+      // rides 28px — readable at the 320 twin.
+      setFont(ctx, 28, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
       ctx.fillText(b.note, bx + 38, by + 298);
     }
@@ -466,34 +527,56 @@ export function gapBars(g: SceneCtx): void {
     if (a > 0.9 && i === 0) impactRing(ctx, bx + barW / 2, by + 140, g.t, 380 + i * 480, 170, 1, PALETTE.gold);
   });
   registerHeroObject(String(s.sceneKey ?? 'gap'), 'gap-bars', barW * 2 + W * 0.08, 330, W, H);
-  // the connecting verdict — the "both true" line between the cards
-  // U2: moved from H*0.695/0.72 into the shared band above the caption zone.
-  const verdict = s.verdict as string | undefined;
-  if (verdict) {
-    const a = easeOutCubic(clamp01((g.t - 1400) / 600));
-    if (a > 0) {
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 34, 600, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.textAlign = 'center';
-      ctx.fillText(verdict, W / 2, 696);
-      goldRule(ctx, W / 2 - 190, 720, 380, a, { h: 3 });
-      ctx.restore();
-      setFont(ctx, 34, 600, FONT_DISPLAY);
-      registerRect('gap-verdict', W / 2 - ctx.measureText(verdict).width / 2 - 8, 696 - 34, ctx.measureText(verdict).width + 16, 46);
-    }
-  }
   // U-6 (Market-Standard Visual Audit — THE THESIS GETS ITS PRESENTER):
   // gapBars frames the whole film's premise (the 97/17 pair — the
   // thumbnail-grade moment) and ran figure-free. The cameo system already
   // exists; this is one call plus a clearance target aimed at the CONTENT:
   // the anchor sits on the 97% card's numeral block, so the arm reads as
-  // 'presenting the number', not 'waving near a sign'.
+  // 'presenting the number', not 'waving near a sign'. The presenting arm
+  // crosses the 17% card's right margin corridor BY DESIGN (the A5 92%
+  // reach clamp parks the fingertip at the designed clearance band, the
+  // audit's S6 verified the staging clean) — declared so the torso band's
+  // reach zone doesn't re-flag the presenting verb.
   if (bars.length) {
     presenterCameo(g, W * 0.86, SUITE_STAGE, FIGURE_SCALE.cameo,
       { x: 110 + barW * 0.5, y: H * 0.255, w: barW, h: 330,      // the 97% card
         anchor: { x: 110 + barW * 0.5 + 60, y: H * 0.255 + 150 } });   // the numeral
+    const gx1 = 110 + barW + W * 0.08;
+    declareHostContact(`card@${Math.round(gx1)},${Math.round(H * 0.255)}`, 'gap-1');
+  }
+  // the connecting verdict — the "both true" line between the cards
+  // (drawn AFTER the cameo so the figure envelope bounds it)
+  // U2: moved from H*0.695/0.72 into the shared band above the caption zone.
+  // P9 (visual audit — FEED LEGIBILITY FLOOR): the verdict is the frame's
+  // one reading line between the two heroes — 34 → 38 so the italic line
+  // carries at the 320 twin — with the bandNote clamp law (the block's
+  // center clamps short of the cameo's registered envelope, >= 40px of
+  // air): at 38px the wider line would otherwise run into the figure.
+  const verdict = s.verdict as string | undefined;
+  if (verdict) {
+    const a = easeOutCubic(clamp01((g.t - 1400) / 600));
+    if (a > 0) {
+      let figLeft = Infinity;
+      for (const r of guardRects()) {
+        if (!r.id.startsWith('hostBody')) continue;
+        if (r.x < figLeft) figLeft = r.x;
+      }
+      setFont(ctx, 38, 600, FONT_DISPLAY);
+      const vw = ctx.measureText(verdict).width;
+      let vcx = W / 2;
+      if (figLeft < Infinity) {
+        const capped = figLeft - 40 - vw / 2;
+        if (capped < vcx) vcx = Math.max(200 + vw / 2, capped);
+      }
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.textAlign = 'center';
+      ctx.fillText(verdict, vcx, 696);
+      goldRule(ctx, vcx - 190, 720, 380, a, { h: 3 });
+      ctx.restore();
+      registerRect('gap-verdict', vcx - vw / 2 - 8, 696 - 38, vw + 16, 48);
+    }
   }
 }
 
@@ -584,13 +667,17 @@ export function costStack(g: SceneCtx): void {
       const nx = W * 0.655;
       const ny = 150;
       card(ctx, nx, ny, W * 0.224, 190, { r: 16, glow: rgba(PALETTE.gold, 0.1) });
-      kickText(ctx, 'KEEP SEPARATE', nx + 28, ny + 56, { size: 26, fill: PALETTE.goldInk, spacing: 4 });
+      kickText(ctx, 'KEEP SEPARATE', nx + 28, ny + 56, { size: 28, fill: PALETTE.goldInk, spacing: 4 });
       // D1 (Counsellor fix pack): the note was 25px — below the film's own
       // readability line. 27px, three lines max, same card.
-      setFont(ctx, 27, 600, FONT_UI);
+      // P9 (visual audit — FEED LEGIBILITY FLOOR): 27 → 30 — the callout's
+      // body survives the 320 twin.
+      // the independent panel's re-review: 30px still blurred at the 320
+      // twin — 32/700 with the line clock re-keyed.
+      setFont(ctx, 32, 700, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
-      wrapText(ctx, note, W * 0.224 - 60, 27, 600).slice(0, 3).forEach((ln, li) => {
-        ctx.fillText(ln, nx + 28, ny + 100 + li * 34);
+      wrapText(ctx, note, W * 0.224 - 60, 32, 700).slice(0, 3).forEach((ln, li) => {
+        ctx.fillText(ln, nx + 28, ny + 100 + li * 40);
       });
       ctx.restore();
       registerRect('stack-note', nx, ny, W * 0.224, 190);
@@ -832,29 +919,55 @@ function bandNote(
   const a = easeOutCubic(clamp01((g.t - (opts.at ?? 1600)) / 600));
   if (a <= 0) return;
   const ctx = g.ctx;
-  const size = opts.size ?? 27;
+  // P9 (visual audit — FEED LEGIBILITY FLOOR): the shared band note is a
+  // data-scene reading line — the default rises 27 → 30 so the caveat
+  // survives the 320px feed twin (the 26/27px floor was 1080p-only).
+  const size = opts.size ?? 30;
   const lineH = Math.round(size * 1.36);
   const maxW = opts.maxW ?? g.W * 0.68;
   const font = opts.display ? FONT_DISPLAY : FONT_UI;
-  const lines = wrapText(ctx, text, maxW, size, opts.weight ?? 500).slice(0, 2);
+  // P9/F8 (visual audit — THE BOUND THAT ACTUALLY BOUNDS): the S16 fix
+  // wrapped the text but still CENTERED the block at W/2, so a note could
+  // run under the frame's figure column. The block now fits the space the
+  // figure leaves: the tightest registered hostBody envelope's left extent
+  // bounds BOTH the wrap width (the note re-wraps narrower when the figure
+  // stands close) and the center (>= 40px of air to the envelope edge).
+  // The cameo draws BEFORE the note in every band-note scene, so the
+  // registry is live here. The band note is the U2 SHARED BAND — the
+  // figure standing beside it is the designed staging (the note-vs-figure
+  // air law is enforced HERE, inside the drawer) — declared so the guard's
+  // ±149px walking-band envelope doesn't re-flag the designed proximity.
+  let figLeft = Infinity;
+  for (const r of guardRects()) {
+    if (!r.id.startsWith('hostBody')) continue;
+    if (r.x < figLeft) figLeft = r.x;
+  }
+  const effMaxW = figLeft < Infinity ? Math.max(320, Math.min(maxW, figLeft - 40 - 200)) : maxW;
+  const lines = wrapText(ctx, text, effMaxW, size, opts.weight ?? 500).slice(0, 2);
   if (!lines.length) return;
+  const tw = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
   // U2: the band's bottom clears the repo's own 40px caption-clearance law
   // at the certified camera worst case (reframe scale 1.12 + drift) — the
   // raw design floor is the pill band minus camera growth.
   const bottomBase = 696;
   const y0 = bottomBase - (lines.length - 1) * lineH;
+  let cx = g.W / 2;
+  if (figLeft < Infinity) {
+    const capped = figLeft - 40 - tw / 2;
+    if (capped < cx) cx = Math.max(200 + tw / 2, capped);
+  }
+  declareHostContact('band-note');
   ctx.save();
   ctx.globalAlpha = a;
   setFont(ctx, size, opts.weight ?? 500, font);
   ctx.fillStyle = opts.fill ?? rgba(PALETTE.inkFaint, 0.95);
   ctx.textAlign = 'center';
   lines.forEach((ln, li) => {
-    ctx.fillText(ln, g.W / 2, y0 + li * lineH);
+    ctx.fillText(ln, cx, y0 + li * lineH);
   });
   ctx.restore();
   setFont(ctx, size, opts.weight ?? 500, font);
-  const tw = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
-  registerRect('band-note', g.W / 2 - tw / 2 - 8, y0 - size, tw + 16, (lines.length - 1) * lineH + size + 10);
+  registerRect('band-note', cx - tw / 2 - 8, y0 - size, tw + 16, (lines.length - 1) * lineH + size + 10);
 }
 
 /**
@@ -1027,7 +1140,7 @@ export function nuancePanel(g: SceneCtx): void {
   const note = s.note as string | undefined;
   if (note) {
     // U2: was H*0.72 — inside the pill band; now the shared band.
-    bandNote(g, note, { at: 1800, size: 27 });
+    bandNote(g, note, { at: 1800, size: 30 });  // P9: the 30px data-scene floor
   }
 }
 
@@ -1424,10 +1537,13 @@ export function noteAnatomy(g: SceneCtx): void {
     setFont(ctx, 44, 700, FONT_DISPLAY);
     ctx.fillStyle = rgba(PALETTE.downVivid, 0.9);
     ctx.fillText('?', rx + 22, ry + 54);
-    setFont(ctx, 26, 600, FONT_UI);
+    // P9 (visual audit — FEED LEGIBILITY FLOOR): the "?" chips' text was
+    // the F13e conviction — fine at 1080p, noise at 320. 26 → 30 with the
+    // wrap width re-keyed so the chips keep their three-line budget.
+    setFont(ctx, 30, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    wrapText(ctx, r, rw - 90, 26, 600).slice(0, 3).forEach((ln, li) => {
-      ctx.fillText(ln, rx + 58, ry + 44 + li * 30);
+    wrapText(ctx, r, rw - 96, 30, 600).slice(0, 3).forEach((ln, li) => {
+      ctx.fillText(ln, rx + 62, ry + 46 + li * 32);
     });
     ctx.restore();
     registerRect(`risk-${i}`, rx, ry, rw, 110);
@@ -1517,9 +1633,17 @@ export function waterfall(g: SceneCtx): void {
   // with its presenter (cameo beside the terms card, arm on the rows).
   // U-05 gate finding: the cameo's right edge must clear the certified
   // truck peak (dx +90) — the W*0.915 anchor clipped him at the frame edge
-  // the cameo aims at the TERMS CARD (the scene's second ask) — aiming at
-  // the rows swept the arm across the card at this seating (gate finding)
-  presenterCameo(g, W * 0.82, SUITE_STAGE, FIGURE_SCALE.cameo, { x: x + w + 70, y: y0 + 20, w: W * 0.17, h: 60 + 5 * 44 }, { present: true });
+  // F22 (visual audit — THE ARM STOPS CROSSING THE CARD): the generic
+  // present swing parked the near arm ACROSS the terms card's face (the
+  // raised elbow + forearm rendered over the card at mid-height). The
+  // cameo now runs its point/touch/present cycle AIMED at the card, with
+  // the anchor at the card's lower-right corner: the point beat parks the
+  // fingertip 40-60px below the card's bottom edge (the arm passes UNDER
+  // the card, never over its face) and the touch beat lands ON the card's
+  // near edge below the text — the contact verb the scene means.
+  presenterCameo(g, W * 0.82, SUITE_STAGE, FIGURE_SCALE.cameo,
+    { x: x + w + 70, y: y0 + 20, w: W * 0.17, h: 60 + 5 * 44,
+      anchor: { x: x + w + 70 + W * 0.17 - 26, y: y0 + 20 + 60 + 5 * 44 + 44 } });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1636,15 +1760,29 @@ export function twrMwr(g: SceneCtx): void {
   // U-03: the TWR/MWR distinction gets the presenter experiencing it —
   // cameo beside the twin cards (report scene walk: "the distinction begs
   // for the presenter experiencing it").
-  presenterCameo(g, 150 + cw * 2 + W * 0.06 + 199, SUITE_STAGE, FIGURE_SCALE.cameo, { x: 150 + cw + W * 0.06, y: H * 0.245, w: cw, h: 340 });
+  // F23 (visual audit — THE POINT PARKS IN THE BAND): the cameo's point
+  // hand terminated at the MWR card's edge — the 40-60px clearance band's
+  // lower bound — and the touch beat pulled the fingertip to the card's
+  // bottom corner, reading as pointing at the floor. The anchor rides the
+  // target: the point solve parks the fingertip ON the shoulder→anchor
+  // axis at the card's right edge, mid-height — the hand aims at the card,
+  // never at the floor.
+  const mwrCard = { x: 150 + cw + W * 0.06, y: H * 0.245, w: cw, h: 340 };
+  presenterCameo(g, 150 + cw * 2 + W * 0.06 + 199, SUITE_STAGE, FIGURE_SCALE.cameo,
+    { ...mwrCard, anchor: { x: mwrCard.x + mwrCard.w, y: mwrCard.y + 170 } });
   // U-10: the chapter-four satchel-open — the bag at the cameo's right, the
   // TWR/MWR K-chart rising into the free slot at the frame's right edge.
-  // B-03 (Market-Standard Visual Audit): the shipped slot (x=14) and bag
-  // (x=78) put the sparkline chip and the flap at the frame's left edge —
-  // at the entry whip + negative drift they rendered HALF-VISIBLE at x=0
-  // (the audit's clipped-decor finding). Both move right so the worst
-  // certified camera (floored at -70) keeps them >= 14px inside the frame.
-  satchelRitual(g, 146, SUITE_STAGE - 4, 84, 430, 132);
+  // UPGRADE P3 (visual audit — THE SATCHEL TRAVELS WITH ITS OWNER): the
+  // shipped slot anchored the bag + K-chart chip at the frame's LEFT edge
+  // (bag x=146, chip x=84) while the owning cameo stood at ~1750 — a
+  // floating white blob at the opposite frame edge for the whole ~17s
+  // beat, visible at 320px. The ritual anchors to the cameo: the bag rides
+  // one body-width LEFT of the seat and the K-chart chip opens beside it.
+  // Geometry: bag left ≈ 1511, chip slot 1566-1698 (13px clear of the
+  // cameo's torso ink at ~1707 and 14px clear of the MWR card's right
+  // edge) — all inside 1920 at the certified camera worst case.
+  const cameoSeat = 150 + cw * 2 + W * 0.06 + 199;
+  satchelRitual(g, cameoSeat - 240, SUITE_STAGE - 4, cameoSeat - 185, 430, 132);
   // U3d: the two cards held still after landing — one answers-line re-glint
   // per ~6s keeps the comparison breathing.
   if (cols.length && g.t > 2400) {
@@ -1658,7 +1796,8 @@ export function twrMwr(g: SceneCtx): void {
   const note = s.note as string | undefined;
   if (note) {
     // U2: was H*0.75 — inside the pill band.
-    bandNote(g, note, { at: 1600, size: 27 });
+    // P9: the note rides the 30px data-scene floor.
+    bandNote(g, note, { at: 1600, size: 30 });
   }
 }
 
@@ -1729,7 +1868,7 @@ export function attributionBars(g: SceneCtx): void {
   const note = s.note as string | undefined;
   if (note) {
     // U2: was H*0.79 — inside the pill band.
-    bandNote(g, note, { at: 1800, size: 27 });
+    bandNote(g, note, { at: 1800, size: 30 });  // P9: the 30px data-scene floor
   }
 }
 
@@ -1829,7 +1968,16 @@ export function siloedAdvisers(g: SceneCtx): void {
   // stage at the frame's right edge.
   const gap = Math.max(48, Math.min(100, (W - 240 - aw * n) / Math.max(1, n - 1)));
   const rowW = aw * n + gap * (n - 1);
-  const x0 = (W - rowW) / 2;
+  // UPGRADE P2 (visual audit — THE CAMEO OWNS ITS OWN COLUMN): the centered
+  // row put card n's right edge at ~1570 and the cameo seat at 1548 — the
+  // figure stood ON the last expert card (the "YOUR INVESTMENT MANAGER"
+  // label occluded at 1080p, verified in the rendered frame). The row now
+  // biases LEFT (min x0 200, centered minus 80) and the seat owns the
+  // recovered right column with >= 40px of air to the last card at every
+  // certified camera state (whip floor -70, drift +52, reframe +1.12):
+  // row right = x0+rowW <= 1490, body envelope = seat ± 85 <= 1705 →
+  // worst-case screen right = (1705-960)*1.12+1012 = 1846 < 1920.
+  const x0 = Math.max(200, (W - rowW) / 2 - 80);
   const ay = H * 0.40;
   roles.forEach((r, i) => {
     const a = easeOutCubic(clamp01((g.t - 340 - i * 380) / 520));
@@ -1886,7 +2034,7 @@ export function siloedAdvisers(g: SceneCtx): void {
   // rendered check shows the silo text fully readable, the U8 touch hand
   // still lands ON the card's near edge (reach 57px), and the figure holds
   // the frame at the certified camera worst case.
-  presenterCameo(g, Math.min(x0 + rowW + 180, 1548), SUITE_STAGE, FIGURE_SCALE.cameo, { x: x0, y: ay - 90, w: rowW, h: 190 });
+  presenterCameo(g, Math.min(x0 + rowW + 130, 1680), SUITE_STAGE, FIGURE_SCALE.cameo, { x: x0, y: ay - 90, w: rowW, h: 190 });
   // the ask: who owns the list? — U2: was H*0.72, inside the pill band
   const ask = s.ask as string | undefined;
   if (ask) {
@@ -1972,13 +2120,20 @@ export function trendBars(g: SceneCtx): void {
   // the survey caveat ("Survey findings, not a census..."). The card moves
   // left one slot (nx 104) and the host takes the card-free flank at 1600:
   // figure and verdict card keep >= 40px of air at every camera state.
+  // F21 (visual audit — THE POINT NEVER TOUCHES THE COPY IT PRESENTS): at
+  // the B-01 seat the pointL hand still landed ON the card's right margin
+  // (measured fingertip ink at 1487-1512 against the card edge 1503 — the
+  // finger touched "provider can be"). The card gains another slot of air
+  // (nx 104 → 28): card right edge 1427, fingertip band 1487-1512, cleared
+  // air >= 60px — the hand presents the copy from inside its 40-60px band
+  // instead of resting on it.
   const note = s.note as string | undefined;
   if (note) {
     const a = easeOutCubic(clamp01((g.t - 1500) / 600));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
-      const nx = chartX + chartW + 104;
+      const nx = chartX + chartW + 28;
       card(ctx, nx, H * 0.28, W * 0.22, 210, { r: 16, glow: rgba(PALETTE.gold, 0.1) });
       setFont(ctx, 26, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
@@ -2173,8 +2328,13 @@ export function redFlags(g: SceneCtx): void {
   const w = W * 0.56;
   // U2: the rows clamp higher so the band note below stays clear of the
   // caption band at every flag count.
+  // F8 (visual audit — THE NOTE BAND OWNS ITS OWN AIR): at six flags the
+  // rows ran to y≈704 and the 2-line band note (top ≈ 632) drew ON the
+  // last row plates. The row cap drops 72 → 64 — six rows end at ≈ 626,
+  // and the note (size 30, one line at the wider band) keeps >= 40px of
+  // vertical air under the rows and clear of the caption zone.
   const y0 = H * 0.215;
-  const rowH = Math.min(72, (H * 0.46) / Math.max(1, flags.length));
+  const rowH = Math.min(64, (H * 0.46) / Math.max(1, flags.length));
   flags.forEach((f, i) => {
     const a = easeOutCubic(clamp01((g.t - 320 - i * 260) / 480));
     if (a <= 0) return;
@@ -2251,7 +2411,10 @@ export function redFlags(g: SceneCtx): void {
     // default band ran under the guide's legs ("the figure's leg + hanging
     // mitten sit directly above 'review'"). The band now bounds short of
     // the cameo's registered left extent (>= 40px of air).
-    bandNote(g, note, { at: 2100, size: 27, maxW: W * 0.385 });
+    // P9 (visual audit — FEED LEGIBILITY FLOOR): the band note rides the
+    // 30px data-scene floor, and the wider maxW keeps the caveat on ONE
+    // line so the vertical air under the rows survives.
+    bandNote(g, note, { at: 2100, size: 30, maxW: W * 0.62 });
   }
 }
 

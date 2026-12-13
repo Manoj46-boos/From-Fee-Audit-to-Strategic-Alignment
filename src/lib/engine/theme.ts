@@ -69,8 +69,17 @@ export const PALETTE: Palette = {
   ink: '#F1ECE1',
   inkSoft: '#B9BFC6',
   inkFaint: '#7C8894',
-  card: '#132638',
-  cardBorder: '#33506B',
+  // F14 (visual audit — THE FEED VALUE STRUCTURE): the data plates rode
+  // #132638 against the room wash (#17293B→#0B1622) — at the 320px feed
+  // twin the plates, room and caption pill collapsed into ONE dark navy
+  // mass with small light text. The plate lifts ONE value step (no palette
+  // change — the jade/garnet/champagne discipline is untouched): the
+  // plates now sit a full step above the room wash at feed scale, the
+  // hero numerals carry as before, and the squint test passes on the
+  // secondary content. cardBorder lifts with it so the edge definition
+  // survives the lighter body; chipBg follows the plate.
+  card: '#1B334C',
+  cardBorder: '#3D5F7E',
   shadow: '#050B12',
   grid: '#3E5A74',
   track: '#22394F',
@@ -89,7 +98,7 @@ export const PALETTE: Palette = {
   downVivid: '#EF7263',
   inkDeep: '#FBF7ED',
   muted: '#8CA0AE',
-  chipBg: '#132638',
+  chipBg: '#1B334C',
   white: '#FFFFFF',
 };
 

@@ -1224,7 +1224,12 @@ export function drawFrame(
   const isHostScene = beat.beat.scene.type === 'host';
   const isOneRowScene =
     isHostScene || beat.beat.scene.type === 'invoiceHook' || beat.beat.scene.type === 'endScreen' ||
-    beat.beat.scene.type === 'closingPlate' || beat.beat.scene.type === 'bigLine';
+    beat.beat.scene.type === 'closingPlate' || beat.beat.scene.type === 'bigLine' ||
+    // UPGRADE P6 (visual audit — THE CLIMAX KEEPS ITS LEGS): fourDoors stages
+    // the host at SUITE_STAGE 699; the 2-row pill's top edge (~780) plated his
+    // legs for the whole payoff beat (verified on the rendered frame). The
+    // film's decision scene joins the one-row class.
+    beat.beat.scene.type === 'fourDoors';
   drawCaptions(ctx, W, H, t, tl.captionLines, {
     mode: opts.captions,
     maxRows: isOneRowScene ? 1 : 2,

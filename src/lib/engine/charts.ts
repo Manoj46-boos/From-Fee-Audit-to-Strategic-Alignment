@@ -1835,8 +1835,12 @@ export function drawScreenSource(
   const maxW = Math.max(360, right - 200);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  setFont(ctx, 26, 500, FONT_UI);
-  ctx.fillStyle = rgba(PALETTE.inkSoft, 0.85);
+  // P9 (visual audit — FEED LEGIBILITY FLOOR): the source line is the
+  // film's trust signal and rode the 26px tertiary floor — ~4.3px at the
+  // 320 feed twin, unreadable exactly where the audience is. 28px with
+  // the alpha lifted one step; the disclosure reads on the phone.
+  setFont(ctx, 28, 600, FONT_UI);
+  ctx.fillStyle = rgba(PALETTE.inkSoft, 0.92);
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
   const txt = `Source: ${source}`;

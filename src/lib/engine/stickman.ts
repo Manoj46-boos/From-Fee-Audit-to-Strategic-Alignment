@@ -336,6 +336,18 @@ export const POSES: Record<string, Pose> = {
   crossed: { ...base(), lean: 2, headTilt: 4, lAU: -55, lAL: 118, rAU: 55, rAL: -80, lLU: -6, rLU: 8, rLL: 4, browAngle: 12, smile: 0.06, browRaise: 0.14, pelvisTilt: -2, shoulderDrop: 4, lHand: 'grip', rHand: 'grip' },
 };
 
+/**
+ * F20 (market-standard visual audit — THE HELD-INTENT SETTLE): the gesture
+ * registers whose intent survives the between-sentence silence windows.
+ * These are the beat-defining ARM statements — a presenting, pointing or
+ * reaction key — where collapsing to the mannequin hang contradicts the
+ * frame's own headline (the hook-earnplace droop). Talk-cycle beats are
+ * deliberately NOT in the set: their silences keep the full asymmetric idle.
+ */
+export const HELD_INTENT_GESTURES: ReadonlySet<string> = new Set([
+  'heroPresent', 'heroPoint', 'pointR', 'pointL', 'present', 'aha', 'shock', 'thumbsUp', 'wave',
+]);
+
 // ── R-3 (market-standard visual audit — UPGRADE A): STANCE VARIANCE ─────────
 // The audit measured runs of 5-6 consecutive character-led stagings shipping
 // one silhouette ("host beat = nothing new" — the top drop-off driver between
@@ -458,11 +470,19 @@ export class Stickman {
         // a vocabulary list: every sentence picks a distinct HAND, not
         // just a distinct arm angle — "hands stop being mitts in every
         // non-hero frame".
+        // F19 (market-standard visual audit — THE WIDER HOST VOCABULARY):
+        // 28 of 67 beats are host stagings and the sentence cycle recycled
+        // one 7-slot list (the audit's "one 5-pose gesture vocabulary").
+        // Three distinct silhouettes join every bias list — leanIn (the
+        // curiosity lean, torso toward the content), talkC (the wide
+        // two-hand register) and serious (the flat stillness beat) — so
+        // consecutive host beats pick from ten shapes, not seven. Hash-keyed
+        // as before: scrub-safe, no clock.
         const list = opts.pointBias === 'right'
-          ? ['talkA', 'pointR', 'present', 'count2', 'pointR', 'talkB', 'count1']
+          ? ['talkA', 'pointR', 'present', 'count2', 'pointR', 'talkB', 'count1', 'leanIn', 'talkC', 'serious']
           : opts.pointBias === 'left'
-            ? ['talkB', 'pointL', 'present', 'count2', 'pointL', 'talkA', 'count1']
-            : ['talkA', 'talkB', 'present', 'count2', 'pointR', 'count3', 'talkC'];
+            ? ['talkB', 'pointL', 'present', 'count2', 'pointL', 'talkA', 'count1', 'leanIn', 'talkC', 'serious']
+            : ['talkA', 'talkB', 'present', 'count2', 'pointR', 'count3', 'talkC', 'leanIn', 'serious'];
         const pick = (id: string): Pose =>
           POSES[list[Math.min(list.length - 1, Math.floor(hashStr(id) * list.length))]];
         const cyc = pick(opts.sentenceId);
@@ -700,7 +720,22 @@ export class Stickman {
       // pose forever. The pose keys existed; the blend path above never
       // reached them. The blend block above smooths the transition, so
       // the settle reads as a pose change, not a snap.
-      pose = POSES.idle;
+      // F20 (market-standard visual audit — THE HELD-INTENT SETTLE): the
+      // silence windows the film runs before its payoffs collapsed the
+      // HERO stagings into the mannequin hang — the hook-earnplace beat's
+      // presenting arm drooped to the hip while its headline sat
+      // upper-right, the gesture reading as pointing at nothing (verified
+      // on the rendered frame). On the hero registers the settle now HOLDS
+      // 55% of the beat's gesture pose — stillness with intent, the arm
+      // stays with the line — while the talk-cycle beats keep the full
+      // asymmetric idle. The hand glyph rides with the held pose so a
+      // pointing register keeps its index finger.
+      const held = POSES[gesture];
+      if (held && HELD_INTENT_GESTURES.has(gesture)) {
+        pose = { ...blendPose(POSES.idle, held, 0.55), rHand: held.rHand, lHand: held.lHand };
+      } else {
+        pose = POSES.idle;
+      }
     } else {
       pose = POSES[gesture] ?? POSES.idle;
     }

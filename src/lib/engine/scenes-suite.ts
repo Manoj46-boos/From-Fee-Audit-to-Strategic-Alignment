@@ -633,6 +633,20 @@ export function hostScene(g: SceneCtx): void {
       jaw2x: rP > 0.4 ? 1.4 : 1,
       jawBoost: rP > 0.4,
       holdCardData: s.cardValue ? { value: String(s.cardValue), label: String(s.cardLabel ?? '') } : undefined,
+      // F4 (visual audit — THE LAYOUT-AWARE HELD CARD): the reading column
+      // starts at colX (960 design) — the held card's right edge keeps 40px
+      // of air before it, so the card can never cover its own headline's
+      // sub copy again.
+      holdCardBound: colX - 40,
+      // UPGRADE P4 (visual audit — THE CLASSICAL PAIR BECOMES VISIBLE on
+      // the host too): stretch rides the voice's ballistic launch pulse,
+      // armSmear draws the speedlines only on full-amplitude content-word
+      // strikes; the walk plant squash derives from walkPhase in the rig
+      // (draw defaults) and the exit plant below rides the same channel.
+      stretch: g.speaking ? launchPulse(g.beatT, g.wordTimes) * 0.9 : 0,
+      armSmear: g.speaking
+        ? Math.max(0, accentPulse(g.beatT, g.wordTimes, g.wordTexts) - 0.55) * 2.2
+        : 0,
     };
     if (perch && sitP > 0.5) {
       // pass 1: the far limbs (behind the thigh mass)
@@ -678,7 +692,7 @@ export function hostScene(g: SceneCtx): void {
     const exitX = finalX + exitP * 320;
     const wp = walkIn(exitP * 900, finalX, exitX, 900, pose, HOST_SCALE, 7);
     drawStickmanV2(ctx, wp.x, hy + 8, HOST_SCALE, g.t, {
-      pose: wp.pose,
+      pose: { ...wp.pose, headTilt: Math.min(wp.pose.headTilt ?? 0, 5) },
       look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       wordTexts: g.wordTexts,
@@ -690,6 +704,12 @@ export function hostScene(g: SceneCtx): void {
       subject: true,
       prop,
       satchel,
+      // P4: the exit walk keeps the classical pair — the rig derives the
+      // plant squash from walkPhase; the launch stretch rides the voice.
+      stretch: g.speaking ? launchPulse(g.beatT, g.wordTimes) * 0.9 : 0,
+      armSmear: g.speaking
+        ? Math.max(0, accentPulse(g.beatT, g.wordTimes, g.wordTexts) - 0.55) * 2.2
+        : 0,
     }, 7);
   }
   registerFigure(String(s.sceneKey ?? 'host'), 'host', 'subject', HOST_SCALE, g.H, true);
@@ -789,9 +809,14 @@ export function invoiceHook(g: SceneCtx): void {
       // the weight line — "what you paid" style sub-copy per column
       // U-04: every reading line rides the 26px floor (the 23px weight line
       // and 19-20px ledger items were the audit's fine-print conviction).
-      setFont(ctx, 26, 500, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkSoft, 0.85);
-      ctx.fillText(['debited', 'deducted', 'embedded', 'received', 'cash & lending'][i], cx + 20, ledgerY + 268);
+      // P9/F13b (visual audit — THE COLUMN SUB-LINES SURVIVE THE FEED): the
+      // weight line is the column's semantic key — 26 → 28 with the alpha
+      // lifted, readable on the 320 twin.
+      // the independent panel's re-review: 28px still resolved to mush at
+      // the 320 twin — 32/700 condensed to the column's own width.
+      setFont(ctx, 32, 700, FONT_UI);
+      ctx.fillStyle = rgba(PALETTE.inkSoft, 0.98);
+      ctx.fillText(['debited', 'deducted', 'embedded', 'received', 'cash & lending'][i], cx + 20, ledgerY + 268, colW2 - 30);
       // S3: the interior carries the evidence — the direct-fee column holds
       // the film's own worked example ($10,000,000 × 0.5% = $50,000/yr, the
       // hook-50k arithmetic), the other four hold their line items as mini
@@ -885,7 +910,11 @@ export function invoiceHook(g: SceneCtx): void {
     const a = easeOutCubic(clamp01((g.runT - 5200) / 600));
     ctx.save();
     ctx.globalAlpha = a;
-    setFont(ctx, 40, 600, FONT_DISPLAY);
+    // P9/F13b (visual audit — THE CAPTION CARRIES AT THE FEED): the plate
+    // line rode 40px dim gold — at 320 it read as a smear under the
+    // columns. 44px full goldDisplay with the weight up one step: the
+    // film's own invoice caption parses on the phone.
+    setFont(ctx, 44, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.goldDisplay;
     ctx.textAlign = 'center';
     const line = 'THE ECONOMIC INVOICE FOR THE RELATIONSHIP';
@@ -1041,14 +1070,19 @@ export function statPlate(g: SceneCtx): void {
       // plate's own width (max two lines), ending 48px short of the
       // figure's standing zone; the disclosure reads in full, every frame.
       const noteMaxW = cw - 84;
-      setFont(ctx, 27, 500, FONT_UI);
-      const noteLines = wrapText(ctx, note, noteMaxW, 27, 500).slice(0, 2);
+      // P9/F13a (visual audit — THE TRUST LINE SURVIVES THE FEED): the
+      // arithmetic disclosure rode 27px — ~4.5px at the 320 twin, dust.
+      // 34px/600 with the line clock re-keyed (the independent panel's
+      // re-review: 30px still resolved only under zoom) — the trust signal
+      // reads on the phone where the audience actually is.
+      setFont(ctx, 34, 600, FONT_UI);
+      const noteLines = wrapText(ctx, note, noteMaxW, 34, 600).slice(0, 2);
       ctx.save();
       ctx.globalAlpha = a;
-      setFont(ctx, 27, 500, FONT_UI);
+      setFont(ctx, 34, 600, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
       noteLines.forEach((ln, li) => {
-        ctx.fillText(ln, cx + 36, cy + ch + 26 + li * 34, noteMaxW);
+        ctx.fillText(ln, cx + 36, cy + ch + 26 + li * 46, noteMaxW);
       });
       ctx.restore();
       // registered as plain content, NOT registerText: the cardPad assert
@@ -1056,9 +1090,9 @@ export function statPlate(g: SceneCtx): void {
       // bottom padding) — this caveat is a standalone band BELOW the vault
       // card, so the in-plate rule does not model it. The rect still joins
       // every pill/fixed/edge/caption-clearance check.
-      setFont(ctx, 27, 500, FONT_UI);
+      setFont(ctx, 34, 600, FONT_UI);
       const nw = Math.min(Math.max(...noteLines.map((ln) => ctx.measureText(ln).width)), noteMaxW);
-      registerRect('stat-note', cx + 36, cy + ch + 2, nw, 44 + (noteLines.length - 1) * 34);
+      registerRect('stat-note', cx + 36, cy + ch + 2, nw, 52 + (noteLines.length - 1) * 46);
     }
   }
   // S1+S2 (Market-Standard Visual Audit): the Counsellor steps INSIDE the
@@ -1151,7 +1185,10 @@ export function bigLine(g: SceneCtx): void {
     // chapter slams (c4-big's "WHICH CONSTRAINTS EXIST" rendered him
     // half-out of frame — S-12). The left seat moves to W*0.155, keeping
     // the registered envelope inside the frame at the camera worst case.
-    const cxEdge = side === 1 ? W * 0.885 : W * 0.155;
+    // UPGRADE P1c: the left seat gains another 0.02W of edge margin — with
+    // the P1 mirror the gestures swing INWARD, so the seat can sit deeper
+    // in the safe zone without costing composition.
+    const cxEdge = side === 1 ? W * 0.885 : W * 0.175;
     presenterCameo(g, cxEdge, SUITE_STAGE, FIGURE_SCALE.cameo, null, { present: true });
     declareHostContact('bigline-0', 'bigline-1');
   }
@@ -1487,48 +1524,26 @@ export function commentPrompt(g: SceneCtx): void {
     const rowMaxW = 1700 - rowStartX;
     let cx2 = rowStartX;
     let cy2 = qy + 320;
-    chips.slice(0, 5).forEach((c, i) => {
-      const w2 = chipWidth(ctx, c, { size: 26 });
-      if (cx2 + w2 > rowStartX + rowMaxW) { cx2 = rowStartX; cy2 += 52; }   // wrap to next row
+    chips.slice(0, 3).forEach((c, i) => {
+      const w2 = chipWidth(ctx, c, { size: 30 });
+      if (cx2 + w2 > rowStartX + rowMaxW) { cx2 = rowStartX; cy2 += 56; }   // wrap to next row
       cx2 += chip(ctx, c, cx2, cy2, {
         bg: 'rgba(19, 38, 56, 0.85)',
         fg: PALETTE.ink,
         border: rgba(PALETTE.cardBorder, 0.9),
-        size: 26,
+        size: 30,
         settle: { t: g.t, landT: 700 + i * 150 },
-      }) + 14;
+      }) + 16;
     });
     registerRect('comment-chips', rowStartX, cy2 + 22, Math.min(cx2 - rowStartX, rowMaxW), 58);
   }
   // R-4 (Market-Standard Visual Audit §4.3 — THE BINGE BRIDGE): the
   // fourDoors + commentPrompt sequence is the natural bridge to the next
-  // video; the next-video title rides commentPrompt as a serif line (instead
-  // of leaving the bridge to the generic end card alone). ONE run-in line —
-  // gold label + Playfair title — sitting in the clear band between the
-  // agenda chips and the caption zone: the two-line block crossed the
-  // caption-zone floor (772) under this scene's 1.12-scale camera worst
-  // case at the guard's dense pass; the single line at baseline 700 clears
-  // it at the camera worst case.
-  {
-    const a = easeOutCubic(clamp01((g.t - 900) / 600));
-    if (a > 0 && g.nextVideoTitle) {
-      const base = 700;
-      ctx.save();
-      ctx.globalAlpha = a;
-      setFont(ctx, 26, 800, FONT_UI);
-      const kick = 'NEXT ON THIS CHANNEL  ';
-      ctx.fillStyle = PALETTE.goldInk;
-      ctx.textAlign = 'left';
-      const kw = ctx.measureText(kick).width;
-      ctx.fillText(kick, W * 0.42, base);
-      setFont(ctx, 34, 700, FONT_DISPLAY);
-      ctx.fillStyle = PALETTE.ink;
-      const nvt = ellipsize(ctx, g.nextVideoTitle, W * 0.58 - kw);
-      ctx.fillText(nvt, W * 0.42 + kw, base);
-      ctx.restore();
-      registerRect('comment-next', W * 0.42, base - 34, W * 0.5, 40);
-    }
-  }
+  // video. P9/F10 (visual audit — THE BOTTOM ZONE BREATHES): the NEXT ON
+  // serif line retires from this frame — the end screen's teaser card
+  // already carries the next title and the WATCH NEXT button carries the
+  // job, and the comment frame keeps question card + three chips + caption
+  // without stacking a fifth element into the caption-adjacent band.
   // R-8 (market-standard visual audit — TOTAL FIGURE COVERAGE, fixes B-4):
   // the final engagement beat shipped figure-free with a static ~12s tail
   // (B-10). The Counsellor joins at the silhouette register (U-6) — the

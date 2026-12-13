@@ -96,6 +96,35 @@ export const SCRIPT: ChapterSpec[] = [
           kicker: 'the promise',
         }),
       },
+      // UPGRADE P8 (visual audit — THE MAP BY 25 SECONDS): the film's own
+      // hook standard is "conflict by 3s, promise by 12s, MAP by 25s" —
+      // conflict and the promise were already right, but the five-test map
+      // (auditSpine) sat at beat 10, landing at ~96s: the first 90 seconds
+      // ran pain → promise → evidence with no map, against the hook chain
+      // the code itself encodes (conflict → promise → MAP → evidence). The
+      // spine moves to beat 4, directly after the promise, and its
+      // pauseAfter shortens to 380 (it now sits mid-hook, not at the
+      // chapter's end). The Capgemini gapBars evidence then SUPPORTS the
+      // map (pain → map → evidence → nuance) — the standard hook-deliver
+      // chain the niche's best retainers run. The sceneKey runs stay
+      // contiguous per run (buildTimeline is order-driven); the VO texts
+      // are unchanged so the TTS cache keys are unaffected.
+      {
+        vo: "Five tests: the real cost, the incentives, the mandate, the personalization evidence, and the resilience.",
+        pauseAfter: 380,
+        scene: P('auditSpine', 'hook-spine', {
+          title: 'The five tests',
+          focus: -1,
+          brief: 'at the end: a one-page decision brief',
+          tests: [
+            { n: '01', label: 'The real cost', sub: 'price the relationship, not the headline fee' },
+            { n: '02', label: 'The incentives', sub: 'follow the money behind the recommendation' },
+            { n: '03', label: 'The mandate', sub: 'audit it before the return' },
+            { n: '04', label: 'The personalization', sub: 'ask it to produce evidence' },
+            { n: '05', label: 'The resilience', sub: 'make sure it survives stress' },
+          ],
+        }),
+      },
       // U-01 cut map item 4: the ledger build keeps its 4.4s choreography;
       // the restatement VO after the build lands loses ~8s.
       {
@@ -193,22 +222,6 @@ export const SCRIPT: ChapterSpec[] = [
           gesture: 'heroPresent',
           headline: 'DOES EVERY PART\nSTILL EARN ITS PLACE?',
           sub: 'Not \u201cshould I fire my bank\u201d — that answer comes at the end, with evidence.',
-        }),
-      },
-      {
-        vo: "Five tests: the real cost, the incentives, the mandate, the personalization evidence, and the resilience.",
-        pauseAfter: 450,
-        scene: P('auditSpine', 'hook-spine', {
-          title: 'The five tests',
-          focus: -1,
-          brief: 'at the end: a one-page decision brief',
-          tests: [
-            { n: '01', label: 'The real cost', sub: 'price the relationship, not the headline fee' },
-            { n: '02', label: 'The incentives', sub: 'follow the money behind the recommendation' },
-            { n: '03', label: 'The mandate', sub: 'audit it before the return' },
-            { n: '04', label: 'The personalization', sub: 'ask it to produce evidence' },
-            { n: '05', label: 'The resilience', sub: 'make sure it survives stress' },
-          ],
         }),
       },
       {
