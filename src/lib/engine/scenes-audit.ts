@@ -388,9 +388,6 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     //   armSmear — speedlines only on full-amplitude content-word strikes
     //   (the smear-as-event rule: the pulse rides accentPulse, gated above
     //   0.55 so only tier-1 strikes draw the trail)
-    squash: g.t >= 780 && g.t <= 1060
-      ? Math.sin(((g.t - 780) / 280) * Math.PI) * 0.85
-      : 0,
     stretch: g.speaking ? launchPulse(g.beatT, g.wordTimes) * 0.9 : 0,
     armSmear: g.speaking
       ? Math.max(0, accentPulse(g.beatT, g.wordTimes, g.wordTexts) - 0.55) * 2.2
@@ -407,6 +404,24 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     walkPhase,
     jaw2x: rP > 0.4 ? 1.4 : 1,
     jawBoost: rP > 0.4,
+    // PREMIUM PASS U3 (retention upgrade pack): the sentence-punctuation
+    // settle — a closed-form anticipation INTO the sentence break and a
+    // follow-through OUT of it. The last 240ms of every sentence settles
+    // the body (root dips 3.2, head dips 2.4°, torso leans 1.2°); the
+    // first 200ms of the next sentence releases the same settle like a
+    // spring. The pose never freezes on a boundary and the cameo marks
+    // the narration's punctuation with the body, not only the mouth.
+    squash: (g.t >= 780 && g.t <= 1060
+      ? Math.sin(((g.t - 780) / 280) * Math.PI) * 0.85
+      : 0)
+      + ((): number => {
+        const sDur = g.sentenceDurMs ?? 0;
+        const sT = g.sentenceT ?? Number.POSITIVE_INFINITY;
+        if (!(sDur > 400) || sT === Number.POSITIVE_INFINITY) return 0;
+        const tail = clamp01((sT - (sDur - 240)) / 240);
+        const head = sT < 200 ? 1 - sT / 200 : 0;
+        return Math.max(tail * tail, head) * 0.35;
+      })(),
   }, 7);
   registerFigure(String(g.s.sceneKey ?? 'cameo'), 'cameo-host', 'participant', scale, g.H, true);
 }
