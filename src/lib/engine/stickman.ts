@@ -118,7 +118,11 @@ export const POSES: Record<string, Pose> = {
   // mitten-at-crotch finding). The forearm tucks closer to the body and
   // the elbow eases in — the mitten rests BESIDE the trouser seam, not
   // under the jacket hem (lAL -34 -> -12, lAU -16 -> -8).
-  idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -6, lLL: -1, rLU: 16, rLL: 10, lAU: -8, lAL: -12, rAU: 12, rAL: 40 },
+  // R3 (report Part 4 · rest-arm read, flaw AD-01): the rest pose keeps
+  // ±3° more abduction — the hang leaves the torso's shadow so the sleeve
+  // reads as a drawn line, not an apron (benchmark: After Skool — one
+  // silhouette carries 15 minutes only if its REST poses read).
+  idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -6, lLL: -1, rLU: 16, rLL: 10, lAU: -11, lAL: -12, rAU: 15, rAL: 40 },
   // B13 (Visual Quality Audit — THE CAMERA DOES ALL THE ACTING): the
   // sentence-spring poses are the body's own voice — their gesture
   // register rises ~28% so the BODY carries the energy the camera

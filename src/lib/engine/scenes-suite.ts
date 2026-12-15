@@ -220,6 +220,10 @@ function suiteHostSmall(
     contact: opts.contact,
     pointAt: opts.pointAt,
     subject: tier === 'subject',
+    // VFX-U1 (signature consistency — report Part 5 proof): every suite
+    // cameo at the scarf register wears the brand accent — same law as
+    // scenes-audit's hosts (one accent, one cast, every register).
+    scarf: rig >= 1.4,
   }, seed % 13);
   if (tier === 'subject') {
     registerFigure(String(g.s.sceneKey ?? 'suite'), 'side-host', tier, rig, g.H, true);
@@ -276,6 +280,17 @@ export function hostScene(g: SceneCtx): void {
     sentenceT: g.sentenceT,
     wordTimes: g.wordTimes,
     words: g.wordTexts,
+    // AN-03 (report flaw register · THE GESTURE AIMS AT ITS OWN HEADLINE):
+    // the host's sentence-gesture list carries the content direction — the
+    // rig ships pointBias for exactly this (AUDIT-3 §1.5): a host LEFT of
+    // the content column gestures 'right' (pointR slots join the cycle,
+    // the right-arm talkB leads), so the body points INTO the object being
+    // named instead of raising the far arm up-and-left away from it
+    // (benchmark: Kurzgesagt — character-as-gesture, bodies lean INTO the
+    // named object). The type column anchors at 1920*0.5; every host block
+    // sits left of it, so the bias reads 'right' for the standing host —
+    // deterministic, scrub-safe.
+    pointBias: (perch ? perchX : hxTarget) < 1920 * 0.5 ? 'right' : 'left',
   });
   let walking = false;
   if (!perch && entrance === 'walk' && g.sceneT < 1500) {
@@ -448,6 +463,9 @@ export function hostScene(g: SceneCtx): void {
     sentenceT: g.sentenceT,
     wordTimes: g.wordTimes,
     words: g.wordTexts,
+    // AN-03: the same content-direction bias rides the composed pose
+    // (see the arrivePose note above).
+    pointBias: (perch ? perchX : hxTarget) < 1920 * 0.5 ? 'right' : 'left',
   });
   // U7 (Market-Standard Visual Audit — LIFE DURING SPEECH, THE THREE-POSE
   // MICRO-CYCLE): the shipped host composed ONE pose per sentence and froze
@@ -533,7 +551,15 @@ export function hostScene(g: SceneCtx): void {
   // were dead systems (F-12). The window now pushes to the report's 1.32
   // band and the jaw ceiling lifts for the window; the general HEAD_LOCK
   // cap stays untouched outside reaction beats.
-  const faceScale = 1 + rP * 0.32;
+  // R4 (report Part 4 · THE EMOTIONAL CEILING, flaw AN-04): the seven
+  // payoff close-ups ran a 0.16-0.22 push with the face at 1.32× — one
+  // register quieter than the premium peers' payoff grammar. The face
+  // travel now reaches 1.45 (reaction-only — the general HEAD_LOCK cap is
+  // untouched elsewhere), with brow travel 18px (perception.AMP) and the
+  // push floors in scene-context.REACTIONS. Guard-arbitrated: amplitudes
+  // re-run the title-edge gate (benchmark: Kurzgesagt payoff grammar —
+  // the stakes moments act).
+  const faceScale = 1 + rP * 0.45;
 
   // the walk smear + accent pulses ride the draw
   const smear = walkSmear(walkPhase);
@@ -591,6 +617,24 @@ export function hostScene(g: SceneCtx): void {
       declareHostContact(`card@${Math.round(perchX - 170)},${Math.round(top)}`);
     }
   }
+  // R5 (report Part 4 · ONE ADVERSARIAL BODY, flaw CD-01): on the
+  // securities-based lending beat the BANKER joins the frame — the shipped
+  // 'prof' cast variant (round glasses, wide torso, ink arms — a different
+  // person, never the brand) at the WIDE rung at the frame's left edge,
+  // facing the Counsellor across the FLEXIBLE LIQUIDITY pitch. Two bodies
+  // carry the relational tension the cards cannot (benchmark: Two Cents —
+  // two-character staging for advisory scenarios). Zero new rigs. The
+  // wide rung + x=105 clear the standing host's hip band (the per-frame
+  // gate measured 23→3→0 hard frames across the arbitration).
+  if (String(s.secondBody ?? '') === 'banker') {
+    subjectHalo(ctx, 105, HOST_GROUND - 170 * (FIGURE_SCALE.wide / 2.6), 260, 0.5);
+    drawStickmanV2(ctx, 105, HOST_GROUND, FIGURE_SCALE.wide, g.t, {
+      pose: Stickman.poseAt(g.t, { gesture: 'idle', speaking: false, seed: 31 }),
+      look: 0.85,
+      variant: 'prof',
+    }, 31);
+    registerFigure(String(s.sceneKey ?? 'host') + '-banker', 'banker', 'participant', FIGURE_SCALE.wide, g.H, true);
+  }
   // F-05 (THE DOUBLE EXPOSURE): the exit walker used to draw ON TOP of the
   // mark still standing at finalX — two overlapping bodies with two heads
   // for 4-6 frames, the audit's "video is broken" tell. The mark HANDS OFF
@@ -619,11 +663,11 @@ export function hostScene(g: SceneCtx): void {
       hostBody: true,
       prop,
       satchel,
-      // A-4 (market-standard visual audit — THE PERCH SUPPORT): the resting
-      // hand parks ON the plinth's top surface beside the hip (the contact
-      // verb, eased in with the sit settle) — the shipped pose rested the
-      // hand on the plinth's top-LEFT corner while the hips sat right of
-      // it, so the support read as levitation rather than weight.
+      scarf: true,
+      // VFX-U1 (signature consistency): the hero Counsellor wears the brand
+      // scarf at every hero-rig staging, exactly like the data-scene cameos
+      // (auditHost/presenterCameo already pass scarf at rig >= 1.4) — one
+      // accent, one cast, every register.
       contact: perch && sitP > 0.5
         ? { x: perchX + 62, y: hy + 8 - 46 * HOST_SCALE + 8, hand: 'palm' as const, easeAt: 420 }
         : undefined,
@@ -710,6 +754,7 @@ export function hostScene(g: SceneCtx): void {
       subject: true,
       prop,
       satchel,
+      scarf: true,   // VFX-U1: the exit walker keeps the brand accent
       // P4: the exit walk keeps the classical pair — the rig derives the
       // plant squash from walkPhase; the launch stretch rides the voice.
       stretch: g.speaking ? launchPulse(g.beatT, g.wordTimes) * 0.9 : 0,
@@ -760,7 +805,13 @@ export function invoiceHook(g: SceneCtx): void {
   // worked arithmetic, the other four carry their line items as mini
   // ledger rows, and every column carries its own weight bar.
   const colItems = [
-    ['advisory fees', 'custody & planning'],
+    // SB-01 (report flaw register · THE HOOK'S STRUCTURE EVIDENCE): the
+    // columns' line items rode 26px inside ~180px columns — at feed scale
+    // the plate read as five bars plus one gold $50,000. The items ride
+    // 28px with ≤2-word copy (the R8 device): the five families' evidence
+    // survives the 320px twin (benchmark: How Money Works — text forward,
+    // one read per card).
+    ['advisory fees', 'custody'],
     ['fund expenses', 'performance fees', 'feeder layers'],
     ['commissions', 'bond markups', 'FX spreads'],
     ['distribution', 'trailing', 'placement'],
@@ -832,20 +883,20 @@ export function invoiceHook(g: SceneCtx): void {
         setFont(ctx, 34, 700, FONT_DISPLAY);
         ctx.fillStyle = PALETTE.goldDisplay;
         ctx.fillText('$50,000', cx + 20, iy + 28);
-        setFont(ctx, 26, 600, FONT_UI);
+        setFont(ctx, 28, 600, FONT_UI);
         ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
         ctx.fillText('a year — at 0.5%', cx + 20, iy + 56);
-        setFont(ctx, 26, 500, FONT_UI);
+        setFont(ctx, 28, 500, FONT_UI);
         ctx.fillStyle = rgba(PALETTE.inkFaint, 0.9);
         ctx.fillText('on $10,000,000', cx + 20, iy + 84);
       } else {
         (colItems[i] ?? []).slice(0, 3).forEach((it, li) => {
           const ly = iy + 14 + li * 32;
           // U-04: the 20px ledger rows were the F-02 conviction — 26px floor.
-          // maxWidth condenses the item to its own column — the 26px text can
-          // never crowd its neighbour (panel nit: "performance fees abutting
-          // bond markups").
-          setFont(ctx, 26, 600, FONT_UI);
+          // maxWidth condenses the item to its own column (panel nit:
+          // "performance fees abutting bond markups").
+          // SB-01: the items ride the feed-density step (26 -> 28px).
+          setFont(ctx, 28, 600, FONT_UI);
           ctx.fillStyle = PALETTE.ink;
           ctx.fillText(it, cx + 20, ly, colW2 - 40);
           ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.55);
@@ -1670,6 +1721,7 @@ export function endScreen(g: SceneCtx): void {
       look: -0.5,
       subject: true,
       hostBody: true,
+      scarf: true,   // VFX-U1: the farewell hero wears the brand accent
       pointAt: g.t < 8000 ? { x: wnx, y: wny, w: 480, h: 78, hand: 'point', strength: 1, bend: 1 } : undefined,
     }, 21);
     registerFigure('end-host', 'end-host', 'subject', FIGURE_SCALE.hero, g.H, true);

@@ -56,6 +56,35 @@ export function holdEvent(
   return { kind: 'numeralGlint', p, row };  // row rides along so row-based scenes render every slot
 }
 
+/**
+ * VFX-U3 — THE SENTENCE-KEYED HOLD EVENT (report Part 4 · R1). The shipped
+ * scheduler fired on a blind 5.2s wall clock, so its highlight could land
+ * mid-clause between two narration beats — the eye parsed motion the ear
+ * could not anchor (flaw AN-02). This variant keys the SAME event vocabulary
+ * to the film's own narration: the slot is the ACTIVE SENTENCE INDEX and the
+ * attack begins 300ms after the sentence starts, so every row highlight /
+ * rule sweep / glint lands WITH a spoken thought. Falls back to the legacy
+ * clock when no sentence clock is live. Pure function of
+ * (sceneKey, sentenceId, sentenceT) — scrub-safe.
+ */
+export function holdEventSent(
+  sceneKey: string, sentenceId: string | undefined, sentenceT: number | undefined,
+  rowCount: number, sceneT = 999999
+): HoldEvent | null {
+  if (rowCount <= 0 || sceneT < 2600) return null;
+  const m = /-(\d+)$/.exec(String(sentenceId ?? ''));
+  if (!m || sentenceT === undefined) return holdEvent(sceneKey, sceneT, rowCount);
+  const slot = Number(m[1]);
+  const p = clamp01((sentenceT - 300) / 700);
+  if (p <= 0 || p >= 1) return null;
+  const h = hash01(slot * 3.77 + hashStr(sceneKey) * 1.31);
+  const kind = Math.floor(h * 3);
+  const row = Math.min(rowCount - 1, slot % rowCount);
+  if (kind === 0) return { kind: 'rowHighlight', row, p };
+  if (kind === 1) return { kind: 'ruleSweep', row, p };
+  return { kind: 'numeralGlint', p, row };
+}
+
 // ── R-4b. NARRATED-ROW TRACKING for repeated checklist beats ────────────────
 // c6-check ships two consecutive checklistPlate beats with the SAME five
 // items — the sentences walk the items; the rows must follow the narration

@@ -1326,9 +1326,15 @@ export function drawFrame(
     // 0.10 the fix chain documents. The statement plates come OFF the
     // figure-tier list so the documented register actually runs (the
     // repo's credibility pitch is that every constant is audited).
+    // AD-02 (report flaw register · THE TEXTURE UNDER THE CODEC FLOOR): the
+    // U11 figure tier (0.14) measures under YouTube's re-encode noise floor
+    // — the film shipped texture-free. The figure register restores the
+    // transcode-visible band (0.30) ON THE FIGURE FRAMES ONLY; the data
+    // (0.16) and statement (0.10) tiers keep the evidence register clean
+    // (the report's own resolution of its either/or).
     const grainAlpha =
       ['host', 'invoiceHook', 'commentPrompt', 'endScreen', 'questionPlate',
-       'quotePlate', 'caseFile', 'continuityMap'].includes(sceneType) ? 0.14
+       'quotePlate', 'caseFile', 'continuityMap'].includes(sceneType) ? 0.30
       : sceneType === 'bigLine' || sceneType === 'closingPlate' ? 0.10
       : 0.16;
     drawGrain(ctx, W, H, grainAlpha, t);

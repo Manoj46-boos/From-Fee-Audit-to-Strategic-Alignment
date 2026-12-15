@@ -3284,6 +3284,35 @@ export function drawStickmanV2(
     ctx.restore();
   }
   const hand = limb2(ctx, neckX + 4 + Math.sin(shT) * 4, neckY + 3 - Math.sin(shT) * 9 + shDrop, pose.rAU, pose.rAL, U_ARM, L_ARM, IKr.armNear[0], IKr.armNear[1], IKr.armNear[2], nearArmCol, 0, 0.92, limbContourW); // iter-3: elbow mass; C1: the jacket sleeve
+  // R3 (report Part 4 · rest-arm read, flaw AD-01): at rest the hanging
+  // sleeve merged into the jacket into one dark mass — the apron silhouette
+  // the audit convicted on the walk-in strips and mid-shots. A near-vertical
+  // hang (|aU| < 12°) now draws the sleeve's camera-facing edge in the
+  // garment contour — one ivory hairline that separates arm from torso at
+  // feed scale, the same contour law the torso mass already carries
+  // (benchmark: After Skool — the rest pose reads as clearly as the gesture).
+  if (suited && Math.abs(pose.rAU) < 12) {
+    const shX4 = neckX + 4 + Math.sin(shT) * 4;
+    const shY4 = neckY + 3 - Math.sin(shT) * 9 + shDrop;
+    const aU4 = pose.rAU * D2R;
+    const aL4 = (pose.rAU + pose.rAL) * D2R;
+    const ex4 = shX4 + Math.sin(aU4) * U_ARM;
+    const ey4 = shY4 + Math.cos(aU4) * U_ARM;
+    const hx4 = ex4 + Math.sin(aL4) * L_ARM;
+    const hy4 = ey4 + Math.cos(aL4) * L_ARM;
+    const off4 = IKr.armNear[1] * 0.62 * (pose.rAU >= 0 ? 1 : -1); // the outer edge
+    ctx.save();
+    ctx.strokeStyle = rgba(SUIT.contour, 0.55);
+    ctx.lineWidth = Math.max(1.5, 0.9 * (IKr.armNear[1] / 17));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(shX4 + off4, shY4);
+    ctx.lineTo(ex4 + off4, ey4);
+    ctx.lineTo(hx4 + off4, hy4);
+    ctx.stroke();
+    ctx.restore();
+  }
   // U4b — the near arm's shoulder-cap disc (see the far arm note): the
   // raised-gesture gap between sleeve base and jacket shoulder dies here.
   ctx.fillStyle = nearArmCol;
@@ -3408,19 +3437,24 @@ export function drawStickmanV2(
     if (r.holdCardData) {
       // (direct ctx.font, not setFont — this is a MINIATURE card in rig
       // units; the TYPE_FLOOR clamp would inflate the text past the plate)
+      // VFX-U4 (QC-01 — THE VALUE STAYS ON THE CARD, report Part 5 proof):
+      // the shipped fit budget (76 rig units, draw at x=8) let the final
+      // glyph ride the 9-unit corner radius — "$50,000" shipped with its
+      // last 0 ON the border stroke, reading as clipped on the film's hero
+      // prop. The budget now reserves the corner radius (inner clear width
+      // 70) and the draw moves to x=5, so the whole number clears the
+      // rounded corner at every value; the face switches to the registered
+      // Manrope (the silent 'Inter' fallback never rendered, and its
+      // metrics lied to the fit loop).
       let vSize = 30;
-      ctx.font = `700 ${vSize}px Inter, sans-serif`;
-      // F4 residual (independent panel): '$50,000' bottomed at the 20px
-      // floor still wider than the 72px budget — the last digit clipped at
-      // the card edge. The fit budget widens to the card's inner width
-      // (76px) and the floor drops to 15 so every value fits whole.
-      while (vSize > 15 && ctx.measureText(r.holdCardData.value).width > 76) {
+      ctx.font = `700 ${vSize}px Manrope, sans-serif`;
+      while (vSize > 13 && ctx.measureText(r.holdCardData.value).width > 70) {
         vSize -= 1;
-        ctx.font = `700 ${vSize}px Inter, sans-serif`;
+        ctx.font = `700 ${vSize}px Manrope, sans-serif`;
       }
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = 'left';
-      ctx.fillText(r.holdCardData.value, 8, 22);
+      ctx.fillText(r.holdCardData.value, 5, 22, 70);
     } else {
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.75);
       roundRect(ctx, 4, 2, 30, 5, 2.5);
@@ -3593,7 +3627,13 @@ export function drawStickmanV2(
   // anarchy (default 1.1, reactions 1.45, thumbnail 1.8) is retired. ONE
   // default (1.0), ONE cap for every staging (1.10) — HEAD_LOCK is the
   // reference of truth and docs/model-sheet.png is its committed sheet.
-  const faceS = Math.min(r.faceScale ?? HEAD_LOCK.faceScaleDefault, HEAD_LOCK.faceScaleMax);
+  // R4 (report Part 4 · the emotional ceiling, flaw AN-04): the CAP governs
+  // defaults and general stagings — an EXPLICIT close-up override above the
+  // cap is the reaction-register contract the report prescribes (1.45
+  // travel on the named payoff windows, reaction-only, HEAD_LOCK untouched
+  // elsewhere: every caller that passes nothing or ≤1.1 stays capped).
+  const faceReq = r.faceScale ?? HEAD_LOCK.faceScaleDefault;
+  const faceS = faceReq > HEAD_LOCK.faceScaleMax ? faceReq : Math.min(faceReq, HEAD_LOCK.faceScaleMax);
   // P1-1 (100-judge audit, Table 3 — HEAD REDESIGN): the shipped head
   // (cream fill + 14px ink outline) read as "a dark ring around a tan
   // disc — big-head/ninja-hood stick figure": the outline is heavy

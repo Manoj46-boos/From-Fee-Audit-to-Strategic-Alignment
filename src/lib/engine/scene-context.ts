@@ -141,7 +141,7 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // reactions now cap at 0.16-0.20 (the ~90px shift budget of the 150px
   // title column); the left-pivoted hook-50k drops to the report's 0.22;
   // the close-up read still carries through faceScale + DOF + the veil.
-  'hook-50k': { atFrac: 0.34, durMs: AMP.reactionWindowMs, amp: 0.22, px: 420, py: 550 },
+  'hook-50k': { atFrac: 0.34, durMs: AMP.reactionWindowMs, amp: 0.24, px: 420, py: 550 }, // R4 floor
   'c3-flow': { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: 0.16, px: 1280, py: 560 },
   // S7 (Market-Standard Visual Audit): the four-decision moment's push used
   // the film's near-max amplitude (0.32) pivoting at x=500 — at the peak it
@@ -151,7 +151,7 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // every sweep). The push now leans INTO the decision row, centered on it
   // (px 960, py 470 — the doors' own band) at 0.20: the held beat reads, and
   // every option holds ≥70px of frame-edge margin at the peak.
-  'c7-doors': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: 0.20, px: 960, py: 470 },
+  'c7-doors': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: 0.22, px: 960, py: 470 }, // R4 floor
   // R-9 (market-standard visual audit — REACTION COVERAGE, fixes A-5/B-8):
   // the script's other stakes moments join the close-up register — the
   // Wells Fargo overcharge (c2-case), the red-flag pattern (c6-flags) and
@@ -166,8 +166,8 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // U1: the case-folder and flag-row pushes join the capped band — the
   // same left-anchored cluster class the S-01 measurement convicted on
   // c3-flow (0.32 pivots shoved the kicker past the safe zone at the peak).
-  'c2-case': { atFrac: 0.52, durMs: AMP.reactionWindowMs, amp: 0.18, px: 760, py: 460 },
-  'c6-flags': { atFrac: 0.55, durMs: AMP.reactionWindowMs, amp: 0.18, px: 820, py: 470 },
+  'c2-case': { atFrac: 0.52, durMs: AMP.reactionWindowMs, amp: 0.24, px: 760, py: 460 }, // R4 floor
+  'c6-flags': { atFrac: 0.55, durMs: AMP.reactionWindowMs, amp: 0.24, px: 820, py: 470 }, // R4 floor
   'c7-transition': { atFrac: 0.5, durMs: AMP.reactionWindowMs, amp: 0.20, px: 1300, py: 500 },
 };
 

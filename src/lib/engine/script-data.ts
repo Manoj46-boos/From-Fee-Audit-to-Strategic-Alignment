@@ -368,8 +368,17 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('host', 'c2-sbl', {
           stage: 'spot',
           gesture: 'serious',
+          // R5 guard arbitration: the banker body stands at the frame's left
+          // edge, so the host arrives PRE-PLACED (the shipped entrance
+          // 'none') — a walk-in transit would cross the banker's envelope
+          // (the gate caught 23 hard stickman⇄stickman frames at the seam).
+          entrance: 'none',
           headline: '"FLEXIBLE LIQUIDITY"',
           sub: '…can turn a temporary decline into a forced sale. It is not a complete risk assessment.',
+          // R5 (report Part 4 · one adversarial body, flaw CD-01): the
+          // banker who sells the pitch joins the frame, mirrored to face
+          // the Counsellor.
+          secondBody: 'banker',
           // U-4 Patch B (Market-Standard Visual Audit): the 18.8s pure-quote
           // hold's second visual layer — the beat's own data flashes as a
           // glass plate at the midpoint. The value is the beat's subject:
@@ -433,10 +442,13 @@ export const SCRIPT: ChapterSpec[] = [
           title: 'Follow one recommendation through the chain',
           source: SOURCES.secStd,
           nodes: [
-            { label: 'THE BANK', sub: 'manufactures · distributes · lends', tone: 'gold' },
-            { label: 'THE FUND', sub: 'fees on assets under management' },
-            { label: 'THE TRADE', sub: 'principal or agency · the spread' },
-            { label: 'YOU', sub: 'the recommendation lands here', tone: 'up' },
+            // R8 (report Part 4 · feed-density pass, flaw DV-03): the chain's
+            // evidence rides two-word kernels — the full who-does-what lives
+            // in the narration; the card survives the 320px twin.
+            { label: 'THE BANK', sub: 'manufactures · lends', tone: 'gold' },
+            { label: 'THE FUND', sub: 'asset fees' },
+            { label: 'THE TRADE', sub: 'principal · spread' },
+            { label: 'YOU', sub: 'your decision', tone: 'up' },
           ],
           question: 'Who earns more if you accept — and who earns more if you choose the alternative?',
         }),
@@ -565,10 +577,17 @@ export const SCRIPT: ChapterSpec[] = [
       // U-01 cut map item 1: the mandate checklist merges into the c4-open
       // host group — the mandate is SPOKEN over the host, the separate
       // staging and its pause leave.
+      // ED-01 (report flaw register · THE THIRD SAME-STAGING BEAT): the
+      // trio shipped three consecutive stand/chartstand framings — the
+      // anchor-rotation cap is 2. The mandate beat re-stages onto the
+      // perch (the rig's shipped sit-pair): stand → stand → SIT, one
+      // staging per beat, the 'next 10s looks like the last' tell dies
+      // (benchmark: How Money Works — every few seconds a new visual state).
       {
         vo: "Write the mandate in plain language: liquidity, spending, tax constraints, acceptable losses, concentration and borrowing limits — and the currency success is measured in.",
         pauseAfter: 380,
         scene: P('host', 'c4-open', {
+          stageStyle: 'perch',
           stage: 'chartstand',
           gesture: 'serious',
           headline: 'WRITE THE MANDATE\nIN PLAIN LANGUAGE.',
@@ -803,8 +822,29 @@ export const SCRIPT: ChapterSpec[] = [
       // Its narration folds into this beat (the sentences walk the rows via
       // the R-4b narrated-row tracker); the duplicate STAGING is gone and
       // the run saves ~11s of dead hold.
+      // ED-02 (report flaw register · THE 26.4s SINGLE FRAMING): one beat
+      // under the merged run predates the 12s cap's seam packing — after
+      // the five ticks land (~14s) only washes and glints remain. The beat
+      // seam-splits at the sentence boundary (the cap's own mechanism): two
+      // framings, same sceneKey, the build replays as the narration turns
+      // to the second half of the checklist (benchmark: How Money Works —
+      // the 3-5s state cadence; the film's own 12s cap law).
       {
-        vo: "Ask what matters when markets fall and your banker is on a plane: if you leave tomorrow, who decides, where is the mandate documented, who has authority to act? Can the backup locate your liquidity needs and restricted holdings? Can your representative reach the right team? Is the knowledge in the records \u2014 or one person's memory? Test it before you need it.",
+        vo: "Ask what matters when markets fall and your banker is on a plane: if you leave tomorrow, who decides, where is the mandate documented, who has authority to act? Can the backup locate your liquidity needs and restricted holdings?",
+        pauseAfter: 410,
+        scene: P('checklistPlate', 'c6-check', {
+          title: 'Test continuity before you need it',
+          items: [
+            'The backup contact — by name',
+            'The escalation route — in writing',
+            'Investment authority — who holds it',
+            'Payment verification — the secure process',
+            'The institution’s records, not one person’s memory',
+          ],
+        }),
+      },
+      {
+        vo: "Can your representative reach the right team? Is the knowledge in the records — or one person's memory? Test it before you need it.",
         pauseAfter: 410,
         scene: P('checklistPlate', 'c6-check', {
           title: 'Test continuity before you need it',
@@ -838,6 +878,10 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('redFlags', 'c6-flags', {
           title: 'The pattern worth a review',
           kicker: 'investigate further',
+          // R5 (report Part 4 · one adversarial body, flaw CD-01): the
+          // banker whose pattern is under review stands at the wide rung,
+          // mirrored to face the Counsellor across the flags.
+          secondBody: 'banker',
           flags: [
             'Refusal to reconcile agreed fees with charges',
             'Compensation that cannot be explained',
@@ -1042,7 +1086,7 @@ export const PINNED_COMMENT =
   'Which question goes on YOUR agenda first — the real cost, the incentive, the benchmark, the personalization, or the continuity? No need to disclose your wealth, your bank or your portfolio. The best audit questions from this thread will open the follow-up video.\n\nEvery source used, organized by test: [link]';
 
 export const NEXT_VIDEO_DEFAULT =
-  'The Private-Banker Audit Kit: the Six-Part Brief, the Written Questions, and the Four-Decision Grid (One Printable Page)';
+  'From Fee Audit to Strategic Alignment: The Five Moves After Your Fee Audit — Part 2';
 
 export const VIDEO_TITLE = 'How to Audit Your Private Banker: 5 Tests Before You Renew';
 

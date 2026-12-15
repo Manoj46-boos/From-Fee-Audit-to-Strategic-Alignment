@@ -74,12 +74,31 @@ export function drawCaptions(
     if (tMs >= words[i].t) lastSpoken = i;
   }
 
-  // ── window: word-capped, sliding, 2 words of spoken context back ──
+  // ── window: word-capped, CLAUSE-LOCKED, sliding ──
+  // TY-01 (report flaw register · THE PILL SLICES CLAUSES): the sliding
+  // window's 2-word back-context severed predicates from their clauses
+  // ('…by over 26.8 million dollars' shown before 'agreed') — sound-off
+  // viewers parsed a delayed predicate on the data lines. The window now
+  // ANCHORS its leading edge to the sentence's clause boundaries: it opens
+  // at the clause the voice is on (packing at most the previous clause as
+  // back-context), so the verb is always on screen with its clause when
+  // spoken. Benchmark: How Money Works — text keyed to the sentence.
   const len = words.length;
-  let winStart = len <= maxWords ? 0 : Math.max(0, Math.min(lastSpoken - 2, len - maxWords));
+  const clauseStarts: number[] = [0];
+  for (let i = 0; i < len - 1; i++) {
+    if (/[,;:.!?—–”“)%]$/.test(words[i].w)) clauseStarts.push(i + 1);
+  }
+  let ci2 = 0;
+  for (let k = 0; k < clauseStarts.length; k++) if (clauseStarts[k] <= Math.max(lastSpoken, 0)) ci2 = k;
+  let winStart = len <= maxWords ? 0 : clauseStarts[ci2];
+  while (ci2 > 0 && (lastSpoken - winStart + 1) < maxWords - 2) {
+    ci2 -= 1;
+    winStart = clauseStarts[ci2];   // pack the previous clause as back-context
+  }
+  winStart = Math.max(0, Math.min(winStart, Math.max(0, len - maxWords)));
   let winEnd = Math.min(len, winStart + maxWords);
   if (lastSpoken >= 0 && winEnd <= lastSpoken) {
-    winStart = Math.max(0, lastSpoken - 1);
+    winStart = Math.max(0, clauseStarts[ci2]);
     winEnd = Math.min(len, winStart + maxWords);
   }
   const MARK_W = 0;
@@ -327,11 +346,11 @@ export function drawChapterCard(
 
   // THE GIANT OUTLINE NUMERAL — right-anchored, champagne stroke over
   // transparent fill (the previous film's filled ghost numeral dies here)
-  // U5c/D8 (Counsellor fix pack — THE NUMBERING UNIFIES): the giant numeral
-  // said "02" while the kicker said "TEST 01 · OF 05" and the title said
-  // "Test one" — three answers to "which chapter is this". The numeral now
-  // matches the kicker the audit prescribed (scene index − 1 = the test
-  // number; the decision card keeps its 07 movement numeral).
+  // R6 (report Part 4 · NUMBERING CONTINUITY, flaw QC-02): the on-screen
+  // numerals ran 01, 02, 03, 04, 05, then 07 — the decision card kept its
+  // 'movement numeral' and 06 never appeared, inviting a 'where was 06?'
+  // pause on the decision ceremony. The decision card now displays 06: the
+  // film numbers 01–06 with no gap (the kicker stays 'THE DECISION').
   ctx.save();
   ctx.globalAlpha = a * 0.85 * easeOutCubic(clamp01(t / 400));
   ctx.strokeStyle = PALETTE.gold;
@@ -340,7 +359,7 @@ export function drawChapterCard(
   setFont(ctx, 500, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  const numeral = index <= 6 ? String(index - 1).padStart(2, '0') : String(index).padStart(2, '0');
+  const numeral = index <= 6 ? String(index - 1).padStart(2, '0') : '06';
   ctx.strokeText(numeral, W * 0.72, H * 0.62);
   ctx.restore();
 

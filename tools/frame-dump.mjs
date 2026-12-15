@@ -62,6 +62,7 @@ globalThis.document = { createElement: () => createCanvas(192, 192) };
 globalThis.OffscreenCanvas = class { constructor(w, h) { return createCanvas(w, h); } };
 
 const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
+const scriptDataMod = require(path.join(BUILD, 'script-data.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { drawFrame } = require(path.join(BUILD, 'director.js'));
@@ -111,9 +112,12 @@ SCRIPT_SOURCE.forEach((chapter, ci) => {
   });
 });
 const tl = buildTimeline(manifest, 30);
+// VFX round: the dump harness must mirror the production render path exactly
+// (scripts/render-clip.mjs passes scriptData.NEXT_VIDEO_DEFAULT) — a hardcoded
+// title here made endScreen evidence diverge from the shipped film.
 const OPTS = {
   captions: 'karaoke', channelName: 'The Private-Wealth Review',
-  nextVideoTitle: 'The 7 Companies That ARE the Market',
+  nextVideoTitle: scriptDataMod.NEXT_VIDEO_DEFAULT,
   watermark: true, progressBar: true,
 };
 

@@ -61,7 +61,13 @@ export function installPremiumPass(B, opts = {}) {
   }));
 
   const STATEMENT = new Set(['bigLine', 'quotePlate', 'closingPlate', 'questionPlate']);
-  const NO_CHIP = new Set(['endScreen', 'commentPrompt']);
+  // QC-04 + SB-02 (report flaw register · THE CHIP'S KEEP): the receipt
+  // chip earns its keep ONLY on scenes whose number is spoken but not
+  // plated — statPlate plates its hero at 170px and fourDoors' doors
+  // plate their own labels, so the chip repeated the frame's number at
+  // two scales (QC-04) and held the payoff frame at its density ceiling
+  // (SB-02). Both scenes join the chip's stand-down list.
+  const NO_CHIP = new Set(['endScreen', 'commentPrompt', 'statPlate', 'fourDoors']);
   // chapter kickers for the TEST chip (ch1 intro, ch2-6 tests 1-5, ch7 decision)
   const CHAPTER_TAG = ['THE BRIEF', 'TEST 1 OF 5', 'TEST 2 OF 5', 'TEST 3 OF 5', 'TEST 4 OF 5', 'TEST 5 OF 5', 'THE DECISION'];
 

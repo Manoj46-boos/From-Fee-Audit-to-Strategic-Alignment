@@ -656,8 +656,20 @@ export function scenePlate(
     : PALETTE.up,
     0.22
   );
+  // AD-03 (report flaw register · THE CONVERGING ROOMS): the VISIBLE room
+  // field carries the same per-chapter drift paintBg applies to its corner
+  // glows — tint rows 3-4 had washed toward one navy-slate field and the
+  // chapter-as-room journey lost two of its six distinct stops. The steel
+  // row leans SAGE (jade-steel), the slate row leans GOLD (warm slate-gold)
+  // — inside the S-9 navy/sage clamp (polish, not surgery), measured on the
+  // rendered corner wash in evidence3 (AD-03 pair).
+  const roomTint: [string, number] | null =
+    washChapter === 3 ? [PALETTE.sage, 0.30]
+    : washChapter === 4 ? [PALETTE.gold, 0.26]
+    : null;
+  const soft2 = roomTint ? mixHex(soft, roomTint[0], roomTint[1]) : soft;
   // the room's deep field: base gradient + one tone wash + a deepening pass
-  ctx.fillStyle = soft;
+  ctx.fillStyle = soft2;
   ctx.fillRect(-96, -96, W + 192, H + 192);
   // the vault deepening — data rooms sit deeper than the host suite
   // U6b/D10: the pale rooms (ch4 gold, ch6 silver) keep deepen ≥ 0.22 so
@@ -794,7 +806,14 @@ export function paintBg(
       // R-7: ch4's room is STEEL now — the drift target moves from the jade
       // mix to sage so the steel hue stays steel (a whisper of desaturation,
       // never a green return).
-      3: [PALETTE.sage, 0.12],
+      // AD-03 (report flaw register · THE CONVERGING ROOMS): rows 3-4
+      // washed toward the same navy-slate field — the chapter-as-room
+      // journey lost two of its six distinct stops. The steel row leans
+      // SAGE (jade-steel) and the slate row leans GOLD (warm slate-gold),
+      // inside the S-9 navy/sage clamp (polish, not surgery). The mixes
+      // size to the glow's 0.12-0.17 alpha: only a near-half mix measures
+      // as a distinct room stop at the corner wash.
+      3: [PALETTE.sage, 0.45],
       // U6b/D10 (Counsellor fix pack): the pale-gold (ch4) and washed-silver
       // (ch6) rooms washed the navy cards out — the one-dark-mass value law
       // the composition system itself demands. The gold wash caps at 0.10
@@ -806,7 +825,7 @@ export function paintBg(
       // across chapter boundaries. The drift caps pull the washes back
       // toward the navy/sage family (the gold/ivory spine still carries
       // the chapter identity; the suit keeps its ch1 pop in every room).
-      4: [PALETTE.gold, 0.06],
+      4: [PALETTE.gold, 0.40],
       5: [mixHex(PALETTE.down, PALETTE.sage, 0.55), 0.10],
       6: [mixHex(PALETTE.gold, PALETTE.sage, 0.65), 0.07],
     };

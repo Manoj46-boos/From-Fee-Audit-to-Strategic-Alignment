@@ -25,7 +25,7 @@ import { microPulse, pulseItem } from './micropulse';
 // R-4/R-5/B-6/A-6 (market-standard visual audit — UPGRADE B): the hold-event
 // scheduler, narrated-row tracking, entrance-fill law, entrance rotation and
 // the cameo walk plan. See upgrade-b.ts.
-import { holdEvent, narratedRow, fillLeadAlpha, entranceMove, cameoWalkPlan } from './upgrade-b';
+import { holdEvent, holdEventSent, narratedRow, fillLeadAlpha, entranceMove, cameoWalkPlan } from './upgrade-b';
 import { resolveProp, notePropDraw } from './scene-props';
 
 type Tone = 'up' | 'down' | 'gold' | 'neutral';
@@ -293,10 +293,27 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
   // (1.2-2.6s) — then open-palm PRESENT while the narration advances
   // (2.6-4.0s), repeating. Null-target silhouettes hold the present
   // register throughout. A pure function of (g.t, sentenceId) — scrub-safe.
-  const tc = g.t % 4000;
-  const mode: 'point' | 'touch' | 'present' = opts.present || !target
-    ? 'present'
-    : tc < 1200 ? 'point' : tc < 2600 ? 'touch' : 'present';
+  //
+  // VFX-U2 (THE NARRATION-LOCKED HAND — the group clock retires; report R1,
+  // flaw AN-01): the old `% 4000` cycle struck the card on an arbitrary
+  // wall-clock phase — the touch landed mid-clause as often as on the point
+  // being made. The cycle now keys to the ACTIVE SENTENCE: POINT while the
+  // sentence reads its setup (first 55%), TOUCH on the payoff beat (55-78% —
+  // the hand lands ON the object as the sentence lands its point), PRESENT
+  // as the sentence releases (78-100%). Sentences without a clock fall back
+  // to the legacy cycle. The hand now hits the data ON the narrated
+  // emphasis, exactly the 'person at the whiteboard' contract the audit
+  // prescribed (benchmark: Kurzgesagt — bodies advance WITH the narration).
+  let mode: 'point' | 'touch' | 'present';
+  if (opts.present || !target) {
+    mode = 'present';
+  } else if (g.sentenceT !== undefined && (g.sentenceDurMs ?? 0) > 900) {
+    const u = clamp01(g.sentenceT / g.sentenceDurMs!);
+    mode = u < 0.55 ? 'point' : u < 0.78 ? 'touch' : 'present';
+  } else {
+    const tc = g.t % 4000;
+    mode = tc < 1200 ? 'point' : tc < 2600 ? 'touch' : 'present';
+  }
   const touchTarget = target
     ? { x: target.x + (target.w ?? 0) - 14, y: target.y + (target.h ?? 0) - 18 }
     : aim;
@@ -369,6 +386,11 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     flip,
     // the head follows the AIM; under the P1 mirror the sign inverts
     look: flip ? -0.8 : (aim.x >= x ? 0.8 : -0.8),
+    // R4 (report Part 4 · the emotional ceiling, flaw AN-04): the payoff
+    // close-ups live on the CAMEO stages — the face register must ride the
+    // same window the camera push consumes (faceScale travel to 1.45,
+    // reaction-only; the general HEAD_LOCK cap untouched elsewhere).
+    faceScale: 1 + rP * 0.45,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
@@ -513,15 +535,26 @@ export function gapBars(g: SceneCtx): void {
     if (a <= 0) return;
     const bx = 110 + i * (barW + W * 0.08);
     const by = H * 0.255;
-    const tn = TONE(b.tone);
+    // R2 (report Part 4 · value-contrast law, flaw DV-01): any two-card
+    // comparison draws ONE JADE AND ONE GARNET so the gap lands pre-verbally
+    // — the film's own up/down law applied to the thesis pair (97 vs 17
+    // shipped as jade-on-jade; the comparison read only through the
+    // numerals). Benchmark: The Plain Bagel — comparison pairs are
+    // colour-opposed so the gap reads before the narration names it.
+    const pairTone: Tone = bars.length === 2 ? (i === 0 ? 'up' : 'down') : (b.tone ?? 'neutral');
+    const tn = TONE(b.tone === 'gold' ? 'gold' : pairTone);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 30);
     // the hero card
-    card(ctx, bx, by, barW, 330, { r: 20 });
-    // the number
+    card(ctx, bx, by, barW, 330, { r: 20, glow: rgba(tn.main, 0.10) });
+    // the pair's tone lintel — the same device the paired verdict cards draw
+    ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.85);
+    roundRect(ctx, bx, by, barW, 7, 3);
+    ctx.fill();
+    // the number — the pair's opposed vivid
     setFont(ctx, 132, 800, FONT_DISPLAY);
-    ctx.fillStyle = b.tone === 'gold' ? PALETTE.goldDisplay : b.tone === 'down' ? PALETTE.downVivid : PALETTE.upVivid;
+    ctx.fillStyle = b.tone === 'gold' ? PALETTE.goldDisplay : (tn.vivid ?? tn.main);
     ctx.textAlign = 'left';
     ctx.fillText(b.big, bx + 36, by + 150);
     // the label + note
@@ -625,7 +658,7 @@ export function costStack(g: SceneCtx): void {
   // B-1): the 28.1s two-beat c2-stack run was the film's second-longest
   // single-framing family with only the note card as novelty. One clock
   // now fires a row-level event every 5.2s on the stack.
-  const stackEv = holdEvent(String(s.sceneKey ?? 'stack'), g.sceneT, layers.length);
+  const stackEv = holdEventSent(String(s.sceneKey ?? 'stack'), g.sentenceId, g.sentenceT, layers.length, g.sceneT); // VFX-U3: narration-keyed (R1/AN-02)
   // B-6: the run's container rides the per-sceneKey entrance rotation.
   const stackEnt = entranceMove(String(s.sceneKey ?? 'stack'), g.sceneT, 620, 44);
   layers.forEach((l, i) => {
@@ -1232,7 +1265,7 @@ export function checklistPlate(g: SceneCtx): void {
   // sweep on a hashed row. (The narrated-row highlight above carries the
   // narration; this clock carries the hold.)
   if (items.length) {
-    const ev = holdEvent(String(s.sceneKey ?? 'check'), g.sceneT, items.length);
+    const ev = holdEventSent(String(s.sceneKey ?? 'check'), g.sentenceId, g.sentenceT, items.length, g.sceneT); // VFX-U3: narration-keyed (R1/AN-02)
     if (ev && ev.kind === 'rowHighlight') {
       const hy2 = y0 + ev.row * (rowH + 10);
       ctx.save();
@@ -1312,9 +1345,15 @@ export function moneyFlow(g: SceneCtx): void {
     });
     if (nd.sub) {
       // U-04: the 22px node sub-copy was the F-02 conviction — 26px floor
-      setFont(ctx, 26, 500, FONT_UI);
+      // R8 (report Part 4 · feed-density pass, flaw DV-03): the chain's node
+      // evidence (who does what) sat at the 26px floor inside the 250px
+      // cards — legible at 1080p, gone at the 320px feed twin. The sub-copy
+      // rides 28px and the script copy is cut to ≤2 words per node, so the
+      // evidence survives the phone (benchmark: How Money Works — text
+      // forward, one read per node).
+      setFont(ctx, 28, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      wrapText(ctx, nd.sub, ndW - 44, 26, 500).slice(0, 2).forEach((ln, li) => {
+      wrapText(ctx, nd.sub, ndW - 40, 28, 500).slice(0, 2).forEach((ln, li) => {
         ctx.fillText(ln, nx + 22, y + 34 + li * 30);
       });
     }
@@ -1424,6 +1463,11 @@ export function standardCompare(g: SceneCtx): void {
 
   const cols = (s.cols as Array<{ title: string; points: string[]; tone: Tone }>) ?? [];
   const cw = W * 0.335;
+  // R2 (report Part 4 · value-contrast law): the two standards draw
+  // colour-opposed — the adviser's jade vs the broker-dealer's garnet — so
+  // the legal gap lands pre-verbally (the shipped 'up' vs 'neutral' pair
+  // read as one family). Benchmark: The Plain Bagel's colour-opposed pairs.
+  const pairCols = cols.length === 2;
   cols.forEach((c, i) => {
     const a = easeOutCubic(clamp01((g.t - 360 - i * 420) / 540));
     if (a <= 0) return;
@@ -1432,8 +1476,8 @@ export function standardCompare(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 26);
-    card(ctx, cx, cy, cw, 350, { r: 18 });
-    const tn = TONE(c.tone);
+    card(ctx, cx, cy, cw, 350, { r: 18, glow: rgba(TONE(pairCols ? (i === 0 ? 'up' : 'down') : c.tone).main, 0.10) });
+    const tn = TONE(pairCols ? (i === 0 ? 'up' : 'down') : c.tone);
     ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.9);
     roundRect(ctx, cx, cy, cw, 7, 3);
     ctx.fill();
@@ -1591,7 +1635,7 @@ export function waterfall(g: SceneCtx): void {
   // micro-pulse underline retires; one scheduler fires a REAL row-level
   // event every 5.2s (a gold wash or a rule sweep the eye parses).
   {
-    const ev = holdEvent(String(s.sceneKey ?? 'wf'), g.sceneT, fees.length);
+    const ev = holdEventSent(String(s.sceneKey ?? 'wf'), g.sentenceId, g.sentenceT, fees.length, g.sceneT); // R1: the sentence-keyed helper replaces the wall clock at the waterfall site
     if (ev && ev.kind === 'rowHighlight') {
       const wy = y0 + ev.row * (rowH + 10);
       ctx.save();
@@ -2069,6 +2113,14 @@ export function trendBars(g: SceneCtx): void {
   titleRow(g, (s.title as string) ?? (s.titleKicker ? 'The one-firm relationship is dissolving' : 'The trend'), { kicker: s.kicker as string | undefined, source: s.source as string });
 
   const bars = (s.bars as Array<{ year: string; pct: number; note?: string }>) ?? [];
+  // R2 (report Part 4 · value-contrast law, flaw DV-02): a DECLINING series
+  // wears the down register — the film's own colour law (jade = up, garnet =
+  // down) had the 39% → 19% columns drawn in the jade 'up' family, and
+  // finance viewers read jade bars as growth. Benchmark: The Plain Bagel's
+  // chart-first restraint — the trend's direction reads in the fill, not
+  // only the dashed line.
+  const falling = bars.length >= 2 && bars[bars.length - 1].pct < bars[0].pct;
+  const seriesTone: 'up' | 'down' = falling ? 'down' : 'up';
   const chartX = 170;
   const chartW = W * 0.42;
   const baseY = H * 0.62;
@@ -2083,8 +2135,8 @@ export function trendBars(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = a;
     const grad = ctx.createLinearGradient(0, baseY - bh, 0, baseY);
-    grad.addColorStop(0, rgba(PALETTE.upVivid, 0.75));
-    grad.addColorStop(1, rgba(PALETTE.up, 0.28));
+    grad.addColorStop(0, rgba(seriesTone === 'down' ? PALETTE.downVivid : PALETTE.upVivid, 0.75));
+    grad.addColorStop(1, rgba(seriesTone === 'down' ? PALETTE.down : PALETTE.up, 0.28));
     ctx.fillStyle = grad;
     roundRect(ctx, bx, baseY - bh, bw2, bh, 10);
     ctx.fill();
@@ -2386,12 +2438,28 @@ export function redFlags(g: SceneCtx): void {
   // the cameo's face (the pack's A-5/B-8 coverage), carried by the scene's
   // own reactionAt() clock.
   presenterCameo(g, x + w + 195, SUITE_STAGE, FIGURE_SCALE.cameo, { x, y: y0, w, h: flags.length * (rowH + 8) });
+  // R5 (report Part 4 · ONE ADVERSARIAL BODY, flaw CD-01): the banker the
+  // flags indict steps into the frame at the wide rung, at the frame's
+  // LEFT edge — out of the Counsellor's walk-in transit — mirrored to face
+  // him ACROSS the rows. The adversarial body the format reference names
+  // (Two Cents: two-character staging). Zero new rigs: the shipped 'prof'
+  // variant.
+  if (String((s as { secondBody?: string }).secondBody ?? '') === 'banker') {
+    const bx2 = 90;
+    subjectHalo(ctx, bx2, SUITE_STAGE - 170 * (FIGURE_SCALE.wide / 2.6), 260, 0.5);
+    drawStickmanV2(ctx, bx2, SUITE_STAGE, FIGURE_SCALE.wide, g.t, {
+      pose: Stickman.poseAt(g.t, { gesture: 'idle', speaking: false, seed: 31 }),
+      look: 0.85,   // faces screen-right, toward the Counsellor across the flags
+      variant: 'prof',
+    }, 31);
+    registerFigure(String(s.sceneKey ?? 'flags') + '-banker', 'banker', 'participant', FIGURE_SCALE.wide, g.H, true);
+  }
   // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER): the
   // pennant re-glint (a 3px underline) is retired; one scheduler fires a
   // REAL row-level event every 5.2s — a garnet-to-gold row wash or a rule
   // sweep the eye parses on the conviction hold.
   {
-    const ev = holdEvent(String(s.sceneKey ?? 'flags'), g.sceneT, flags.length);
+    const ev = holdEventSent(String(s.sceneKey ?? 'flags'), g.sentenceId, g.sentenceT, flags.length, g.sceneT); // R1: the sentence-keyed helper replaces the wall clock at the redFlags site
     if (ev && ev.kind === 'rowHighlight') {
       const fy2 = y0 + ev.row * (rowH + 8);
       ctx.save();
@@ -2559,7 +2627,7 @@ export function renewalBrief(g: SceneCtx): void {
   // R-4 (market-standard visual audit): the underline retires for the
   // hold-event scheduler — a REAL card-level event every 5.2s.
   {
-    const ev = holdEvent(String(s.sceneKey ?? 'brief'), g.sceneT, items.length);
+    const ev = holdEventSent(String(s.sceneKey ?? 'brief'), g.sentenceId, g.sentenceT, items.length, g.sceneT); // R1: the sentence-keyed helper replaces the wall clock at the brief site
     if (ev && ev.kind === 'rowHighlight') {
       const bx = 130 + (ev.row % cols) * (cw + 24);
       const by = H * 0.215 + Math.floor(ev.row / cols) * (chh + 20);
@@ -2725,6 +2793,9 @@ export function fourDoors(g: SceneCtx): void {
       // arm over the head and off-frame (caught on the first AFTER render).
       flip: true,
       look: 0.85,
+      // R4: the decision close-up's face rides the same reaction window
+      // (faceScale travel 1.45, reaction-only).
+      faceScale: 1 + rP * 0.45,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
       wordTexts: g.wordTexts,
       wordTimes: g.wordTimes,

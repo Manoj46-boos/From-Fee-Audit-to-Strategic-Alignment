@@ -143,7 +143,7 @@ export const AMP = {
    *  hero rig — brows detached from the face and floated in the forehead.
    *  14 keeps a committed arch (~37px at hero) that stays attached to the
    *  glasses line — the expression rides the face, not the forehead. */
-  browTravelPx: 14,
+  browTravelPx: 18,  // R4 (report Part 4 · the emotional ceiling, flaw AN-04): brow travel 14 -> 18px inside the reaction window — the close-ups act on the face.
   /** Reaction window, ms. */
   reactionWindowMs: 1600,
   /** The whip-truck on scene entry.
