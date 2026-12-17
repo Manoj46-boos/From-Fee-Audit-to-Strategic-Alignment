@@ -54,9 +54,27 @@ export function drawCaptions(
   style: CaptionStyle
 ): void {
   if (style.mode === 'off' || !lines.length) return;
+  // CP-2 (visual review 2026-12 — THE CAPTION DIP): the outgoing pill faded
+  // to zero 260ms after its sentence ended, but the next sentence's pill
+  // only began fading in 120ms before ITS start — every sentence gap drew
+  // a no-caption beat (dozens of micro-hesitations per film for sound-off
+  // viewers, convicted at the 279.4s questionPlate hand-off). The window
+  // now HOLDS the outgoing pill until the incoming pill's fade-in begins
+  // (sentence gaps ≤ 900ms), fading no lower than 45% across the gap so
+  // the two captions hand off in a crossfade instead of a dip.
   let active: CaptionLine | null = null;
+  let activeWindowEnd = 0;
+  let activeFadeDur = 260;
   for (const l of lines) {
-    if (tMs >= l.start - 120 && tMs <= l.end + 260) active = l;
+    const next = lines.find((n) => n.start >= l.end);
+    const gap = next ? next.start - l.end : Infinity;
+    const windowEnd = gap <= 900 ? Math.max(l.end + 260, next.start - 120) : l.end + 260;
+    const fadeDur = Math.max(260, windowEnd - l.end);
+    if (tMs >= l.start - 120 && tMs <= windowEnd) {
+      active = l;
+      activeWindowEnd = windowEnd;
+      activeFadeDur = fadeDur;
+    }
   }
   if (!active) return;
 
@@ -181,7 +199,10 @@ export function drawCaptions(
   );
 
   const fadeIn = clamp01((tMs - (active.start - 120)) / 120);
-  const fadeOut = 1 - clamp01((tMs - active.end) / 260);
+  const fadeOut = 1 - clamp01((tMs - active.end) / activeFadeDur);
+  // CP-2: the outgoing pill never drops below 45% inside its hold window —
+  // the reading thread survives the gap at readable alpha.
+  const fadeRaw = Math.min(fadeIn, fadeOut) * (dedupDim ? 0.78 : 1);
   // F-18: the dimmed pill rides 0.78 alpha during the dedup window —
   // U10 (Market-Standard Visual Audit — KEEP CAPTIONS READABLE): the 0.45
   // register tuned to avoid double-text shouting overshoots into
@@ -189,7 +210,7 @@ export function drawCaptions(
   // sat at ~0.2-0.45 alpha and the sound-off viewer lost the payoff at the
   // moment of maximum emphasis. 0.78 keeps the rhythm (the serif carries
   // the line; the pill no longer whispers) without shouting.
-  const fade = Math.min(fadeIn, fadeOut) * (dedupDim ? 0.78 : 1);
+  const fade = Math.max(fadeRaw, tMs > active.end && tMs <= activeWindowEnd ? 0.45 * (dedupDim ? 0.78 : 1) : 0);
   const enterMs = tMs - (active.start - 120);
   const enterE = springTo(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
   const enterDy = (1 - enterE) * 14;

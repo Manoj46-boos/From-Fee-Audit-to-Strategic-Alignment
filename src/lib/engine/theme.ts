@@ -181,8 +181,29 @@ export function rgba(hex: string, a: number): string {
  *  mid-word clip ("liq…"). If a word boundary lands within the last 40% of
  *  the trimmed string, break there; otherwise trim characters (very long
  *  single words only). */
+// ── U3: the truncation registry (see ellipsize below) ──────────────────────
+const truncationLog: { text: string; maxW: number }[] = [];
+let truncationMode: 'collect' | 'throw' | 'off' = 'collect';
+/** The harness/production render sets 'throw' — truncation fails the render. */
+export function setTruncationMode(m: 'collect' | 'throw' | 'off'): void {
+  truncationMode = m;
+}
+/** Drain the frame's clip events (collect mode) — the harness reports them. */
+export function drainTruncations(): { text: string; maxW: number }[] {
+  return truncationLog.splice(0);
+}
 export function ellipsize(ctx: CanvasRenderingContext2D, s: string, maxW: number): string {
   if (ctx.measureText(s).width <= maxW) return s;
+  // U3 (visual review 2026-12 — THE TRUNCATION PREVENTION GATE, flaw MG-1):
+  // a live ellipsis shipped inside the film's flagship chart ("suspension
+  // provis…") because nothing failed when a string exceeded its budget.
+  // Every clip now registers here; in 'throw' mode (the harness and the
+  // production render set it) a truncated string STOPS THE RENDER instead
+  // of shipping — a truncation can never pass a gate again.
+  if (truncationMode === 'throw') {
+    throw new Error(`[truncation] "${s}" exceeds its ${Math.round(maxW)}px budget and would ship ellipsized — widen the budget or shorten the copy`);
+  }
+  truncationLog.push({ text: s, maxW: Math.round(maxW) });
   let t = s;
   while (t.length > 1 && ctx.measureText(t + '...').width > maxW) t = t.slice(0, -1);
   const cut = t.trimEnd();

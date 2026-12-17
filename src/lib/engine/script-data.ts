@@ -34,8 +34,21 @@ const P = (type: string, sceneKey: string, props: Record<string, unknown> = {}) 
 });
 
 const SOURCES = {
-  wwr: 'Capgemini World Wealth Report 2026 · executive survey (144 responses, 10 markets)',
-  wwrHnwi: 'Capgemini World Wealth Report 2026 · 6,510 HNWIs surveyed · January 2026',
+  // U9 (visual review 2026-12 — VERIFY OR RELABEL THE HEADLINE STATISTIC,
+  // flaw QC-2): every figure verified against Capgemini's own WWR 2026
+  // page (capgemini.com/insights/research-library/world-wealth-report):
+  // 97% of firms still segment clients primarily by wealth bands; 17% of
+  // HNWIs call the experience seamless and personalized; the 2026 Global
+  // HNWI Insights Survey questioned 6,510 HNWIs, administered January
+  // 2026; the executive survey drew 144 responses across 10 markets. The
+  // source line now names the survey instrument itself so a viewer's
+  // search lands on the primary source in one query.
+  // U9: the gapBars plate displays THIS line — it now names BOTH survey
+  // instruments (the 97% firm figure rides the 144-response executive
+  // survey; the 17% client figure rides the 6,510-respondent HNWI survey),
+  // so either number a viewer searches lands on the primary source.
+  wwr: 'Capgemini World Wealth Report 2026 · HNWI survey 6,510 · firm survey 144 (10 markets)',
+  wwrHnwi: 'Capgemini World Wealth Report 2026 · Global HNWI Insights Survey · 6,510 HNWIs · Jan 2026',
   secFees: 'SEC Investor.gov · How Fees and Expenses Affect Your Portfolio',
   secWells: 'SEC press release 2023-159 · Wells Fargo advisory billing matter (settled)',
   secStd: 'SEC staff · Standards of Conduct, BDs & IAs: Conflicts of Interest (2022)',

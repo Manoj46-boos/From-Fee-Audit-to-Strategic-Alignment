@@ -85,10 +85,11 @@ const effects = require(path.join(BUILD, 'effects.js'));
 //   U-05 guard  — every frame's layout registers with the guard; violations
 //                 fail the render (exit 2) instead of shipping.
 //   F-10 gate   — the timeline itself throws past the 16-minute band.
-const { setTypeFloorMode } = require(path.join(BUILD, 'theme.js'));
+const { setTypeFloorMode, setTruncationMode } = require(path.join(BUILD, 'theme.js'));
 const collisionMod = require(path.join(BUILD, 'collision.js'));
 const { collisionGuard, collectViolations } = collisionMod;
 setTypeFloorMode('throw');
+setTruncationMode('throw');                    // U3: a truncated string fails the render
 collisionGuard.enabled = true;                 // the judge rides along now
 
 const { SCRIPT } = scriptData;
@@ -446,6 +447,25 @@ console.log(`\nvideo ✓ (${drawn} frames in ${((Date.now() - t0) / 1000 / 60).t
     } catch {
       console.error('[novelty] dead windows found - the upload path fails (exit 7)');
       process.exitCode = 7;
+    }
+  }
+}
+
+// ── U4 (visual review 2026-12 — THE 320PX SQUINT GATE RIDES PRODUCTION) ──
+// MG-2's class: secondary text legible at 1080p, grey mush at the 320px
+// feed where most impressions happen. The gate sweeps the five data
+// scenes' registered text rects and fails (exit 8) when any maps below
+// 9px at the 320 twin — the same bar the studio pass runs, now on every
+// production render, next to the novelty gate. Full renders only (the
+// novelty gate's own condition): a clip render is not a film verdict.
+{
+  const coveredAll = fromMs === 0 && endFrame >= tl.totalFrames - 2;
+  if (coveredAll) {
+    try {
+      execSync('node tools/feed-gate.mjs --strict', { stdio: 'inherit', cwd: REPO });
+    } catch {
+      console.error('[feed] 320px squint gate failed');
+      process.exitCode = process.exitCode || 8;
     }
   }
 }

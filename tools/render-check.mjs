@@ -99,6 +99,11 @@ const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { drawFrame } = require(path.join(BUILD, 'director.js'));
+// U3 (visual review 2026-12 - THE TRUNCATION PREVENTION GATE, flaw MG-1):
+// the harness runs in 'throw' mode - any ellipsize() call whose string
+// exceeds its budget stops the render with a named error instead of
+// shipping a visible ellipsis (the "suspension provis..." class).
+require(path.join(BUILD, 'theme.js')).setTruncationMode('throw');
 // v9 (report P0-1): the collision guard — every picked frame is asserted
 // clean of caption-pill vs scene-content overlaps, and a full sweep runs
 // unless disabled. The build FAILS (exit 1) if any violation ships.

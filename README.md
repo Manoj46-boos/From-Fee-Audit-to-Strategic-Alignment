@@ -2,7 +2,7 @@
 
 Renders the complete YouTube script — **"How to Audit Your Private Banker or Wealth Manager"** (the five-test audit) — as a frame-by-frame explainer film in the **Meridian Suite** visual identity, and saves a YouTube-ready MP4.
 
-- **~15.0 minutes** of finished video (26,998 frames at 1080p/30) — the full script inside the 12-16 minute market band (U-01's runtime gate is HARD: a cut past 16 min stops the render), all 7 sections (cold open + five tests + the decision)
+- **14.75 minutes** of finished video (26,550 frames at 1080p/30, measured on the production TTS-cache manifest) — the full script inside the 12-16 minute market band (U-01's runtime gate is HARD: a cut past 16 min stops the render), all 7 sections (cold open + five tests + the decision). QC-1 (visual review 2026-12): the README previously claimed a 15.0-min / 26,998-frame cut that no longer matched the shipped render; the numbers now come from the production timeline (67 beats · 137 voiced lines), and `kaggle/frame-manifest.json` is re-based to the same clock (`node tools/regen-frame-manifest.mjs`). The Marble Hall mix measures -13.4 LUFS integrated / -0.3 dBTP true peak (loudnorm-verified) — YouTube's -14 LUFS normalization lands it on target with no clipping.
 - **British neural voiceover** (Microsoft Edge voices — Ryan by default, composed and premium; per-beat vocal direction: calm / urgent / reveal / quote)
 - **Original score "Marble Hall"** composed by code (D-minor, 68 BPM — felt piano, choir-warm pad, upright bass, brush pulse; royalty-free, fully monetizable) with automatic ducking under the voice
 - **Karaoke captions** synced word-by-word — dark glass pill, champagne punch words, jade underline sweep

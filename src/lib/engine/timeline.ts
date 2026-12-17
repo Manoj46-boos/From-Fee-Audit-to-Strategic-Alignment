@@ -180,10 +180,33 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       if (sentences.length) {
         voIntervals.push({ start: now + BEAT_LEAD_IN, end: now + BEAT_LEAD_IN + speakDur });
         for (const s of sentences) {
+          // U8 (visual review 2026-12 — CAPTIONS LOSE THEIR PUNCTUATION, flaw
+          // MG-3): the TTS word tokens arrive unpunctuated, so every caption
+          // shipped without commas or periods — phrase boundaries the voice
+          // communicates prosodically vanished for sound-off viewers (the
+          // cheapest-to-fix credibility leak in the film). The builder walks
+          // the sentence's full text alongside the tokens and appends the
+          // punctuation that follows each word match; unmatched tokens pass
+          // through untouched. Deterministic; the karaoke clocks are
+          // unchanged.
+          const si = Number(s.lineId.split('-')[2]) || 0;
+          const sentenceText = chunks[si] ?? '';
+          let cursor = 0;
+          const punctuated = s.words.map(({ t, d, w }) => {
+            const at = sentenceText.indexOf(w, cursor);
+            if (at < 0) return { t: s.startMs + t, d, w };
+            cursor = at + w.length;
+            let out = w;
+            while (cursor < sentenceText.length && /[,.;:!?\u2014\u2019\u201D")]/.test(sentenceText[cursor])) {
+              out += sentenceText[cursor];
+              cursor++;
+            }
+            return { t: s.startMs + t, d, w: out };
+          });
           captionLines.push({
             start: s.startMs,
             end: s.startMs + s.audioDurMs,
-            words: s.words.map((w) => ({ t: s.startMs + w.t, d: w.d, w: w.w })),
+            words: punctuated,
           });
         }
       }

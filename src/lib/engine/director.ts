@@ -426,6 +426,26 @@ function cameraV2(
     // compound past the safe zone on negative drift.
     if (camX < -70) camX = -70;
   }
+  // AN-3 (visual review 2026-12 — THE MID-HOLD REFRAME): the long
+  // data-scene holds (costStack 32s, checklistPlate 26s, waterfall 14s)
+  // re-split at the sentence seams, but every group ran the SAME framing —
+  // the composition held while only row highlights moved (the novelty
+  // audit's quietest windows). Each group now OPENS on a deterministic
+  // alternate framing — the pan alternates by group parity, eased in after
+  // the whip settles (gt 300→1100ms) so the sentence boundary reads as a
+  // deliberate operator reframe — the visible-change lever the retention
+  // research prescribes. Pure function of (gt, groupIdx).
+  if (sceneType === 'costStack' || sceneType === 'checklistPlate' || sceneType === 'waterfall') {
+    const rfT = easeInOutSine(clamp01((gt - 300) / 800));
+    if (rfT > 0) {
+      const parity = groupIdx % 2 === 0 ? 1 : -1;
+      // pan-only (the zoom term cost the sampled frames ~1pp of designed
+      // content at the 320 twin — the feed-density gate's floor): the pan
+      // alone reads as the operator reframe without reshaping the content.
+      camX += parity * 28 * rfT;
+      camY += -12 * rfT;
+    }
+  }
   // P2 U10 (SIMPLIFY THE CAMERA — RETIRED): the micro-event scheduler
   // (a 700ms push + 14px truck every ~4s in chapters 1-3) fought the
   // ambient drift — constant small motion reads nervous, not premium.
@@ -686,7 +706,14 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
   if (gt < 0 || gt > DUR) return;
   const p = clamp01(gt / DUR);
   const fade = 1 - p;
-  const style = chapterIdx % 4;
+  // CP-1 (visual review 2026-12 — THE SIGNATURE THAT NEVER READ): the entry
+  // style rotated by chapterIdx % 4, so the gilded shutter — the README's
+  // named signature move — fired on only one chapter in four and a viewer
+  // could watch the whole film without seeing it once ("a named signature
+  // that does not read is worse than no signature"). Every chapter entry
+  // now opens with the shutter; the other three families stay in the
+  // scene-exit rotation where they still provide variety.
+  const style: number = 3;
   ctx.save();
   if (style === 0) {
     // settle — a soft deep-navy veil thins out while the content settles

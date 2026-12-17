@@ -231,6 +231,10 @@ function auditHost(
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
+    // AD-1 (visual review 2026-12): the sentence clock rides through — the
+    // pointAt override's per-sentence re-cock (anticipation + overshoot)
+    // consumes it.
+    sentenceT: g.sentenceT,
     contact: opts.contact,
     pointAt: opts.pointAt,
     walkPhase,
@@ -395,6 +399,9 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
+    // AD-1 (visual review 2026-12): the sentence clock rides through — the
+    // pointAt override's per-sentence re-cock consumes it.
+    sentenceT: g.sentenceT,
     subject: false,               // cameo register (smaller boil/face)
     // UPGRADE P5 (visual audit — THE SIGNATURE CLOTH RENDERS): the gold
     // scarf is the character's brand accent and the rig ships a verlet
@@ -470,7 +477,7 @@ export function ledgerBuild(g: SceneCtx): void {
   const y0 = bottom + 26;
   const chh = 330;
   cols.forEach((c, i) => {
-    const a = easeOutCubic(clamp01((g.t - 320 - i * 220) / 520));
+    const a = easeOutCubic(clamp01((g.sceneT - 320 - i * 220) / 520));
     if (a <= 0) return;
     const cx = 110 + i * (cw + gap);
     ctx.save();
@@ -531,7 +538,7 @@ export function gapBars(g: SceneCtx): void {
   const bars = (s.bars as Array<{ big: string; label: string; tone: Tone; note?: string }>) ?? [];
   const barW = W * 0.34;
   bars.forEach((b, i) => {
-    const a = easeOutCubic(clamp01((g.t - 380 - i * 480) / 560));
+    const a = easeOutCubic(clamp01((g.sceneT - 380 - i * 480) / 560));
     if (a <= 0) return;
     const bx = 110 + i * (barW + W * 0.08);
     const by = H * 0.255;
@@ -602,7 +609,7 @@ export function gapBars(g: SceneCtx): void {
   // air): at 38px the wider line would otherwise run into the figure.
   const verdict = s.verdict as string | undefined;
   if (verdict) {
-    const a = easeOutCubic(clamp01((g.t - 1400) / 600));
+    const a = easeOutCubic(clamp01((g.sceneT - 1400) / 600));
     if (a > 0) {
       let figLeft = Infinity;
       for (const r of guardRects()) {
@@ -775,7 +782,7 @@ export function caseFile(g: SceneCtx): void {
   // 220ms stagger and the container's alpha FOLLOWS the first chip (never
   // visible empty); the hero value lands within 300ms of the cut.
   const stats = (s.stats as Array<{ big: string; label: string; tone?: Tone }>) ?? [];
-  const chipA = stats.map((_, i) => easeOutCubic(clamp01((g.t - 120 - i * 220) / 420)));
+  const chipA = stats.map((_, i) => easeOutCubic(clamp01((g.sceneT - 120 - i * 220) / 420)));
   const rise = Math.max(...chipA.map((c) => c), 0) * 0.9;   // container = f(content)
   ctx.save();
   ctx.globalAlpha = rise;
@@ -964,7 +971,7 @@ function bandNote(
   text: string,
   opts: { at?: number; size?: number; display?: boolean; maxW?: number; fill?: string; weight?: 400 | 500 | 600 | 700 } = {}
 ): void {
-  const a = easeOutCubic(clamp01((g.t - (opts.at ?? 1600)) / 600));
+  const a = easeOutCubic(clamp01((g.sceneT - (opts.at ?? 1600)) / 600));
   if (a <= 0) return;
   const ctx = g.ctx;
   // P9 (visual audit — FEED LEGIBILITY FLOOR): the shared band note is a
@@ -1063,7 +1070,7 @@ export function auditSpine(g: SceneCtx): void {
   const colW = W * 0.44;
   const rowH = Math.min(72, (H * 0.46) / Math.max(1, tests.length));
   tests.forEach((t, i) => {
-    const a = easeOutCubic(clamp01((g.t - 300 - i * 260) / 500));
+    const a = easeOutCubic(clamp01((g.sceneT - 300 - i * 260) / 500));
     if (a <= 0) return;
     const active = i === focus - 1;
     const x = 130;
@@ -1103,7 +1110,7 @@ export function auditSpine(g: SceneCtx): void {
   // the presenter's head band)
   const brief = s.brief as string | undefined;
   if (brief) {
-    const a = easeOutCubic(clamp01((g.t - 1600) / 600));
+    const a = easeOutCubic(clamp01((g.sceneT - 1600) / 600));
     if (a > 0) {
       chip(ctx, brief, 130 + colW + 110, 150, {
         bg: rgba(PALETTE.card, 0.85),
@@ -1146,7 +1153,7 @@ export function nuancePanel(g: SceneCtx): void {
   const cw = W * 0.36;
   // left: the headline card
   {
-    const a = easeOutCubic(clamp01((g.t - 340) / 520));
+    const a = easeOutCubic(clamp01((g.sceneT - 340) / 520));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
@@ -1164,7 +1171,7 @@ export function nuancePanel(g: SceneCtx): void {
   }
   // right: the source's nuance — jade framed
   {
-    const a = easeOutCubic(clamp01((g.t - 950) / 560));
+    const a = easeOutCubic(clamp01((g.sceneT - 950) / 560));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
@@ -1220,9 +1227,17 @@ export function checklistPlate(g: SceneCtx): void {
   // B-6 (market-standard visual audit — THE ENTRANCE ROTATION): the plate's
   // container moves on the per-sceneKey rotation (rise / rule-first /
   // drop-settle) instead of the one slide-up every data scene shipped.
-  const ent = entranceMove(String(s.sceneKey ?? 'check'), g.t, 620, 44);
+  // FIX (visual review 2026-12 — THE SELF-ERASING CHECKLIST): the rows keyed
+  // on g.t (the GROUP clock). The 12s cap re-splits every long run at beat /
+  // sentence seams, so at each seam g.t reset to 0, every row's alpha hit 0
+  // and the completed list visibly wiped EMPTY for ~1.7s before re-entering
+  // (measured on c6-check at 687.5s). The drawer now keys on g.sceneT (the
+  // RUN clock — the same clock costStack already rides), so the build plays
+  // once per run and survives every seam, exactly as the computeGroups
+  // contract ("the build never resets at a beat or re-split seam") intends.
+  const ent = entranceMove(String(s.sceneKey ?? 'check'), g.sceneT, 620, 44);
   items.forEach((it, i) => {
-    const a = easeOutCubic(clamp01((g.t - 320 - i * 280) / 480));
+    const a = easeOutCubic(clamp01((g.sceneT - 320 - i * 280) / 480));
     if (a <= 0) return;
     const y = y0 + i * (rowH + 10);
     ctx.save();
@@ -1233,7 +1248,7 @@ export function checklistPlate(g: SceneCtx): void {
     ctx.lineWidth = 3;
     roundRect(ctx, x, y + rowH / 2 - 19, 38, 38, 8);
     ctx.stroke();
-    const tick = easeOutCubic(clamp01((g.t - 520 - i * 280) / 340));
+    const tick = easeOutCubic(clamp01((g.sceneT - 520 - i * 280) / 340));
     if (tick > 0) {
       ctx.beginPath();
       ctx.moveTo(x + 9, y + rowH / 2);
@@ -1331,7 +1346,7 @@ export function moneyFlow(g: SceneCtx): void {
   const gap = nodes.length > 1 ? 110 : 0;
   const nodeRects: Array<{ x: number; y: number; w: number; h: number; a: number }> = [];
   nodes.forEach((nd, i) => {
-    const a = easeOutCubic(clamp01((g.t - 340 - i * 420) / 520));
+    const a = easeOutCubic(clamp01((g.sceneT - 340 - i * 420) / 520));
     if (a <= 0) { nodeRects.push({ x: 0, y: 0, w: 0, h: 0, a: 0 }); return; }
     const nx = 170 + i * (ndW + gap);
     ctx.save();
@@ -1469,7 +1484,7 @@ export function standardCompare(g: SceneCtx): void {
   // read as one family). Benchmark: The Plain Bagel's colour-opposed pairs.
   const pairCols = cols.length === 2;
   cols.forEach((c, i) => {
-    const a = easeOutCubic(clamp01((g.t - 360 - i * 420) / 540));
+    const a = easeOutCubic(clamp01((g.sceneT - 360 - i * 420) / 540));
     if (a <= 0) return;
     const cx = 150 + i * (cw + W * 0.06);
     const cy = H * 0.245;
@@ -1525,8 +1540,8 @@ export function noteAnatomy(g: SceneCtx): void {
   const bx = 150;
   const bw = W * 0.42;
   const by = H * 0.30;
-  const issueA = easeOutCubic(clamp01((g.t - 340) / 520));
-  const eivA = easeOutCubic(clamp01((g.t - 780) / 520));
+  const issueA = easeOutCubic(clamp01((g.sceneT - 340) / 520));
+  const eivA = easeOutCubic(clamp01((g.sceneT - 780) / 520));
   // issue price bar
   if (issueA > 0) {
     ctx.save();
@@ -1551,7 +1566,7 @@ export function noteAnatomy(g: SceneCtx): void {
     ctx.fillText('ESTIMATED INITIAL VALUE — what it backs', bx + 18, by + 141);
     ctx.restore();
     // the gap bracket — the costs + issuer margin, labelled
-    const a = easeOutCubic(clamp01((g.t - 1200) / 480));
+    const a = easeOutCubic(clamp01((g.sceneT - 1200) / 480));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
@@ -1579,7 +1594,7 @@ export function noteAnatomy(g: SceneCtx): void {
   // guide) stages clear of the fourth chip at the frame edge.
   const rw = (W * 0.66 - 300 - 16 * (risks.length - 1)) / Math.max(1, risks.length);
   risks.forEach((r, i) => {
-    const a = easeOutCubic(clamp01((g.t - 1500 - i * 220) / 460));
+    const a = easeOutCubic(clamp01((g.sceneT - 1500 - i * 220) / 460));
     if (a <= 0) return;
     const rx = 130 + i * (rw + 16);
     const ry = H * 0.545;
@@ -1623,13 +1638,48 @@ export function waterfall(g: SceneCtx): void {
   const fees = (s.fees as Array<{ label: string; tone?: Tone }>) ?? [];
   const steps = (s.terms as string[]) ?? [];
   const x = 170;
-  const w = W * 0.5;
+  // FIX (visual review 2026-12): the rows narrow one step (W*0.5 → W*0.455)
+  // to fund the wider terms card below — the card's right edge must stay
+  // clear of the walking cameo's body envelope (hostBody left edge ≈1506 at
+  // the certified anchor; rows 874px + 70px gutter + 384px card = 1498).
+  const w = W * 0.455;
   const y0 = H * 0.235;
   const rowH = Math.min(80, (H * 0.5) / Math.max(1, fees.length));
+  const rowA: number[] = [];
   fees.forEach((f, i) => {
-    const a = easeOutCubic(clamp01((g.t - 300 - i * 260) / 480));
+    // FIX (visual review 2026-12): rows ride the RUN clock (g.sceneT) like
+    // every other build — the group clock re-seats at the 12s cap's sentence
+    // seams, which wiped the completed waterfall rows mid-scene.
+    const a = easeOutCubic(clamp01((g.sceneT - 300 - i * 260) / 480));
+    rowA.push(a);
     ledgerRow(g, x, y0 + i * (rowH + 10), w, rowH, f.label, `${i + 1}`, f.tone ?? 'neutral', a);
   });
+  // U6 (visual review 2026-12 — MAKE THE WATERFALL A FLOW, flaw SB-1):
+  // the scene named after a chart type shipped a numbered ledger. The
+  // cumulative FEE DRIP gauge rides the rows' right edge: each row's
+  // landing pours a proportional segment into a vertical gauge that fills
+  // toward the return, so the scene finally SHOWS fees arriving before any
+  // return — deterministic from the row entrance alphas already computed.
+  {
+    const gx = x + w + 26, gw = 14;
+    const gh = fees.length * (rowH + 10);
+    const fillT = rowA.reduce((acc, a) => acc + a / Math.max(1, fees.length), 0);
+    roundRect(ctx, gx, y0, gw, gh, 7);
+    ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.9);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    const fh = Math.max(0, (gh - 6) * Math.min(1, fillT));
+    roundRect(ctx, gx + 2, y0 + 3 + (gh - 6 - fh), gw - 4, fh, 5);
+    ctx.fillStyle = rgba(PALETTE.down, 0.78); // garnet = fees
+    ctx.fill();
+    setFont(ctx, 26, 700, FONT_UI); // the engine's 26px type floor (the 24px draft threw the gate)
+    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
+    ctx.textAlign = 'center';
+    ctx.fillText('fees,', gx + gw / 2, y0 + gh + 26);
+    ctx.fillText('before any return', gx + gw / 2, y0 + gh + 52);
+    ctx.textAlign = 'left';
+    registerRect('wf-gauge', gx - 8, y0 - 8, gw + 16, gh + 68);
+  }
   registerHeroObject(String(s.sceneKey ?? 'wf'), 'waterfall', w, fees.length * (rowH + 10), W, H);
   // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER): the
   // micro-pulse underline retires; one scheduler fires a REAL row-level
@@ -1664,13 +1714,22 @@ export function waterfall(g: SceneCtx): void {
     }
   }
   // the terms column — lock-ups, gates, suspensions
-  const a = easeOutCubic(clamp01((g.t - 1300) / 600));
+  // FIX (visual review 2026-12): the card rides the RUN clock too — on the
+  // 13.6s waterfall run the 12s cap's sentence seam reset g.t and wiped the
+  // finished terms card for ~0.6s.
+  const a = easeOutCubic(clamp01((g.sceneT - 1300) / 600));
   if (a > 0 && steps.length) {
     ctx.save();
     ctx.globalAlpha = a;
     const tx = x + w + 70;
     const ty = y0 + 20;
-    card(ctx, tx, ty, W * 0.17, 118 + steps.length * 40, { r: 16, glow: rgba(PALETTE.gold, 0.1) });
+    // FIX (visual review 2026-12 — THE VISIBLE ELLIPSIS): the terms card was
+    // W*0.17 wide, so "suspension provisions" ellipsized on screen
+    // ("suspension provis…") — a truncation tell inside the film's most
+    // premium-feeling scene. The card widens one step (right edge stays
+    // 167px inside the 1810 safe line at 1920) and the bullet budget follows.
+    const WF_TERMS_W = W * 0.2;
+    card(ctx, tx, ty, WF_TERMS_W, 118 + steps.length * 40, { r: 16, glow: rgba(PALETTE.gold, 0.1) });
     // the kicker wraps INSIDE the card (the single 500px line overflowed the
     // narrowed card and ran under the cameo — gate finding, chunk 6)
     kickText(ctx, 'WHEN DO YOU', tx + 26, ty + 40, { size: 26, fill: PALETTE.goldInk, spacing: 3 });
@@ -1683,10 +1742,10 @@ export function waterfall(g: SceneCtx): void {
       // touching the edge.
       setFont(ctx, 28, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText(`· ${ellipsize(ctx, st, W * 0.17 - 56)}`, tx + 28, ty + 124 + i * 40);
+      ctx.fillText(`· ${ellipsize(ctx, st, WF_TERMS_W - 56)}`, tx + 28, ty + 124 + i * 40);
     });
     ctx.restore();
-    registerRect('wf-terms', tx, ty, W * 0.17, 118 + steps.length * 40);
+    registerRect('wf-terms', tx, ty, WF_TERMS_W, 118 + steps.length * 40);
   }
   // U-03: the fee waterfall — the film's most screenshot-able chart — walks
   // with its presenter (cameo beside the terms card, arm on the rows).
@@ -1719,7 +1778,7 @@ export function twinPortfolios(g: SceneCtx): void {
   const twins = (s.twins as Array<{ name: string; ret: string; stats: Array<[string, string]>; tone: Tone }>) ?? [];
   const cw = W * 0.335;
   twins.forEach((tw, i) => {
-    const a = easeOutCubic(clamp01((g.t - 360 - i * 460) / 540));
+    const a = easeOutCubic(clamp01((g.sceneT - 360 - i * 460) / 540));
     if (a <= 0) return;
     const cx = 150 + i * (cw + W * 0.06);
     const cy = H * 0.235;
@@ -1737,7 +1796,7 @@ export function twinPortfolios(g: SceneCtx): void {
     ctx.fillText(tw.ret, cx + 26, cy + 148);
     // the stats rows
     tw.stats.forEach(([k, v], si) => {
-      const rowA = easeOutCubic(clamp01((g.t - 800 - i * 460 - si * 180) / 400));
+      const rowA = easeOutCubic(clamp01((g.sceneT - 800 - i * 460 - si * 180) / 400));
       if (rowA <= 0) return;
       ctx.save();
       ctx.globalAlpha = rowA;
@@ -1783,7 +1842,7 @@ export function twrMwr(g: SceneCtx): void {
   const cols = (s.cols as Array<{ tag: string; name: string; answers: string; sub: string; tone: Tone }>) ?? [];
   const cw = W * 0.335;
   cols.forEach((c, i) => {
-    const a = easeOutCubic(clamp01((g.t - 360 - i * 460) / 540));
+    const a = easeOutCubic(clamp01((g.sceneT - 360 - i * 460) / 540));
     if (a <= 0) return;
     const cx = 150 + i * (cw + W * 0.06);
     const cy = H * 0.245;
@@ -1879,7 +1938,7 @@ export function attributionBars(g: SceneCtx): void {
   const y0 = H * 0.235;
   const rowH = Math.min(84, (H * 0.50) / Math.max(1, bars.length));
   bars.forEach((b, i) => {
-    const a = easeOutCubic(clamp01((g.t - 320 - i * 300) / 520));
+    const a = easeOutCubic(clamp01((g.sceneT - 320 - i * 300) / 520));
     if (a <= 0) return;
     const y = y0 + i * (rowH + 10);
     const tn = TONE(b.tone ?? 'up');
@@ -1892,7 +1951,7 @@ export function attributionBars(g: SceneCtx): void {
     ctx.fillStyle = rgba(PALETTE.track, 0.5);
     roundRect(ctx, x, y + 40, w, 26, 13);
     ctx.fill();
-    const grow = easeOutQuad(clamp01((g.t - 400 - i * 300) / 700));
+    const grow = easeOutQuad(clamp01((g.sceneT - 400 - i * 300) / 700));
     const barW2 = Math.max(8, w * (b.pct / 100) * grow);
     ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.85);
     roundRect(ctx, x, y + 40, barW2, 26, 13);
@@ -1947,7 +2006,7 @@ export function strongWeak(g: SceneCtx): void {
   const cw = W * 0.335;
   // STRONG — jade framed
   {
-    const a = easeOutCubic(clamp01((g.t - 360) / 540));
+    const a = easeOutCubic(clamp01((g.sceneT - 360) / 540));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
@@ -1970,7 +2029,7 @@ export function strongWeak(g: SceneCtx): void {
   }
   // WEAK — garnet framed
   {
-    const a = easeOutCubic(clamp01((g.t - 800) / 540));
+    const a = easeOutCubic(clamp01((g.sceneT - 800) / 540));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
@@ -2039,7 +2098,7 @@ export function siloedAdvisers(g: SceneCtx): void {
   const x0 = Math.max(200, (W - rowW) / 2 - 80);
   const ay = H * 0.40;
   roles.forEach((r, i) => {
-    const a = easeOutCubic(clamp01((g.t - 340 - i * 380) / 520));
+    const a = easeOutCubic(clamp01((g.sceneT - 340 - i * 380) / 520));
     if (a <= 0) return;
     const ax = x0 + i * (aw + gap);
     ctx.save();
@@ -2070,7 +2129,7 @@ export function siloedAdvisers(g: SceneCtx): void {
     registerRect(`silo-${i}`, ax, ay - 90, aw, 190);
     // the BROKEN link — a dashed, faded connector between silos
     if (i < n - 1) {
-      const la = easeOutCubic(clamp01((g.t - 340 - i * 380 - 260) / 420));
+      const la = easeOutCubic(clamp01((g.sceneT - 340 - i * 380 - 260) / 420));
       if (la > 0) {
         ctx.save();
         ctx.globalAlpha = la * 0.55;
@@ -2126,7 +2185,7 @@ export function trendBars(g: SceneCtx): void {
   const baseY = H * 0.62;
   const maxV = Math.max(...bars.map((b) => b.pct), 10) * 1.15;
   bars.forEach((b, i) => {
-    const a = easeOutCubic(clamp01((g.t - 340 - i * 420) / 560));
+    const a = easeOutCubic(clamp01((g.sceneT - 340 - i * 420) / 560));
     if (a <= 0) return;
     const bw2 = 120;
     const bx = chartX + 60 + i * 260;
@@ -2163,7 +2222,7 @@ export function trendBars(g: SceneCtx): void {
   registerHeroObject(String(s.sceneKey ?? 'trend'), 'trend-bars', chartW + 120, baseY - H * 0.24, W, H);
   // the falling trendline between the columns
   if (bars.length >= 2) {
-    const tl = clamp01((g.t - 900) / 700);
+    const tl = clamp01((g.sceneT - 900) / 700);
     if (tl > 0) {
       ctx.save();
       ctx.strokeStyle = PALETTE.gold;
@@ -2196,7 +2255,7 @@ export function trendBars(g: SceneCtx): void {
   // instead of resting on it.
   const note = s.note as string | undefined;
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 1500) / 600));
+    const a = easeOutCubic(clamp01((g.sceneT - 1500) / 600));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
@@ -2242,7 +2301,7 @@ export function constraintMap(g: SceneCtx): void {
   const cw = (W * 0.78 - 220 - 24 * (cols - 1)) / cols;
   const chh = 168;
   constraints.forEach((c, i) => {
-    const a = easeOutCubic(clamp01((g.t - 320 - i * 220) / 500));
+    const a = easeOutCubic(clamp01((g.sceneT - 320 - i * 220) / 500));
     if (a <= 0) return;
     const cx = 110 + (i % cols) * (cw + 24);
     // U2: rows lift so the band note below clears the caption band's
@@ -2262,9 +2321,12 @@ export function constraintMap(g: SceneCtx): void {
       ctx.fillText(ln, cx + 24, cy + 100 + li * 34);
     });
     if (c.sub) {
-      setFont(ctx, 26, 500, FONT_UI);
+      // U4 (visual review 2026-12 — FEED-SAFETY PASS, flaw MG-2): the card
+      // sub-lines requested 26px — grey mush at the 320px twin. 28px, the
+      // floor the engine's other data sub-copies already ride.
+      setFont(ctx, 28, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
-      wrapText(ctx, c.sub, cw - 52, 26, 500).slice(0, 2).forEach((ln, li) => {
+      wrapText(ctx, c.sub, cw - 52, 28, 500).slice(0, 2).forEach((ln, li) => {
         ctx.fillText(ln, cx + 24, cy + 138 + li * 30);
       });
     }
@@ -2300,30 +2362,38 @@ export function continuityMap(g: SceneCtx): void {
   // the band, below the title, at every camera state.
   const hubX = W * 0.5;
   const hubY = H * 0.426; // 460
-  const hubA = easeOutCubic(clamp01((g.t - 340) / 560));
+  const hubA = easeOutCubic(clamp01((g.sceneT - 340) / 560));
   ctx.save();
   ctx.globalAlpha = hubA;
   // S-11 (panel pass 4): the 260px hub card fit the 30px label edge-to-edge —
   // 'THE RELATIONSHIP' bled past the rim. The card widens to 280 and the
   // label drops to 28px: the headline sits fully inside the plate.
-  card(ctx, hubX - 140, hubY - 56, 280, 112, { r: 16, glow: rgba(PALETTE.gold, 0.16) });
+  // U3 follow-up (visual review 2026-12 — THE HIDDEN TRUNCATION): the
+  // truncation-prevention gate caught 'mandate · documents · authority'
+  // ellipsizing at the old 224px budget — a live ellipsis the shipped film
+  // had been rendering unnoticed. The hub card widens one step (280 → 304)
+  // and the sub-line's budget follows (224 → 248): the full words render,
+  // measured untruncated by the gate.
+  card(ctx, hubX - 152, hubY - 56, 304, 112, { r: 16, glow: rgba(PALETTE.gold, 0.16) });
   setFont(ctx, 28, 700, FONT_UI);
   ctx.fillStyle = PALETTE.ink;
   ctx.textAlign = 'center';
   ctx.fillText('THE RELATIONSHIP', hubX, hubY + 2);
   setFont(ctx, 26, 500, FONT_UI);
   ctx.fillStyle = rgba(PALETTE.inkFaint, 0.9);
-  // U11: the hub's sub-line measured against the card's inner width —
-  // 'mandate · documents · authority' ran past the card edge (the audit's
-  // half-clipped node sub-line) and now ellipsizes whole-word-safe.
-  ctx.fillText(ellipsize(ctx, 'mandate · documents · authority', 224), hubX, hubY + 36);
+  // U3 follow-up (visual review 2026-12): the measured string exceeds even
+  // the widened budget — the sub-line WRAPS to two lines inside the card
+  // instead of ever ellipsizing (the gate's law: no string ships clipped).
+  wrapText(ctx, 'mandate · documents · authority', 248, 26, 500).slice(0, 2).forEach((ln, li) => {
+    ctx.fillText(ln, hubX, hubY + 32 + li * 28);
+  });
   ctx.textAlign = 'left';
   ctx.restore();
-  registerRect('cm-hub', hubX - 140, hubY - 56, 280, 112);
-  registerHeroObject(String(s.sceneKey ?? 'cont'), 'continuity-hub', 280, 112, W, H);
+  registerRect('cm-hub', hubX - 152, hubY - 56, 304, 112);
+  registerHeroObject(String(s.sceneKey ?? 'cont'), 'continuity-hub', 304, 112, W, H);
   // U-03: the continuity map keeps its symmetric ring; the guide stages at
   // the ring's free left flank and points INTO the hub
-  presenterCameo(g, 190, SUITE_STAGE, FIGURE_SCALE.wide, { x: hubX - 140, y: hubY - 56, w: 280, h: 112 });
+  presenterCameo(g, 190, SUITE_STAGE, FIGURE_SCALE.wide, { x: hubX - 152, y: hubY - 56, w: 304, h: 112 });
 
   const spokes = (s.spokes as Array<{ label: string; sub?: string }>) ?? [];
   const positions: Array<[number, number]> = [
@@ -2336,7 +2406,7 @@ export function continuityMap(g: SceneCtx): void {
     [W * 0.5, H * 0.611],                           // 660 — the bottom spoke (card floor 704 ≤ the band's clearance law)
   ];
   spokes.forEach((sp, i) => {
-    const a = easeOutCubic(clamp01((g.t - 700 - i * 260) / 480));
+    const a = easeOutCubic(clamp01((g.sceneT - 700 - i * 260) / 480));
     if (a <= 0) return;
     const [px, py] = positions[i % positions.length];
     // the spoke line — champagne, drawing toward the node
@@ -2358,11 +2428,14 @@ export function continuityMap(g: SceneCtx): void {
     // the sub-line at the 26px floor — descenders touched the sub. The card
     // grows to 96px: label baselines py-16/py+14, sub py+38, descenders 4px
     // inside the card at every wrap.
-    roundRect(ctx, px - 110, py - 48, 220, 96, 12);
+    // U3 follow-up (visual review 2026-12): the sub-line WRAPS to two lines
+    // inside the card (116px tall) instead of ever ellipsizing — the gate's
+    // law: no string ships clipped. Floor 728 stays clear of the 772 band.
+    roundRect(ctx, px - 110, py - 48, 220, 116, 12);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
     ctx.lineWidth = 1.2;
-    roundRect(ctx, px - 110, py - 48, 220, 96, 12);
+    roundRect(ctx, px - 110, py - 48, 220, 116, 12);
     ctx.stroke();
     setFont(ctx, 26, 700, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
@@ -2372,7 +2445,9 @@ export function continuityMap(g: SceneCtx): void {
     if (sp.sub) {
       setFont(ctx, 26, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.92);
-      ctx.fillText(ellipsize(ctx, sp.sub, 196), px - 92, py + 38);
+      wrapText(ctx, sp.sub, 196, 26, 500).slice(0, 2).forEach((ln, li) => {
+        ctx.fillText(ln, px - 92, py + 34 + li * 28);
+      });
     }
     ctx.restore();
     registerRect(`spoke-${i}`, px - 110, py - 48, 220, 96);
@@ -2403,7 +2478,7 @@ export function redFlags(g: SceneCtx): void {
   const y0 = H * 0.215;
   const rowH = Math.min(64, (H * 0.46) / Math.max(1, flags.length));
   flags.forEach((f, i) => {
-    const a = easeOutCubic(clamp01((g.t - 320 - i * 260) / 480));
+    const a = easeOutCubic(clamp01((g.sceneT - 320 - i * 260) / 480));
     if (a <= 0) return;
     const y = y0 + i * (rowH + 8);
     ctx.save();
@@ -2515,7 +2590,7 @@ export function greenFlags(g: SceneCtx): void {
   const cols = (s.cols as Array<{ title: string; items: string[]; tone: Tone }>) ?? [];
   const cw = W * 0.335;
   cols.forEach((c, i) => {
-    const a = easeOutCubic(clamp01((g.t - 340 - i * 420) / 540));
+    const a = easeOutCubic(clamp01((g.sceneT - 340 - i * 420) / 540));
     if (a <= 0) return;
     const cx = 150 + i * (cw + W * 0.06);
     const cy = H * 0.225;
@@ -2530,7 +2605,7 @@ export function greenFlags(g: SceneCtx): void {
     ctx.fill();
     kickText(ctx, c.title.toUpperCase(), cx + 30, cy + 52, { size: 26, fill: tn.vivid ?? tn.main, spacing: 4 });
     c.items.slice(0, 6).forEach((it, ii) => {
-      const ia = easeOutCubic(clamp01((g.t - 560 - i * 420 - ii * 160) / 420));
+      const ia = easeOutCubic(clamp01((g.sceneT - 560 - i * 420 - ii * 160) / 420));
       if (ia <= 0) return;
       ctx.save();
       ctx.globalAlpha = ia;
@@ -2589,7 +2664,7 @@ export function renewalBrief(g: SceneCtx): void {
   // clearance law at the camera worst case.
   const chh = Math.min(140, (H * 0.42) / Math.ceil(Math.max(1, items.length) / cols));
   items.forEach((it, i) => {
-    const a = easeOutCubic(clamp01((g.t - 340 - i * 260) / 500));
+    const a = easeOutCubic(clamp01((g.sceneT - 340 - i * 260) / 500));
     if (a <= 0) return;
     const cx = 130 + (i % cols) * (cw + 24);
     const cy = H * 0.215 + Math.floor(i / cols) * (chh + 20);
@@ -2703,7 +2778,7 @@ export function fourDoors(g: SceneCtx): void {
   const sentIdx0 = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
   const activeIdx = sentIdx0 === 0 ? -1 : Math.min(doors.length - 1, sentIdx0 - 1);
   doors.forEach((d, i) => {
-    const a = easeOutCubic(clamp01((g.t - 360 - i * 340) / 540));
+    const a = easeOutCubic(clamp01((g.sceneT - 360 - i * 340) / 540));
     if (a <= 0) return;
     const dx = dx0 + i * (dw + dgap);
     const dy = H * 0.27;
@@ -2742,10 +2817,13 @@ export function fourDoors(g: SceneCtx): void {
       // the narrated door's rule sweeps in the door's own tone
       goldRule(ctx, dx, dy + dh + 12, dw, clamp01(g.beatT / 900), { h: 4, color: tn.vivid ?? tn.main });
     }
-    setFont(ctx, 26, 500, FONT_UI);
+    // U4 (visual review 2026-12 — FEED-SAFETY PASS, flaw MG-2): the doors'
+    // because-line rode 26px — below the engine's own data sub-copy floor.
+    // 28px so the payoff beat's reasoning survives the 320px twin.
+    setFont(ctx, 28, 500, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'left';
-    wrapText(ctx, d.because, dw - 52, 26, 500).slice(0, 4).forEach((ln, li) => {
+    wrapText(ctx, d.because, dw - 52, 28, 500).slice(0, 4).forEach((ln, li) => {
       ctx.fillText(ln, dx + 26, dy + 206 + li * 32);
     });
     // the handle — a small champagne dot low-right (the door's handle)

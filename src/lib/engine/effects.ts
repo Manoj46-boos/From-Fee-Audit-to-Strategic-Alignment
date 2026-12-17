@@ -955,12 +955,19 @@ export function kWipe(
   const p = tMs / dur;
   const N = 6;
   const panelW = W / N * 1.18;
+  // CP-1 (visual review 2026-12 — THE INVISIBLE SIGNATURE, flaw CP-1): the
+  // panels swept at a 13% alpha peak — over a dark room band that is a
+  // crossfade, not shutters; four frames of the chapter-one entry showed
+  // no discernible panels. The shutter now commits: the champagne glass
+  // peaks at 0.42 with a solid leading rail and a trailing hairline, so
+  // six staggered panels READ as gilded shutters closing across the frame
+  // — the brand's signature move, visible at every chapter boundary.
   for (let i = 0; i < N; i++) {
     // each panel starts a beat after the previous one
     const local = clamp01((p * (1 + 0.22 * (N - 1))) - i * 0.22);
     if (local <= 0) continue;
     const e = local < 0.5 ? 2 * local * local : 1 - Math.pow(-2 * local + 2, 2) / 2;
-    const a = Math.sin(local * Math.PI) * 0.13;
+    const a = Math.sin(local * Math.PI) * 0.42;
     const px = -panelW + e * (W + panelW * 2) - i * (panelW * 0.12);
     ctx.save();
     // the panel — champagne-tinted glass, stronger at its leading edge
@@ -970,9 +977,12 @@ export function kWipe(
     g.addColorStop(1, rgba(PALETTE.gold, a * 0.4));
     ctx.fillStyle = g;
     ctx.fillRect(px, 0, panelW, H);
-    // the leading edge — the bright line the eye tracks
-    ctx.fillStyle = rgba('#F6E8C4', a * 1.6);
-    ctx.fillRect(px + panelW - 4, 0, 4, H);
+    // the leading edge — the bright rail the eye tracks
+    ctx.fillStyle = rgba('#F6E8C4', Math.min(0.9, a * 1.9));
+    ctx.fillRect(px + panelW - 5, 0, 5, H);
+    // the trailing hairline — the shutter's back edge
+    ctx.fillStyle = rgba(PALETTE.goldDisplay, Math.min(0.6, a * 0.9));
+    ctx.fillRect(px + 2, 0, 2, H);
     ctx.restore();
   }
 }

@@ -72,6 +72,14 @@ const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { drawFrame } = require(path.join(BUILD, 'director.js'));
 
+// U10 / QC-3 (visual review 2026-12 — THE AUDIT AUDITS THE SHIPPED CLOCK):
+// the audit used to build its own estimated word-timing manifest (a 13.9-min
+// clock) while the production render built 14.75 min from the TTS cache —
+// the gate's verdicts described a different film than the one that ships.
+// The audit now consumes the SAME production manifest (measured durations
+// via ffmpeg from the TTS cache), with --allow-estimated as the explicit
+// preview fallback, so gate verdicts describe the shipped timeline by
+// construction.
 function estWords(text) {
   const words = text.split(/\s+/).filter(Boolean);
   const out = [];
@@ -83,15 +91,46 @@ function estWords(text) {
   }
   return { words: out, durMs: Math.round(t) };
 }
+const lineKey = (voice, rate, pitch, text) =>
+  require('node:crypto').createHash('sha1').update(`${voice}|${rate}|${pitch}|${text}`).digest('hex').slice(0, 24);
+const mp3Pcm = (file) =>
+  execSync(`ffmpeg -v error -i "${file}" -ac 1 -ar 48000 -f s16le -`, { maxBuffer: 64 * 1024 * 1024 });
+const mp3DurationMs = (file) => Math.floor(mp3Pcm(file).length / 2) / 48;
+const VO_STYLE = {
+  neutral: { rate: 0, pitch: 0 }, calm: { rate: -6, pitch: 0 },
+  urgent: { rate: 6, pitch: 1 }, reveal: { rate: -10, pitch: -2 }, quote: { rate: -2, pitch: 3 },
+};
+const TTS_CACHE = path.join(REPO, '.render-assets', 'tts');
 const manifest = { lines: {} };
+let ttsMissing = 0;
 scriptSrc.forEach((chapter, ci) => {
   chapter.beats.forEach((beat, bi) => {
+    const style = VO_STYLE[beat.voStyle ?? 'neutral'] ?? VO_STYLE.neutral;
     splitSentences(beat.vo).forEach((text, si) => {
-      const { words, durMs } = estWords(text);
-      manifest.lines[`${ci}-${bi}-${si}`] = { key: `s-${ci}-${bi}-${si}`, durationMs: durMs, words };
+      const voice = beat.voice ?? 'en-GB-RyanNeural';
+      const rate = -4 + (style.rate ?? 0);
+      const pitch = (style.pitch ?? 0);
+      const key = lineKey(voice, rate, pitch, text);
+      const mp3 = path.join(TTS_CACHE, `${key}.mp3`);
+      const meta = path.join(TTS_CACHE, `${key}.json`);
+      if (fs.existsSync(mp3) && fs.existsSync(meta)) {
+        const m = JSON.parse(fs.readFileSync(meta, 'utf-8'));
+        manifest.lines[`${ci}-${bi}-${si}`] = { key, durationMs: Math.round(mp3DurationMs(mp3)), words: m.words };
+      } else {
+        ttsMissing++;
+        const { words, durMs } = estWords(text);
+        manifest.lines[`${ci}-${bi}-${si}`] = { key: `est-${ci}-${bi}-${si}`, durationMs: durMs, words };
+      }
     });
   });
 });
+const totalLines = manifest.lines ? Object.keys(manifest.lines).length : 0;
+if (ttsMissing > 0 && !flag('allow-estimated')) {
+  console.error(`[novelty] ${ttsMissing} voice lines missing from the TTS cache - the audit refuses to judge an estimated clock; run scripts/tts-node.mjs or pass --allow-estimated`);
+  process.exit(3);
+}
+if (ttsMissing > 0) console.warn(`[novelty] ESTIMATED clock (${ttsMissing}/${totalLines} lines estimated) - verdicts are advisory only`);
+else console.log(`[novelty] production manifest: ${totalLines} measured voice lines`);
 const tl = buildTimeline(manifest, 30);
 const OPTS = {
   captions: 'karaoke', channelName: 'The Private-Wealth Review',

@@ -1,8 +1,9 @@
 {
  "manifestKey": "86909a048a905c6c224bab391d1c4b66215a6bef",
- "source": "verified offline render (real Edge-TTS manifest, 137 voiced lines), film 1920x1080@30, 27168 frames / 905.6s — post-audit upgrade baseline",
+ "source": "re-based from the current TTS cache (137 voiced lines) + current engine, film 1920x1080@30, 26550 frames / 885.0s — visual-review 2026-12 baseline",
  "note": "re-based automatically when the TTS cache differs (see kaggle/render-film.ipynb cell 3)",
- "first": "18a333eb9ab0f2705af41694572a3eb2",
- "mid": "1c435de3e3405533a70f4c75c6140445",
- "last": "32dc321577ea8d3321ac84108fd444bd"
+ "first": "5362727439709bda22904fb98372f2ce",
+ "mid": "55bfdbfbe70549b086ed495cba52d666",
+ "last": "6da148477eb81145ea6cdaaa41598e8f",
+ "prevSource": "verified offline render (real Edge-TTS manifest, 137 voiced lines), film 1920x1080@30, 27168 frames / 905.6s — post-audit upgrade baseline"
 }

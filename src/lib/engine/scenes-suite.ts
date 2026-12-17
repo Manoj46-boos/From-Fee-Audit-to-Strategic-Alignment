@@ -589,6 +589,14 @@ export function hostScene(g: SceneCtx): void {
       ctx.fillStyle = mixHex(PALETTE.card, '#2A4763', 0.35);
       roundRect(ctx, perchX - 170, top, 340, hy + 18 - top, 12);
       ctx.fill();
+      // CR-1 (visual review 2026-12 — THE NAVY BLOB, flaw CR-1): the sitter's
+      // jacket still fused into the slab's face. The plinth lifts one more
+      // value step (the glass read the perch grammar wants) and its face
+      // gains a faint vertical sheen so the furniture reads as an OBJECT
+      // under the sitter, not a second navy mass.
+      ctx.fillStyle = rgba('#8FB3D9', 0.10);
+      roundRect(ctx, perchX - 170, top, 340, (hy + 18 - top) * 0.5, 12);
+      ctx.fill();
       // the front lip — the slab's thickness, one value step deeper
       ctx.fillStyle = mixHex(PALETTE.card, '#101B28', 0.55);
       roundRect(ctx, perchX - 170, hy + 2, 340, 14, 6);
@@ -659,6 +667,10 @@ export function hostScene(g: SceneCtx): void {
       faceScale,
       walkPhase,
       smear,
+      // AD-1 (visual review 2026-12): the sentence clock rides the host rig
+      // too — the rig's pointAt re-cock consumes it when the perch's
+      // contact hands the arm back to the gesture cycle.
+      sentenceT: g.sentenceT,
       subject: true,
       hostBody: true,
       prop,
@@ -1005,7 +1017,7 @@ export function statPlate(g: SceneCtx): void {
   const ch = 400;
   const cx = W * 0.06;
   const cy = H * 0.24;
-  const pop = slideUp(g.t, 640, 48);
+  const pop = slideUp(g.t, 440, 48); // AN-2 (visual review 2026-12): 640 → 440 — the chapter-entry room band shortens; the plate owns the frame sooner
   ctx.save();
   ctx.translate(0, pop.dy);
   ctx.globalAlpha = pop.a;
@@ -1049,7 +1061,7 @@ export function statPlate(g: SceneCtx): void {
   // U3a: count up with the film's own thousands separator; the settled
   // frame draws the script's own string ($50,000) — the count never
   // de-formats the payoff numeral (the panel's comma note).
-  const countP = clamp01((g.t - 700) / 1500);
+  const countP = clamp01((g.sceneT - 560) / 1500); // AN-2: count joins the earlier plate
   const easedV = easeOutCubic(countP);
   // B-9 (market-standard visual audit — THE SHARE-CARD COUNT, fixes B-9):
   // the count-up passed through plausible-looking wrong numbers ($0 at
@@ -1075,7 +1087,7 @@ export function statPlate(g: SceneCtx): void {
   const statBigW = ctx.measureText(shown).width * (0.92 + 0.08 * numA);
   registerRect('stat-big', cx + 34, cy + 90, cw - 68, 190);
   // the engraved rule under the number — sweeping in on the count's settle
-  goldRule(ctx, cx + 36, cy + 268, 140 + 260 * clamp01((g.t - 1500) / 900), clamp01((g.t - 700) / 800), { h: 4 });
+  goldRule(ctx, cx + 36, cy + 268, 140 + 260 * clamp01((g.sceneT - 1200) / 900), clamp01((g.sceneT - 560) / 800), { h: 4 });
   // U3a: the hold's micro-event — one champagne glint sweep across the
   // numeral per ~6s (deterministic; scrub-safe).
   {
@@ -1118,7 +1130,7 @@ export function statPlate(g: SceneCtx): void {
   // the figure's head zone at exactly the moment the film was being most
   // careful about arithmetic.
   if (note) {
-    const a = easeOutCubic(clamp01((g.t - 1100) / 600));
+    const a = easeOutCubic(clamp01((g.sceneT - 900) / 600)); // AN-2: the trust line joins the earlier plate
     if (a > 0) {
       // U-2 Patch A (Market-Standard Visual Audit — THE DISCLOSURE BELONGS
       // TO THE PLATE): the note wrapped up to 1240px — its tail ran under
@@ -1273,8 +1285,53 @@ export function bigLine(g: SceneCtx): void {
     registerText(`bigline-${i}`, W / 2 - 830, H * (i === 0 ? 0.30 : 0.48), 1660, size * 1.3);
   });
   declareOnScreenHeadline(lines.join(' '));
+  // U5 (visual review 2026-12 — THE STATEMENT'S SECOND READ, flaw AN-3):
+  // bigLine held one composition for its whole 14s run — the novelty
+  // audit's quietest window. The dead-still arrival stays (the statement
+  // grammar is right) and the sentence itself becomes the event: each
+  // statement word re-strokes in champagne for 320ms as its caption word
+  // time passes (caption tokens map onto the statement's own words by a
+  // normalized walk; unmatched tokens skip). Deterministic per frame.
+  {
+    const normTok = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const capWords = (g.wordTexts ?? []).map(normTok);
+    const capT = g.wordTimes ?? [];
+    const stmtToks = lines.flatMap((ln) => ln.split(/\s+/).filter(Boolean));
+    const stmtRects: { x: number; y: number; w: number; h: number }[] = [];
+    lines.forEach((ln, i) => {
+      const size = i === 0 ? 118 : 64;
+      setFont(ctx, size, i === 0 ? 800 : 600, FONT_DISPLAY);
+      const toks = ln.split(/\s+/).filter(Boolean);
+      const spaceW = ctx.measureText(' ').width;
+      const widths = toks.map((tk) => ctx.measureText(tk).width);
+      const total = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, toks.length - 1);
+      let x = W / 2 - total / 2;
+      const yBase = H * (i === 0 ? 0.40 : 0.535) + slide.dy;
+      toks.forEach((tk, ti) => {
+        stmtRects.push({ x, y: yBase - size * 0.86, w: widths[ti], h: size * 1.04 });
+        x += widths[ti] + spaceW;
+      });
+    });
+    let sCursor = 0;
+    capWords.forEach((cw, i) => {
+      const t0 = capT[i];
+      if (t0 === undefined || !cw) return;
+      while (sCursor < stmtRects.length && sCursor < stmtToks.length && normTok(stmtToks[sCursor]) !== cw) sCursor++;
+      if (sCursor >= stmtRects.length || sCursor >= stmtToks.length) return;
+      const rect = stmtRects[sCursor];
+      sCursor++;
+      const p = clamp01((g.beatT - t0) / 320);
+      if (p <= 0 || p >= 1 || !rect) return;
+      ctx.save();
+      ctx.globalAlpha = 0.5 * Math.sin(Math.PI * p); // in-and-out glow
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+      ctx.restore();
+    });
+  }
   // the underline wipes on + the impact grammar
-  const ua = clamp01((g.t - 420) / 480);
+  const ua = clamp01((g.sceneT - 420) / 480);
   if (ua > 0) {
     goldRule(ctx, W / 2 - 240 * easeOutCubic(ua), H * 0.615, 480 * easeOutCubic(ua), 1, { h: 7 });
   }
@@ -1286,7 +1343,7 @@ export function bigLine(g: SceneCtx): void {
   // the optional payoff field — dots behind the type (the suite's ledger grid)
   const payoff = g.s.dotPayoff as { gold: number; total: number; label?: string } | undefined;
   if (payoff) {
-    const a = easeOutCubic(clamp01((g.t - 700) / 900)) * 0.5;
+    const a = easeOutCubic(clamp01((g.sceneT - 700) / 900)) * 0.5;
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
@@ -1347,7 +1404,7 @@ export function questionPlate(g: SceneCtx): void {
     ctx.fillText(ln, cx + 42, cy + 140 + i * 60);
   });
   // the signature rule — the letter's foot
-  goldRule(ctx, cx + 42, cy + ch - 90, 180, clamp01((g.t - 700) / 500), { h: 3 });
+  goldRule(ctx, cx + 42, cy + ch - 90, 180, clamp01((g.sceneT - 700) / 500), { h: 3 });
   // U11 (Market-Standard Visual Audit — SMALL-TYPE FLOORS): the footnote
   // was the frame's whisper line — inkFaint at 0.9 on the glass card, the
   // audit's "unreadable at 1080p, invisible at feed". The size holds the
@@ -1477,7 +1534,7 @@ export function closingPlate(g: SceneCtx): void {
     // B-2): the serif line landed at 500ms — the desk slab + the seal sat
     // EMPTY for ~0.8s on the film's closing thesis beat. Line one moves
     // 500 → 180ms: text lands with (never after) its container.
-    const a = easeOutCubic(clamp01((g.t - (i === 0 ? 180 : 500) - (i === 0 ? 0 : 350)) / (i === 0 ? 420 : 600)));
+    const a = easeOutCubic(clamp01((g.sceneT - (i === 0 ? 180 : 500) - (i === 0 ? 0 : 350)) / (i === 0 ? 420 : 600)));
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = i === 0 ? PALETTE.ink : PALETTE.goldDisplay;
@@ -1497,7 +1554,7 @@ export function closingPlate(g: SceneCtx): void {
   }
   const kick = g.s.kicker as string | undefined;
   if (kick) {
-    const a = easeOutCubic(clamp01((g.t - 1900) / 600));
+    const a = easeOutCubic(clamp01((g.sceneT - 1900) / 600));
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
@@ -1670,7 +1727,7 @@ export function endScreen(g: SceneCtx): void {
     const cw2 = 480;
     const ch2 = 78;
     const cx2 = cardX + 40;
-    const a = easeOutCubic(clamp01((g.t - 700) / 500));
+    const a = easeOutCubic(clamp01((g.sceneT - 700) / 500));
     ctx.save();
     ctx.globalAlpha = a;
     ctx.fillStyle = PALETTE.up;

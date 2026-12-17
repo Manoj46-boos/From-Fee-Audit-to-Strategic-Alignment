@@ -299,12 +299,12 @@ export const POSES: Record<string, Pose> = {
   // over the seat edge and the shins angle FORWARD (negative lower-leg
   // angles) — the shins plant AHEAD of the seat, and the settle cascade
   // blends as before. rootY stays 50: the seat-line math is correct.
-  sitBack: { ...base(), rootY: 50, lean: 8, headTilt: 4, lLU: 58, lLL: -22, rLU: 76, rLL: -10, lAU: -24, lAL: -40, rAU: 30, rAL: 26, smile: 0.3, browRaise: 0.2, pelvisTilt: 2, shoulderTilt: -1.5 }, // PHASE-1 re-key: thighs separate so the two legs read as two, not one tangle. F-08/U-05 re-key: rootY 58 → 50 — the hip key now EQUALS the plinth height (46 rig + the 4-unit draw offset), so the hips rest ON the plinth's top edge by construction instead of sinking into the block. U-3 Patch A: knees over the seat edge (58/76), shins planted ahead of it (-22/-10)
+  sitBack: { ...base(), rootY: 50, lean: 5, headTilt: 4, lLU: 50, lLL: -32, rLU: 80, rLL: -4, lAU: -18, lAL: -54, rAU: 46, rAL: 48, smile: 0.3, browRaise: 0.2, pelvisTilt: 2, shoulderTilt: -1.5 }, // PHASE-1 re-key: thighs separate so the two legs read as two, not one tangle. F-08/U-05 re-key: rootY 58 → 50 — the hip key now EQUALS the plinth height (46 rig + the 4-unit draw offset), so the hips rest ON the plinth's top edge by construction instead of sinking into the block. U-3 Patch A: knees over the seat edge, shins planted ahead of it. CR-1 (visual review 2026-12 — THE BROKEN SIT): the near arm's 30/26 pair spiked the elbow backward as a sharp navy triangle and both shins converged under the bench with one shoe floating; the arms now press DOWN to the seat (46/48 — elbow low, hand ON the edge), the shins split (-32/-4 — two planted feet), the legs separate (50/80), and the torso uprights one step (lean 5) so the jacket stops pouring into the plinth mass.
   // sitRise: the push-up off the edge — weight driving through the
   // planted feet, hands pressing the card, the body at 60% between
   // sitBack and standing. The rise reads as EFFORT: arms straight,
   // brow down, pelvis still on the seat line.
-  sitRise: { ...base(), rootY: 22, lean: 14, headTilt: -2, lLU: 56, lLL: 2, rLU: 60, rLL: 6, lAU: -44, lAL: -58, rAU: 48, rAL: 62, browRaise: 0.35, smile: 0.1, pelvisTilt: 1, shoulderTilt: -0.5 },
+  sitRise: { ...base(), rootY: 22, lean: 12, headTilt: -2, lLU: 52, lLL: -6, rLU: 64, rLL: 0, lAU: -36, lAL: -62, rAU: 54, rAL: 58, browRaise: 0.35, smile: 0.1, pelvisTilt: 1, shoulderTilt: -0.5 }, // CR-1 companion: the rise re-keys with sitBack so the push-up keeps the planted shins and the low elbow — effort, not geometry drift.
   // warm: the final takeaway (c9-three) — earned optimism, chest open,
   // soft raised brows, the big smile.
   // P1-4: + silhouette terms — both eyes widen 1.15 (soft wide-eyed
@@ -1375,6 +1375,16 @@ export function walkIn(
       pose = { ...pose, lean: pose.lean + 5 * (1 - p / 0.22) };
     } else if (p > 0.78) {
       pose = { ...pose, lean: pose.lean - 4 * ((p - 0.78) / 0.22) };
+    }
+    // AD-1 (visual review 2026-12 — THE GLIDE, flaw AD-1): the walk showed
+    // stride alternation with zero vertical weight — the body glided at
+    // constant height. The pelvis now dips on every footfall (two dips per
+    // stride pair, 3.5 local units, riding the PLANTED phase so the bob
+    // peaks exactly at contact and lifts through the passing step) — the
+    // weight the premium walk grammar prescribes.
+    {
+      const bob = (0.5 + 0.5 * Math.cos(phase * Math.PI * 4)) * 3.5;
+      pose = { ...pose, rootY: (pose.rootY ?? 0) + bob };
     }
     if (arrive && p > 0.76) {
       // PLAYBOOK M2 (report §8.2 — THE SETTLING STEP): the settle widens

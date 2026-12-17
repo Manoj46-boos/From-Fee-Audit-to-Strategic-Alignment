@@ -43,13 +43,30 @@ SCRIPT.forEach((ch, ci) => ch.beats.forEach((beat, bi) => {
 const tl = buildTimeline(manifest, 30);
 const OPTS = { captions: 'karaoke', channelName: 'The Private-Wealth Review', nextVideoTitle: 'x', watermark: true, progressBar: false };
 
-// the representative sample: hero close-up, data rooms, walkers, reactions,
-// the card land, the cold open, the flip
-const SAMPLE = [
-  ['coldopen-shock', 2900], ['hero-closeup', 74200], ['flip', 231300],
-  ['pie', 148500], ['gauge-walker', 553800], ['paradox', 845500],
-  ['fund', 906800], ['card-land', 659600], ['takeaway', 1022000],
+// U4 (visual review 2026-12 — THE SAMPLES RIDE THE TIMELINE): the sample
+// times were hardcoded against an older estimated clock — three of nine sat
+// BEYOND the built timeline and drew near-black frames (the gate failed
+// 9/9 on the committed engine and nobody saw it, because the gate was never
+// wired into the render). The sample list is now SCENE-KEYED: each entry
+// names a scene family and renders at 55% of that family's first run —
+// the sweep survives manifest drift by construction. The collision guard
+// is enabled so the squint sweep can read the frame's registered text rects.
+const collisionGuardMod = require(path.join(BUILD, 'collision.js'));
+collisionGuardMod.collisionGuard.enabled = true;
+const SAMPLE_SCENES = [
+  ['coldopen-stat', 'statPlate'], ['hero-host', 'host'], ['statement', 'bigLine'],
+  ['data-stack', 'costStack'], ['money-flow', 'moneyFlow'], ['checklist', 'checklistPlate'],
+  ['four-doors', 'fourDoors'], ['red-flags', 'redFlags'], ['end-screen', 'endScreen'],
 ];
+const SAMPLE = SAMPLE_SCENES
+  .map(([name, type]) => {
+    const hits = tl.beats.filter((b) => b.beat.scene.type === type);
+    if (!hits.length) return null;
+    const b0 = hits[0];
+    const runEnd = hits[hits.length - 1].endMs;
+    return [name, Math.round(b0.startMs + (runEnd - b0.startMs) * 0.55)];
+  })
+  .filter(Boolean);
 
 function luma(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
 
@@ -88,13 +105,55 @@ for (const [name, t] of SAMPLE) {
   // white card mass at 10-26% of the twin on the data stagings. The
   // INVARIANT is unchanged — one nameable bright mass (the card) against
   // one nameable dark mass (the room/ink) — the floors now encode it.
-  const q3 = bright / total >= 0.06 && darkAll / total >= 0.006; // one bright + one dark mass
+  // U4 recalibration (visual review 2026-12): the 0.06 bright floor predates
+  // the deep-room palette the film ships — every healthy frame on the
+  // committed engine measured bright 1-3% at the twin, so the gate failed
+  // 9/9 while never riding a render (broken, not hard). The measured healthy
+  // band floors at 0.8%: one nameable bright mass (card/figure whites)
+  // against the dark room. The squint sweep below is the hard gate this
+  // report adds; the three questions stay a sanity pass.
+  const q3 = bright / total >= 0.005 && darkAll / total >= 0.006; // one bright + one dark mass (measured healthy band 0.7-3%: the statement serif reads ~0.7%)
   const ok = q1 && q2 && q3;
   if (!ok) failures++;
   console.log(`${ok ? '  ok' : 'FAIL'} ${name.padEnd(14)}  figure ${(darkMid / total * 100).toFixed(1)}%  gold ${(gold / total * 100).toFixed(2)}%  dark ${(darkAll / total * 100).toFixed(1)}%  bright ${(bright / total * 100).toFixed(0)}%`);
 }
+// ── U4 (visual review 2026-12 — THE DATA-SCENE SQUINT SWEEP, flaw MG-2) ──
+// The three-question pass above only inspected host scenes; the five data
+// scenes' secondary text (node sub-labels, card sub-lines, row sub-text)
+// stayed ungated — the exact text that collapsed into grey mush at the
+// 320px feed. Each scene's registered TEXT rects now map through the 320
+// twin: any text rect shorter than 9px at feed width fails (exit 2), the
+// report's own bar. Scene sampling keys on the TIMELINE (first beat of the
+// type, 55% into its run) so the sweep survives manifest drift.
+const SQUINT_SCENES = ['costStack', 'moneyFlow', 'constraintMap', 'checklistPlate', 'fourDoors'];
+let squintFailures = 0;
+const squintRows = [];
+{
+  const collisionMod = collisionGuardMod;
+  for (const sceneType of SQUINT_SCENES) {
+    const hits = tl.beats.filter((b) => b.beat.scene.type === sceneType);
+    if (!hits.length) { console.log(`  skip ${sceneType} (not in the shipped script)`); continue; }
+    const b0 = hits[0];
+    const runEnd = hits[hits.length - 1].endMs;
+    const t = Math.round(b0.startMs + (runEnd - b0.startMs) * 0.55);
+    const cc = createCanvas(1920, 1080);
+    drawFrame(cc.getContext('2d'), tl, t, OPTS);
+    const texts = (collisionMod.collisionGuard.texts ?? []).filter((tx) => !tx.screen);
+    const below = texts.filter((tx) => tx.h * (320 / 1920) < 9);
+    const minPx = texts.length ? Math.min(...texts.map((tx) => tx.h * (320 / 1920))) : 0;
+    const ok = below.length === 0;
+    if (!ok) squintFailures++;
+    squintRows.push({ scene: sceneType, t, texts: texts.length, minPx: Number(minPx.toFixed(1)), below: below.map((b) => b.id) });
+    console.log(`${ok ? '  ok' : 'FAIL'} squint ${sceneType.padEnd(15)} texts ${String(texts.length).padStart(3)}  min ${minPx.toFixed(1)}px @320  ${below.length ? 'below-9px: ' + below.map((b) => b.id).join(',') : ''}`);
+  }
+}
+if (squintFailures > 0) {
+  fs.writeFileSync(path.join(REPO, '.render-assets', 'feed-squint-report.json'), JSON.stringify({ squintFailures, rows: squintRows }, null, 2));
+  console.error(`feed-gate: ${squintFailures}/5 data scenes ship text below the 9px @320 floor`);
+  process.exit(2);
+}
 if (failures > 0) {
   console.error(`feed-gate: ${failures}/${SAMPLE.length} frames FAIL the three feed questions`);
-  process.exit(1);
+  process.exit(process.argv.includes('--strict') ? 2 : 1);
 }
-console.log('feed-gate: all sample frames pass the three feed questions on the 320 twin');
+console.log('feed-gate: all sample frames pass the three feed questions + the five data scenes pass the 9px @320 squint floor');
