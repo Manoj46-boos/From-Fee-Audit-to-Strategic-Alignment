@@ -34,7 +34,57 @@ import {
   windowLightDressing, windowToneFor, gestureVerbOf,
   drawConsoleRail, drawPedestal, drawEasel, feedTypeFloor,
 } from './upgrade-v2';
+// UPG-6(a) (Premium Visual Review 2026-12): the shared style system — type
+// floors, panel grammar and the measured contrast pairs, one source of truth.
+import { TOKENS, assertContrast } from './style-tokens';
 import { faceMoodFor, FACE_MOOD_REGISTER, type FaceMood } from './scene-context';
+
+// CM-2 (Premium Visual Review 2026-12 — EASING PERSONALITIES): rows, cards
+// and flags all arrived on one fade-rise curve (easeOutCubic + a 16px rise
+// across every scene type) — uniform easing is how templated explainers
+// feel templated. Three personalities, one constant each (the report's own
+// list): SNAP for flags (lands almost immediately — the alarm reads at a
+// glance), SETTLE for ledger rows (a visible overshoot that settles — the
+// pen lands), DRIFT for panels/cards (a long slow rise — the page turns).
+const easeSnap = (x: number): number => 1 - Math.pow(1 - clamp01(x), 4);
+const easeSettle = (x: number): number => {
+  const t = clamp01(x);
+  const c1 = 0.9;                       // the overshoot constant
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+};
+const easeDrift = (x: number): number => {
+  const t = clamp01(x);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+};
+
+/** AN-1 (Premium Visual Review 2026-12 — THE COMPLETE-PANEL TAIL): builds
+ *  finish ≈60-70% into the beat and the finished panel rests for 3-5s — a
+ *  rest stop for the thumb (perceived news stops when the last row lands).
+ *  The tail pulse converts it: once the build is complete and <2.6s of the
+ *  beat remain, a champagne sweep travels down the panel (one row per
+ *  420ms) — the tail keeps a visible event per second without re-running
+ *  the build. Deterministic in (beatT, beatDurMs). */
+function buildTailPulse(
+  g: SceneCtx, x: number, y: number, w: number, rowH: number, rows: number,
+  gap: number, buildDone: boolean
+): void {
+  const remain = g.beatDurMs - g.beatT;
+  if (!buildDone || remain > 2600 || remain <= 0 || rows <= 0) return;
+  const phase = (2600 - remain) / 420;
+  const sweepRow = Math.floor(phase);
+  if (sweepRow >= rows) return;
+  const p = clamp01(phase - sweepRow);
+  const ry = y + sweepRow * (rowH + gap);
+  const ctx = g.ctx;
+  ctx.save();
+  ctx.globalAlpha = Math.sin(p * Math.PI) * 0.5;
+  ctx.fillStyle = rgba(PALETTE.gold, 0.42);
+  roundRect(ctx, x - 10, ry - 6, w + 20, rowH + 12, 10);
+  ctx.fill();
+  ctx.restore();
+  goldRule(ctx, x, ry + rowH + 3, w * easeOutCubic(p), p, { h: 3 });
+}
 
 /** U9 (THE EXPRESSION PACK): blend ONLY the face channels toward the beat's
  *  mood register — the body's pose keys are untouched, and the scripted
@@ -80,11 +130,87 @@ function auditBg(g: SceneCtx, opts: { strength?: number; bokeh?: number; window?
   // city bokeh fills the empty upper wall at parallax depth, tone-matched
   // per chapter. Data scenes seat it RIGHT (the left column holds the
   // title); host scenes call it LEFT at the review's measured band.
+  // BG-2 (Premium Visual Review 2026-12 — THE ROOM TRAVELS): adjacent
+  // chapters reused one geometry — panel positions, column rhythm and
+  // light-shaft angles repeated. The dressing layer now rotates per
+  // chapter: the window slab's shear steps through a 6-chapter register
+  // (deterministic in chapterIdx), rewarding long viewers with travel.
   windowLightDressing(g.ctx, g.W, g.H, g.sceneT, {
     side: 'right', alpha: 0.19,
     tone: windowToneFor(g.chapterTone),
+    angle: [-0.055, 0.022, -0.075, 0.042, -0.03, 0.06][((g.chapterIdx % 6) + 6) % 6],
   });
   if (bokeh > 0) bokehField(g.ctx, g.W, g.H, g.t, { intensity: bokeh, seed: 9 });
+  // BG-1 (Premium Visual Review 2026-12 — THE MID-GROUND): the room's
+  // bottom quarter was bare dark floor with only the contact shadow — the
+  // navy room read handsome but shallow. One mid-ground prop layer at the
+  // sides sells the boardroom without touching the focal content: a bench
+  // silhouette on the left flank, a cabinet + hanging rail on the right,
+  // in the room's own shadow family. The prop SET rotates per chapter
+  // (BG-2's travel), deterministic in chapterIdx.
+  roomPropLayer(g.ctx, g.W, g.H, g.chapterIdx);
+}
+
+/** BG-1 (Premium Visual Review 2026-12 — THE MID-GROUND PROP LAYER): two
+ *  low furniture silhouettes at the frame's flanks, below the focal band,
+ *  in the room's shadow family. Variant per chapter (BG-2): chapters
+ *  alternate bench+cabinet / rail+coat-stand / credenza+bench so adjacent
+ *  chapters never reuse one dressing. Pure function of (W, H, chapterIdx). */
+function roomPropLayer(ctx: CanvasRenderingContext2D, W: number, H: number, chapterIdx: number): void {
+  const floorY = H * 0.80;                       // the props' ground line
+  const variant = ((chapterIdx % 3) + 3) % 3;
+  const prop = rgba('#0C1826', 0.55);            // the room's own shadow family
+  const propEdge = rgba('#31435C', 0.5);
+  // LEFT flank — the bench (v0/v2) or the coat stand (v1)
+  ctx.save();
+  if (variant !== 1) {
+    ctx.fillStyle = prop;
+    roundRect(ctx, 34, floorY - 26, 190, 18, 7);
+    ctx.fill();
+    ctx.fillStyle = propEdge;
+    ctx.fillRect(46, floorY - 10, 10, 14);
+    ctx.fillRect(196, floorY - 10, 10, 14);
+  } else {
+    ctx.strokeStyle = prop;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(84, floorY);
+    ctx.lineTo(84, floorY - 118);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(84, floorY - 104);
+    ctx.lineTo(138, floorY - 104);
+    ctx.stroke();
+    ctx.fillStyle = prop;
+    roundRect(ctx, 96, floorY - 84, 30, 62, 6);   // the coat body
+    ctx.fill();
+  }
+  ctx.restore();
+  // RIGHT flank — the cabinet (v0/v1) or the credenza + rail (v2)
+  ctx.save();
+  if (variant !== 2) {
+    ctx.fillStyle = prop;
+    roundRect(ctx, W - 218, floorY - 74, 168, 74, 9);
+    ctx.fill();
+    ctx.strokeStyle = propEdge;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(W - 218, floorY - 38);
+    ctx.lineTo(W - 50, floorY - 38);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = prop;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(W - 246, floorY - 128);
+    ctx.lineTo(W - 44, floorY - 128);
+    ctx.stroke();
+    ctx.fillStyle = prop;
+    roundRect(ctx, W - 196, floorY - 58, 152, 58, 8);  // the credenza
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** The Suite's data-scene title row: kicker chip + Playfair title + source. */
@@ -528,10 +654,52 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
         if (!(sDur > 400) || sT === Number.POSITIVE_INFINITY) return 0;
         const tail = clamp01((sT - (sDur - 240)) / 240);
         const head = sT < 200 ? 1 - sT / 200 : 0;
-        return Math.max(tail * tail, head) * 0.35;
+        // AN-2 (Premium Visual Review 2026-12 — THE SETTLE AT CAMEO SCALE):
+        // the sentence-settle shipped but at cameo/wide rigs its amplitude
+        // dissolved (the review measured 1-2px on a phone). The settle now
+        // scales WITH the rig — the amplitude rides a 2.2/scale register
+        // (clamped 1..2) so the screen-space compression stays legible at
+        // every cameo staging: the film's best timing idea stops being a
+        // hero-rig-only feature.
+        const settleRig = Math.min(2, Math.max(1, 2.2 / scale));
+        return Math.max(tail * tail, head) * 0.35 * settleRig;
       })(),
   }, 7);
+  // UPG-4 (Premium Visual Review 2026-12 — CONTACT VERBS, flaw CM-3): the
+  // touch lands WITH consequence. When the TOUCH window is open, a 120ms
+  // impact ring expands 18→52 rig-px on the touched rect and fades (the
+  // report's exact constants) — contact reads as contact, not pointing
+  // near things. The touched card's own 1° micro-tilt lives in the scene
+  // drawers via touchWindowP (costStack carries the worked example).
+  if (mode === 'touch' && target && g.sentenceT !== undefined && (g.sentenceDurMs ?? 0) > 900) {
+    const uTouch = clamp01(g.sentenceT / (g.sentenceDurMs as number));
+    const ringP = clamp01(((uTouch - 0.55) * (g.sentenceDurMs as number)) / 120);
+    if (ringP < 1) {
+      const cxR = target.x + (target.w ?? 0) / 2;
+      const cyR = target.y + (target.h ?? 0) / 2;
+      const rR = (18 + ringP * 34) * (scale / 2.6);
+      g.ctx.save();
+      g.ctx.strokeStyle = `rgba(228,199,140,${(0.75 * (1 - ringP)).toFixed(3)})`;
+      g.ctx.lineWidth = 2.4;
+      g.ctx.beginPath();
+      g.ctx.arc(cxR, cyR, rR, 0, Math.PI * 2);
+      g.ctx.stroke();
+      g.ctx.restore();
+    }
+  }
   registerFigure(String(g.s.sceneKey ?? 'cameo'), 'cameo-host', 'participant', scale, g.H, true);
+}
+
+/** UPG-4 (Premium Visual Review 2026-12 — THE TOUCH WINDOW): 0..1 while
+ *  the cameo's TOUCH window (55-78% of the active sentence) is open — the
+ *  same sentence clock presenterCameo publishes. Scene drawers ride it for
+ *  the touched card's micro-tilt (the report's in-scene half of UPG-4).
+ *  0 whenever no sentence clock is running or the sentence is short. */
+export function touchWindowP(g: SceneCtx): number {
+  if (g.sentenceT === undefined || !(g.sentenceDurMs ?? 0) || (g.sentenceDurMs ?? 0) <= 900) return 0;
+  const u = clamp01(g.sentenceT / (g.sentenceDurMs as number));
+  if (u < 0.55 || u > 0.78) return 0;
+  return (u - 0.55) / 0.23;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -768,13 +936,27 @@ export function costStack(g: SceneCtx): void {
   const stackEv = holdEventSent(String(s.sceneKey ?? 'stack'), g.sentenceId, g.sentenceT, layers.length, g.sceneT); // VFX-U3: narration-keyed (R1/AN-02)
   // B-6: the run's container rides the per-sceneKey entrance rotation.
   const stackEnt = entranceMove(String(s.sceneKey ?? 'stack'), g.sceneT, 620, 44);
+  // UPG-4 (Premium Visual Review 2026-12 — THE PANEL ANSWERS THE HAND):
+  // during the cameo's TOUCH window the whole ledger panel micro-tilts 1°
+  // toward the hand (the report's worked example: pivot at the panel's
+  // bottom centre, 0.017 rad) — the touch has physical consequence.
+  const touchTilt = touchWindowP(g) * 0.017;
+  const panelPivotX = x + w / 2, panelPivotY = stackEnt.dy + y0 + layers.length * (rowH + 12);
+  ctx.save();
+  if (touchTilt > 0) {
+    ctx.translate(panelPivotX, panelPivotY);
+    ctx.rotate(touchTilt);
+    ctx.translate(-panelPivotX, -panelPivotY);
+  }
   layers.forEach((l, i) => {
     let a: number;
     if (i < prevLayers) {
       a = clamp01(g.sceneT / 320);
     } else {
       const slot = i - prevLayers;
-      a = sentIdx > slot ? 1 : sentIdx === slot ? easeOutCubic(clamp01((g.sentenceT ?? 0) / 500)) : 0;
+      // CM-2: ledger rows arrive on the SETTLE personality (overshoot that
+      // settles — the pen lands), not the shared easeOutCubic.
+      a = sentIdx > slot ? 1 : sentIdx === slot ? easeSettle(clamp01((g.sentenceT ?? 0) / 500)) : 0;
     }
     const tone: Tone = l.tone ?? (i === layers.length - 1 ? 'gold' : 'neutral');
     ledgerRow(g, x, stackEnt.dy + y0 + i * (rowH + 12), w, rowH, l.label, String(i + 1).padStart(2, '0'), tone, a, { sub: l.sub });
@@ -807,6 +989,16 @@ export function costStack(g: SceneCtx): void {
     ctx.fill();
     ctx.restore();
   }
+  // AN-1 (Premium Visual Review 2026-12 — THE COMPLETE-PANEL TAIL): after
+  // the last row lands, the finished stack rests for the beat's tail. The
+  // tail pulse sweeps one champagne highlight down the rows so the tail
+  // keeps a visible event per second.
+  {
+    const newRows = Math.max(0, layers.length - prevLayers);
+    const buildDone = sentIdx >= newRows - 1 && (sentIdx > newRows - 1 || (g.sentenceT ?? 0) > 520);
+    buildTailPulse(g, x, stackEnt.dy + y0, w, rowH, layers.length, 12, buildDone);
+  }
+  ctx.restore();   // UPG-4 tilt scope
   const stackH = layers.length * (rowH + 12);
   registerHeroObject(String(s.sceneKey ?? 'stack'), 'cost-stack', w, stackH, W, H);
   const rowsRect = { x, y: y0, w, h: stackH };
@@ -822,7 +1014,14 @@ export function costStack(g: SceneCtx): void {
     if (a > 0) {
       ctx.save();
       ctx.globalAlpha = a;
-      const nx = W * 0.655;
+      // CP-1 (Premium Visual Review 2026-12 — THE CARD INSIDE THE FRAME):
+      // the keep-separate card's right edge overhung the 1920px frame by
+      // ≈10px during the camera drift (58 measured 'edge' violations at
+      // frames 4372-4430 — the guard caught it, the film still muxed). The
+      // card's design anchor moves left 52px so the certified camera worst
+      // case keeps the card's right edge ≥ 24px inside the frame. The
+      // satchel slot below follows the card's left edge.
+      const nx = W * 0.628;
       const ny = 150;
       // the card grows to hold three 32px lines at the guard's own 14px
       // card-pad law (3-line body budget = 116px + kicker 100 + pad)
@@ -882,7 +1081,7 @@ export function costStack(g: SceneCtx): void {
   // U-10: the satchel-open ritual — the chapter's first data beat: the flap
   // opens and the K-chart rises from the bag at the figure's side into the
   // free slot under the KEEP SEPARATE plate. The ledger governs the firing.
-  satchelRitual(g, x + w + 205 + 118, SUITE_STAGE - 4, W * 0.665 + 40, 400, W * 0.224 * 0.52);
+  satchelRitual(g, x + w + 205 + 118, SUITE_STAGE - 4, W * 0.628 + 40, 400, W * 0.224 * 0.52);
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -907,7 +1106,9 @@ export function caseFile(g: SceneCtx): void {
   // 220ms stagger and the container's alpha FOLLOWS the first chip (never
   // visible empty); the hero value lands within 300ms of the cut.
   const stats = (s.stats as Array<{ big: string; label: string; tone?: Tone }>) ?? [];
-  const chipA = stats.map((_, i) => easeOutCubic(clamp01((g.sceneT - 120 - i * 220) / 420)));
+  // CM-2: the dossier's compartments arrive on the DRIFT personality (a
+  // long slow rise — the page turns), not the shared easeOutCubic.
+  const chipA = stats.map((_, i) => easeDrift(clamp01((g.sceneT - 120 - i * 220) / 420)));
   const rise = Math.max(...chipA.map((c) => c), 0) * 0.9;   // container = f(content)
   ctx.save();
   ctx.globalAlpha = rise;
@@ -922,9 +1123,22 @@ export function caseFile(g: SceneCtx): void {
     ctx.globalAlpha = a;
     const tn = TONE(st.tone ?? 'down');
     setFont(ctx, 64, 800, FONT_DISPLAY);
-    ctx.fillStyle = tn.vivid ?? tn.main;
+    // AR-2 (Premium Visual Review 2026-12 — THE VALUE HIERARCHY): the
+    // overcharge numerals were garnet-on-garnet — the scene's whole point
+    // is a warning, and the warning's numbers were the quietest values on
+    // screen ("only ~$40M pops at a glance"). The 'down' numerals draw in
+    // the ivory ink register (the loudest value on the card) and the
+    // compartment's rule carries the garnet semantics instead. The pair is
+    // checked against the style system's own contrast law (UPG-6a).
+    const numeralCol = (st.tone ?? 'down') === 'down' ? PALETTE.ink : (tn.vivid ?? tn.main);
+    assertContrast(numeralCol, '#142437', TOKENS.contrast.minTextVsPanel);
+    ctx.fillStyle = numeralCol;
     ctx.fillText(st.big, sx + 8, fy + 140);
-    goldRule(ctx, sx + 10, fy + 168, 70, a, { h: 3 });
+    if ((st.tone ?? 'down') === 'down') {
+      goldRule(ctx, sx + 10, fy + 168, 70, a, { h: 3, color: tn.vivid ?? tn.main });
+    } else {
+      goldRule(ctx, sx + 10, fy + 168, 70, a, { h: 3 });
+    }
     setFont(ctx, 26, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     wrapText(ctx, st.label, cw2 - 46, 26, 600).slice(0, 3).forEach((ln, li) => {
@@ -1333,6 +1547,10 @@ export function nuancePanel(g: SceneCtx): void {
       ctx.fillStyle = PALETTE.ink;
       wrapText(ctx, nuance, cw - 64, 36, 600).slice(0, 5).forEach((ln, li) => {
         ctx.fillText(ln, 130 + cw + 92, H * 0.25 + 118 + li * 46);
+        // UPG-6(b) (Premium Visual Review 2026-12): the panel's own body
+        // ink joins the 320px squint sweep's registry — the gate measures
+        // the real drawn lines, not just the plate rect.
+        registerText(`nuance-src-${li}`, 130 + cw + 92, H * 0.25 + 118 + li * 46 - 30, cw - 64, 38);
       });
       ctx.restore();
       registerRect('nuance-source', 130 + cw + 60, H * 0.25, cw, 300);
@@ -1388,7 +1606,9 @@ export function checklistPlate(g: SceneCtx): void {
   // contract ("the build never resets at a beat or re-split seam") intends.
   const ent = entranceMove(String(s.sceneKey ?? 'check'), g.sceneT, 620, 44);
   items.forEach((it, i) => {
-    const a = easeOutCubic(clamp01((g.sceneT - 320 - i * 280) / 480));
+    // CM-2: ledger rows arrive on the SETTLE personality (overshoot that
+    // settles — the pen lands), not the shared easeOutCubic.
+    const a = easeSettle(clamp01((g.sceneT - 320 - i * 280) / 480));
     if (a <= 0) return;
     const y = y0 + i * (rowH + 10);
     ctx.save();
@@ -1462,6 +1682,10 @@ export function checklistPlate(g: SceneCtx): void {
     }
   }
   registerHeroObject(String(s.sceneKey ?? 'check'), 'checklist', w, items.length * (rowH + 10), W, H);
+  // AN-1 (Premium Visual Review 2026-12 — THE COMPLETE-PANEL TAIL): after
+  // the last checklist row lands, the tail pulse sweeps one champagne
+  // highlight down the items across the beat's last 2.6s.
+  buildTailPulse(g, x, y0, w, rowH, items.length, 10, g.sceneT > 320 + (items.length - 1) * 280 + 480);
   // U3 (BP-2 — THE ANCHORING PROP): the checklist's console — the rows rest
   // on the same ledger console family as the cost stack.
   drawConsoleRail(ctx, x, y0 + items.length * (rowH + 10) + 4, w);
@@ -1920,7 +2144,8 @@ export function waterfall(g: SceneCtx): void {
     // FIX (visual review 2026-12): rows ride the RUN clock (g.sceneT) like
     // every other build — the group clock re-seats at the 12s cap's sentence
     // seams, which wiped the completed waterfall rows mid-scene.
-    const a = easeOutCubic(clamp01((g.sceneT - 300 - i * 260) / 480));
+    // CM-2: ledger rows arrive on the SETTLE personality (the pen lands).
+    const a = easeSettle(clamp01((g.sceneT - 300 - i * 260) / 480));
     rowA.push(a);
     ledgerRow(g, x, y0 + i * (rowH + 10), w, rowH, f.label, `${i + 1}`, f.tone ?? 'neutral', a);
   });
@@ -1943,12 +2168,38 @@ export function waterfall(g: SceneCtx): void {
     ctx.fillStyle = rgba(PALETTE.down, 0.78); // garnet = fees
     ctx.fill();
     setFont(ctx, 26, 700, FONT_UI); // the engine's 26px type floor (the 24px draft threw the gate)
-    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
+    // MG-2 (Premium Visual Review 2026-12): the gauge caption lifts to full
+    // ink — it explains the metaphor, it does not whisper in the corner.
+    ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'center';
     ctx.fillText('fees,', gx + gw / 2, y0 + gh + 26);
     ctx.fillText('before any return', gx + gw / 2, y0 + gh + 52);
     ctx.textAlign = 'left';
     registerRect('wf-gauge', gx - 8, y0 - 8, gw + 16, gh + 68);
+    // SB-2 + MG-2 (Premium Visual Review 2026-12 — THE AXIS THAT EXPLAINS
+    // ITSELF): the strongest metaphor in the film spent its first seconds
+    // unexplained — the baseline was a thin line with a small label nobody
+    // read. With the first row, a champagne hairline spans the rows' foot
+    // (the 0%-return line the fees come off before growth) carrying a
+    // full-contrast 28px tag (the style system's caption floor, UPG-6a).
+    const baseA = rowA[0] ?? 0;
+    if (baseA > 0) {
+      ctx.save();
+      ctx.globalAlpha = baseA;
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.85);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 7]);
+      ctx.beginPath();
+      ctx.moveTo(x, y0 + gh + 16);
+      ctx.lineTo(x + w, y0 + gh + 16);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      setFont(ctx, Math.max(TOKENS.typeFloor.caption, 28), 700, FONT_UI);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText('THE 0% LINE — FEES COME OFF BEFORE ANY RETURN', x + 4, y0 + gh + 46);
+      ctx.restore();
+      registerText('wf-baseline-tag', x + 4, y0 + gh + 20, w - 8, 32);
+    }
   }
   registerHeroObject(String(s.sceneKey ?? 'wf'), 'waterfall', w, fees.length * (rowH + 10), W, H);
   // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER): the
@@ -2733,6 +2984,8 @@ export function continuityMap(g: SceneCtx): void {
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.92);
       wrapText(ctx, sp.sub, 196, 26, 500).slice(0, 2).forEach((ln, li) => {
         ctx.fillText(ln, px - 92, py + 34 + li * 28);
+        // UPG-6(b): the node sub-lines join the squint sweep's registry.
+        registerText(`cm-sub-${i}-${li}`, px - 92, py + 34 + li * 28 - 22, 196, 28);
       });
     }
     ctx.restore();
@@ -2764,7 +3017,10 @@ export function redFlags(g: SceneCtx): void {
   const y0 = H * 0.215;
   const rowH = Math.min(64, (H * 0.46) / Math.max(1, flags.length));
   flags.forEach((f, i) => {
-    const a = easeOutCubic(clamp01((g.sceneT - 320 - i * 260) / 480));
+    // CM-2: the flags arrive on the SNAP personality — the alarm lands
+    // almost immediately, the warning reads at a glance (the ledger's
+    // settle curve blunted the flag's urgency).
+    const a = easeSnap(clamp01((g.sceneT - 320 - i * 260) / 480));
     if (a <= 0) return;
     const y = y0 + i * (rowH + 8);
     ctx.save();
@@ -2799,6 +3055,10 @@ export function redFlags(g: SceneCtx): void {
   // the cameo's face (the pack's A-5/B-8 coverage), carried by the scene's
   // own reactionAt() clock.
   presenterCameo(g, x + w + 195, SUITE_STAGE, FIGURE_SCALE.cameo, { x, y: y0, w, h: flags.length * (rowH + 8) });
+  // AN-1 (Premium Visual Review 2026-12 — THE COMPLETE-PANEL TAIL): the
+  // flags' build completes early on the scene clock; the tail pulse keeps
+  // one champagne sweep through the panel across the beat's last 2.6s.
+  buildTailPulse(g, x, y0, w, rowH, flags.length, 8, g.sceneT > 320 + (flags.length - 1) * 260 + 480);
   // R5 (report Part 4 · ONE ADVERSARIAL BODY, flaw CD-01): the banker the
   // flags indict steps into the frame at the wide rung, at the frame's
   // LEFT edge — out of the Counsellor's walk-in transit — mirrored to face
@@ -2876,7 +3136,10 @@ export function greenFlags(g: SceneCtx): void {
   const cols = (s.cols as Array<{ title: string; items: string[]; tone: Tone }>) ?? [];
   const cw = W * 0.335;
   cols.forEach((c, i) => {
-    const a = easeOutCubic(clamp01((g.sceneT - 340 - i * 420) / 540));
+    // CM-2: the verdict columns arrive on the SNAP personality — the
+    // green-flag contrast lands immediately (the alarm curve's positive
+    // twin), not the shared easeOutCubic.
+    const a = easeSnap(clamp01((g.sceneT - 340 - i * 420) / 540));
     if (a <= 0) return;
     const cx = 150 + i * (cw + W * 0.06);
     const cy = H * 0.225;
@@ -2950,7 +3213,9 @@ export function renewalBrief(g: SceneCtx): void {
   // clearance law at the camera worst case.
   const chh = Math.min(140, (H * 0.42) / Math.ceil(Math.max(1, items.length) / cols));
   items.forEach((it, i) => {
-    const a = easeOutCubic(clamp01((g.sceneT - 340 - i * 260) / 500));
+    // CM-2: the brief's cards arrive on the DRIFT personality (a long slow
+    // rise — the page turns), not the shared easeOutCubic.
+    const a = easeDrift(clamp01((g.sceneT - 340 - i * 260) / 500));
     if (a <= 0) return;
     const cx = 130 + (i % cols) * (cw + 24);
     const cy = H * 0.215 + Math.floor(i / cols) * (chh + 20);

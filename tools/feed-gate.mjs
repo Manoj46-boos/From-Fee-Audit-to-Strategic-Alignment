@@ -125,7 +125,16 @@ for (const [name, t] of SAMPLE) {
 // twin: any text rect shorter than 9px at feed width fails (exit 2), the
 // report's own bar. Scene sampling keys on the TIMELINE (first beat of the
 // type, 55% into its run) so the sweep survives manifest drift.
-const SQUINT_SCENES = ['costStack', 'moneyFlow', 'constraintMap', 'checklistPlate', 'fourDoors'];
+const SQUINT_SCENES = [
+  // QC-2 (Premium Visual Review 2026-12 — THE GATE SAMPLES THE FILM IT
+  // SHIPS): the sweep covered five scene types while the film ships thirty
+  // — a sample bias creates false confidence (the three dense panels of
+  // AR-3/MG-1 were outside the list and failed the same floor by
+  // measurement). The list extends to every plate-bearing type (UPG-6b).
+  'costStack', 'moneyFlow', 'constraintMap', 'checklistPlate', 'fourDoors',
+  'invoiceHook', 'nuancePanel', 'continuityMap', 'standardCompare',
+  'noteAnatomy', 'trendBars',
+];
 let squintFailures = 0;
 const squintRows = [];
 // QC-3 (visual review 2026-12 — THE GATE ENCODES THE REAL BAR): the shipped
@@ -162,7 +171,7 @@ const SCALE_LAW_TWIN_FACTOR = 3.05;
 }
 if (squintFailures > 0) {
   fs.writeFileSync(path.join(REPO, '.render-assets', 'feed-squint-report.json'), JSON.stringify({ squintFailures, rows: squintRows }, null, 2));
-  console.error(`feed-gate: ${squintFailures}/5 data scenes ship text below the ${SQUINT_FLOOR_PX}px @320 floor`);
+  console.error(`feed-gate: ${squintFailures}/${SQUINT_SCENES.length} data scenes ship text below the ${SQUINT_FLOOR_PX}px @320 floor`);
   process.exit(2);
 }
 if (failures > 0) {

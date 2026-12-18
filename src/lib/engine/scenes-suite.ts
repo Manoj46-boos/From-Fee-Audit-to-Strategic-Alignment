@@ -338,6 +338,33 @@ export function hostScene(g: SceneCtx): void {
     } else {
       x = to;
     }
+    // AD-2 + AD-3 (Premium Visual Review 2026-12 — THE GRAMMAR'S SECOND
+    // AXIS + THE 21.4s HOLD): 28 host beats share one staging grammar whose
+    // only variation axes were chapter tone and entrance — by minute 5 the
+    // viewer can name the next frame; and the film's longest single-staging
+    // hold (c2-sbl, 21.4s) rested on one composition between the 14s law's
+    // single seam. Long multi-sentence holds now RE-SEAT AT EVERY SENTENCE
+    // BOUNDARY: each new sentence (si >= 1) on a beat >= 12s walks the host
+    // to its alternating block during the sentence's first 1.1s (from = the
+    // previous sentence's block — a pure function of (si, sentenceT),
+    // scrub-safe; the certified walk machinery carries stride squash, dust
+    // and smear). The staging now changes every 5-9s on the long holds.
+    const siHost = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
+    if (siHost >= 1 && g.beatDurMs >= 12_000 && g.sentenceT !== undefined) {
+      const toB = HOST_BLOCKS[siHost % 2 === 0 ? 0 : 2];
+      const fromB = siHost === 1 ? hxRest : HOST_BLOCKS[(siHost - 1) % 2 === 0 ? 0 : 2];
+      const mvT = g.sentenceT;
+      if (Math.abs(toB - fromB) > 40) {
+        if (mvT >= 0 && mvT < 1100) {
+          const wp = walkIn(mvT, fromB, toB, 1100, arrivePose, HOST_SCALE, 7);
+          x = wp.x;
+          walking = wp.walking;
+          if (wp.walking) walkPhase = wp.phase;
+        } else {
+          x = toB;
+        }
+      }
+    }
     // S10 + U-4 Patch A (Market-Standard Visual Audit — THE RUN-CLOCK BODY
     // BUDGET): one body event per 12 seconds of static staging — a restage
     // keyed on RUN time, not only on quiet 8s+ beats. Any static hold past
@@ -947,6 +974,10 @@ export function invoiceHook(g: SceneCtx): void {
           setFont(ctx, 28, 600, FONT_UI);
           ctx.fillStyle = PALETTE.ink;
           ctx.fillText(it, cx + 20, ly, colW2 - 40);
+          // UPG-6(b) (Premium Visual Review 2026-12): the P&L's own item
+          // lines join the 320px squint sweep's registry — the gate measures
+          // the drawn ink, not just the plate rect.
+          registerText(`pnl-item-${i}-${li}`, cx + 20, ly - 24, colW2 - 40, 30);
           ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.55);
           ctx.lineWidth = 1;
           ctx.beginPath();
@@ -1285,6 +1316,20 @@ export function bigLine(g: SceneCtx): void {
   {
     const SUITE_STAGE = 1080 * 0.64 + 8;
     const side = g.chapterIdx % 2 === 0 ? 1 : -1;
+    // CP-2 (Premium Visual Review 2026-12 — THE SILHOUETTE CLEARS THE SERIF):
+    // on the film's most quotable frames the edge silhouette's head poked
+    // between the serif lines and the composite read as accidental (text
+    // drew over the figure). The seat now clamps clear of the MEASURED
+    // headline ink — the silhouette's body edge keeps ≥150px of air from
+    // the serif's widest line, so no camera state walks the figure through
+    // the statement (the drift moves figure and text together; the air is
+    // camera-invariant).
+    let inkHalf = 0;
+    lines.forEach((ln, i) => {
+      setFont(ctx, i === 0 ? 118 : 64, i === 0 ? 800 : 600, FONT_DISPLAY);
+      inkHalf = Math.max(inkHalf, ctx.measureText(ln).width / 2);
+    });
+    const inkR = W / 2 + inkHalf, inkL = W / 2 - inkHalf;
     // U12 (Market-Standard Visual Audit — FIGURE PLACEMENT PASS): the left
     // seat at W*0.115 clipped the figure at the frame edge on the odd-
     // chapter slams (c4-big's "WHICH CONSTRAINTS EXIST" rendered him
@@ -1293,7 +1338,9 @@ export function bigLine(g: SceneCtx): void {
     // UPGRADE P1c: the left seat gains another 0.02W of edge margin — with
     // the P1 mirror the gestures swing INWARD, so the seat can sit deeper
     // in the safe zone without costing composition.
-    const cxEdge = side === 1 ? W * 0.885 : W * 0.175;
+    const cxEdge = side === 1
+      ? Math.min(W - 210, Math.max(W * 0.885, inkR + 150))
+      : Math.max(W * 0.115, Math.min(W * 0.175, inkL - 150));
     presenterCameo(g, cxEdge, SUITE_STAGE, FIGURE_SCALE.cameo, null, { present: true });
     declareHostContact('bigline-0', 'bigline-1');
   }

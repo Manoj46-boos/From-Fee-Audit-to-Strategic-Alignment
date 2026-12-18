@@ -1601,7 +1601,13 @@ function scarfTail(
    *  the tail down the back (occluded by the suited torso capsule); the
    *  shoulder-line register pulls the chain BACKWARD so the flick escapes
    *  the silhouette (the audit's own law). */
-  grav: { x: number; y: number } = { x: -0.0002, y: 0.0011 }
+  grav: { x: number; y: number } = { x: -0.0002, y: 0.0011 },
+  /** RG-1 (Premium Visual Review 2026-12 — THE SCARF THAT WALKS): the
+   *  stride-locked wind impulse — each foot plant kicks the anchor and the
+   *  verlet integrates it into a visible sway-and-settle. The review's
+   *  walk close-up measured the tail as a straight rod at ≈35° with no
+   *  visible curve or wave; the impulse gives the walk a cloth read. */
+  wind: { x: number; y: number } = { x: 0, y: 0 }
 ): void {
   // P1 scarf v3 (100-judge dossier): the old 42/33/21-unit chest-length
   // ribbon hung DOWN the front of the gold torso and merged with it — the
@@ -1614,8 +1620,8 @@ function scarfTail(
   // back-down, 21/21-unit bones, cloth gravity, damping 0.86) — the tail
   // flicks, overshoots and settles instead of tracking the sine rigidly.
   const anchor = (ti: number): { x: number; y: number } => ({
-    x: x0 + Math.sin(ti / 700 + seed) * 7 * walkMul,
-    y: y0 + Math.sin(ti / 240 + seed * 2) * 3 * talkMul + (walkMul > 1 ? Math.sin(ti / 140) * 2.5 : 0),
+    x: x0 + Math.sin(ti / 700 + seed) * 7 * walkMul + wind.x,
+    y: y0 + Math.sin(ti / 240 + seed * 2) * 3 * talkMul + (walkMul > 1 ? Math.sin(ti / 140) * 2.5 : 0) + wind.y,
   });
   // FP0 (Verdict P0 — SIGNATURE SILHOUETTE): the tail lengthens 1.5x
   // (bones 21 -> 31.5) so the gold flick escapes visibly BEYOND the
@@ -2201,35 +2207,52 @@ export function drawStickmanV2(
   // all derive from this figure's own seed (lifeClocks above) — the cast
   // stops sharing one metronome.
   const LIFE = lifeClocks(seed);
-  // v6 idle life: a breath sway (±0.23°) around the ground contact —
-  // the freeze between sentences read as a mannequin without it.
-  ctx.rotate(Math.sin(t / LIFE.breathMs + seed * 1.7) * 0.004);
-  // v10 (panel CHAR-2): WEIGHT SHIFT — a slow 4.6s hip settle.
-  // A7 FIX (100-JUDGE PANEL REPORT §2.1 — THE WEIGHT STORY): the previous
-  // idle was a sine stack — correct in kind, sub-perceptual in sum (≤3px of
-  // visible travel at side rigs): mid-sentence holds read as a figure
-  // PARKED ON A MARK. The idle is now a TWO-STATE system, as the report
-  // prescribes: each 7.2s cycle DWELLS ~60% of its time on a full visible
-  // contrapposto (the weight ON one leg — hip shifted 20 local units, the
-  // shoulder counter riding the same state), then releases through a 700ms
-  // easeInOutSine settle to neutral for ~40%, and the stance leg ALTERNATES
-  // every cycle. Every 3rd cycle runs at the quieter 0.8 register (the
-  // breath-hold contrast survives). A hold now ACTS: weight visibly onto
-  // one leg, a settle, neutral, the other leg. Pure function of t.
-  const idleClock = t / LIFE.weightMs + seed * 0.61;
-  const idlePhase = idleClock % 1;
-  const idleIdx = Math.floor(idleClock);
-  const stanceDir = idleIdx % 2 === 0 ? 1 : -1;   // the weight alternates legs
-  let idleK: number;                              // 0 = neutral, 1 = full contrapposto
-  if (idlePhase < 0.58) idleK = 1;
-  else if (idlePhase < 0.65) idleK = 1 - easeInOutSine((idlePhase - 0.58) / 0.07);
-  else if (idlePhase < 0.95) idleK = 0;
-  else idleK = easeInOutSine((idlePhase - 0.95) / 0.05);
-  const holdK = idleIdx % 3 === 2 ? 0.8 : 1;      // every 3rd cycle runs quieter
-  const weight = stanceDir * AMP.weightShift * idleK * holdK;
-  const counter = stanceDir * idleK * holdK;
-  ctx.translate(weight, 0);
-  ctx.rotate(Math.sin(t / 6200 + seed * 0.9) * 0.003);
+  // UPG-1 (Premium Visual Review 2026-12 — THE STANCE CHANNEL; fixes
+  // AD-1 / CM-1 / RG-2): the previous two-state idle DWELT ~58% of every
+  // 6.2–8.8 s cycle at a full contrapposto — a static hold, which the
+  // review's 3.4 s strip measured as pixel-identical legs/hips/feet (the
+  // "holding pattern", the film's largest animation gap). The stand
+  // register now runs the review's CONTINUOUS stance channel: a 3.4 s
+  // weight shift (hips drift 4.2 rig-units × (scale/2.6) screen-space to
+  // the support leg), a 1.3° torso counter-tilt and a 1.9 s 0.4 %
+  // breathing cycle — all pure functions of film time (scrub-safe), all
+  // still phase-offset per character (C10's per-figure clocks survive).
+  // In-tree integration: the shift moves the HIP JOINTS and the legs
+  // re-solve with a 2-bone IK to the unmoved foot targets — feet pinned
+  // (the report's "move the transform inside the rig's hip joint with feet
+  // pinned (IK)"), which also gives the walk-stop settle CM-4 asks for.
+  // Walk and seated figures keep the legacy idle exactly.
+  const Tsec = t / 1000;
+  const standingIdle = r.walkPhase === undefined && (pose0.rootY ?? 0) < 30;
+  if (standingIdle) {
+    const breathe = 1 + 0.004 * Math.sin((Tsec / 1.9) * Math.PI * 2 + seed * 0.53);
+    ctx.scale(breathe, breathe);              // about the ground contact
+  } else {
+    // v6 idle life: a breath sway (±0.23°) around the ground contact —
+    // the freeze between sentences read as a mannequin without it.
+    ctx.rotate(Math.sin(t / LIFE.breathMs + seed * 1.7) * 0.004);
+  }
+  let stanceShift = 0;                        // −1..1, the continuous weight phase
+  let counter = 0;
+  if (standingIdle) {
+    stanceShift = Math.sin((Tsec / 3.4) * Math.PI * 2 + seed * 0.61);
+    counter = stanceShift;
+  } else {
+    // v10 (panel CHAR-2): the legacy WEIGHT SHIFT — walk/seated figures only.
+    const idleClock = t / LIFE.weightMs + seed * 0.61;
+    const idlePhase = idleClock % 1;
+    const idleIdx = Math.floor(idleClock);
+    const stanceDir = idleIdx % 2 === 0 ? 1 : -1;   // the weight alternates legs
+    let idleK: number;                              // 0 = neutral, 1 = full contrapposto
+    if (idlePhase < 0.58) idleK = 1;
+    else if (idlePhase < 0.65) idleK = 1 - easeInOutSine((idlePhase - 0.58) / 0.07);
+    else if (idlePhase < 0.95) idleK = 0;
+    else idleK = easeInOutSine((idlePhase - 0.95) / 0.05);
+    const holdK = idleIdx % 3 === 2 ? 0.8 : 1;      // every 3rd cycle runs quieter
+    counter = stanceDir * idleK * holdK;
+    ctx.translate(stanceDir * AMP.weightShift * idleK * holdK, 0);
+    ctx.rotate(Math.sin(t / 6200 + seed * 0.9) * 0.003);
+  }
   // the pose-level contrapposto offsets (applied on a COPY — callers'
   // pose objects are never mutated)
   // PANEL ACCEPTANCE (audit FIX 5 — THE RE-GRIP): a slow 3.1s finger flex
@@ -2245,7 +2268,8 @@ export function drawStickmanV2(
     // gesture's smear (the strike's follow-through the report names). The
     // body answers the accent instead of returning to the same pose two
     // seconds running. Pure function of the rig's own smear term.
-    lean: (pose0.lean ?? 0) - (r.smear ?? 0) * 1.5,
+    lean: (pose0.lean ?? 0) - (r.smear ?? 0) * 1.5
+      - (standingIdle ? stanceShift * 1.3 : 0),   // UPG-1: the torso counter-tilts 1.3° against the hip drift
   };
   // BLUEPRINT Phase 2: the two rotation terms the rig never had —
   // PELVIS TILT (the hip line tilts; the torso grows from the tilted
@@ -2275,8 +2299,41 @@ export function drawStickmanV2(
   // hip drops; the torso grows from the tilted hip line (its lean picks
   // up half the tilt) so the upper body answers the hips.
   const hipRise = Math.sin(hipT) * 6.5;
-  const hipLX = -6 * Math.cos(hipT), hipRX = 6 * Math.cos(hipT);
+  // UPG-1: the stance drift moves the hips 4.2 rig-units × (scale/2.6)
+  // screen-space (the report's law) — in LOCAL units: 4.2/2.6 (the final
+  // ctx.scale(scale) makes screen = local × scale).
+  const stanceDx = standingIdle ? stanceShift * (4.2 / 2.6) : 0;
+  // the foot TARGETS are fixed first (FK from the unshifted hips — the
+  // pinned feet the report's IK asks for), then the hips shift and the
+  // legs re-solve onto them. The local solve allows FULL extension
+  // (max = U+L, no −2 clamp): standing legs are straight, and a clamped
+  // solve would lift the planted foot off the floor line.
+  const legTarget = (hx: number, hy: number, aU: number, aL: number, lift: number) => ({
+    ex: hx + Math.sin(aU * D2R) * U_LEG + Math.sin(aL * D2R) * L_LEG,
+    ey: hy + Math.cos(aU * D2R) * U_LEG + Math.cos(aL * D2R) * L_LEG - lift,
+  });
+  const farFootT = legTarget(-6 * Math.cos(hipT), pelvisY + hipRise, pose.lLU, pose.lLL, pose.lLift ?? 0);
+  const nearFootT = legTarget(6 * Math.cos(hipT), pelvisY - hipRise, pose.rLU, pose.rLL, pose.rLift ?? 0);
+  const hipLX = -6 * Math.cos(hipT) + stanceDx, hipRX = 6 * Math.cos(hipT) + stanceDx;
   const hipLY = pelvisY + hipRise, hipRY = pelvisY - hipRise;
+  if (standingIdle) {
+    const legIk = (sx: number, sy: number, tx: number, ty: number): { aU: number; aL: number } => {
+      const dx = tx - sx, dy = ty - sy;
+      const d = Math.max(12, Math.min(U_LEG + L_LEG, Math.hypot(dx, dy)));
+      const base = Math.atan2(dx, dy);
+      const cosA = Math.max(-1, Math.min(1, (U_LEG * U_LEG + d * d - L_LEG * L_LEG) / (2 * U_LEG * d)));
+      const A = Math.acos(cosA);
+      const aU = base + A;                    // knee seats forward (+x, facing side)
+      const ex = sx + Math.sin(aU) * U_LEG;
+      const ey = sy + Math.cos(aU) * U_LEG;
+      const aL = Math.atan2(tx - ex, ty - ey);
+      return { aU: (aU * 180) / Math.PI, aL: (aL * 180) / Math.PI };
+    };
+    const farSolve = legIk(hipLX, hipLY, farFootT.ex, farFootT.ey);
+    const nearSolve = legIk(hipRX, hipRY, nearFootT.ex, nearFootT.ey);
+    pose.lLU = farSolve.aU; pose.lLL = farSolve.aL;
+    pose.rLU = nearSolve.aU; pose.rLL = nearSolve.aL;
+  }
   const leanR2 = pose.lean * D2R + hipT * 0.5;
   const leanR = leanR2;
   const neckX = Math.sin(leanR2) * TORSO;
@@ -2675,10 +2732,15 @@ export function drawStickmanV2(
     const raisedSide = Math.abs(rAUv) > 60 ? (Math.sign(Math.sin(rAUv * D2R)) || 1) : 0;
     const backX = raisedSide !== 0 ? -raisedSide : ((r.look ?? 0) < 0 ? 1 : -1);
     const swing = armUp ? 0.35 : 1;
+    // RG-1: the stride-locked wind — each plant kicks the anchor back and
+    // up; the chain's own damping turns the kick into sway-and-settle.
+    const wp01 = r.walkPhase !== undefined ? (((r.walkPhase % 1) + 1) % 1) : 0;
+    const kick = Math.pow(Math.max(0, Math.sin(wp01 * Math.PI * 2)), 3);
     scarfTail(ctx, neckX + backX * 20, neckY + 8, 0, '#DCC084', '#8F7440',
       t, seed, (r.walkPhase !== undefined ? 1.6 : 1) * swing,
       (1 + talkEnv1 * 1.2 + (r.smear ?? 0) * 2.5) * swing,
-      { x: backX * 0.00055, y: 0.00035 });
+      { x: backX * 0.00055, y: 0.00035 },
+      { x: -kick * 6 * backX, y: -kick * 3.5 });
   }
   {
     const tx0 = 0, ty0 = pelvisY + 4, tx1 = neckX, ty1 = neckY;
@@ -2871,9 +2933,68 @@ export function drawStickmanV2(
       ctx.stroke();
       ctx.restore();
     }
-    // shoulder caps — small rounded delts at the shoulder line (suit navy:
-    // the deltoid sits on the jacket's shoulder; the worker's stay on his
-    // gray-ink torso)
+    // UPG-2 (Premium Visual Review 2026-12 — THE BANKER'S COSTUME, flaw
+    // CD-1): the adversarial 'prof' body was an unpainted duplicate of the
+    // hero — "rendered head-to-toe in flat cream, like an unprimed
+    // mannequin". The costume gives the variant its own identity at zero
+    // new-rig cost, drawn keyed to the variant INSIDE the rig (the report's
+    // in-tree integration) so it survives any rig scale or camera push:
+    //   1) the charcoal pinstripe vest over the torso mass (clipped to the
+    //      capsule, five champagne pinstripes, tapered to the hip);
+    //   2) the garnet tie — the hero's tie colour INVERTED (the one gold
+    //      at the Counsellor's throat becomes the banker's garnet);
+    //   3) the flat cap over the hair crest (drawn in the head block
+    //      below, charcoal — one step bluer than the worker's ink cap).
+    if (prof) {
+      ctx.save();
+      torsoPath();
+      ctx.clip();
+      const wAt = (h: number): number =>
+        h <= 0.45 ? wH + (wW - wH) * (h / 0.45)
+        : h <= 0.75 ? wW + (wC - wW) * ((h - 0.45) / 0.3)
+        : wC + (wS - wC) * ((h - 0.75) / 0.25);
+      const vg = ctx.createLinearGradient(0, ty0 + tdy * 0.28, 0, ty0 + tdy);
+      vg.addColorStop(0, '#333C48');
+      vg.addColorStop(1, '#242C37');
+      ctx.fillStyle = vg;
+      ctx.beginPath();
+      ctx.moveTo(rX(0.28, wAt(0.28) * 0.98), rY(0.28, wAt(0.28) * 0.98));
+      ctx.lineTo(rX(1.02, wAt(0.98) * 0.92), rY(1.02, wAt(0.98) * 0.92));
+      ctx.lineTo(lX(1.02, wAt(0.98) * 0.92), lY(1.02, wAt(0.98) * 0.92));
+      ctx.lineTo(lX(0.28, wAt(0.28) * 0.98), lY(0.28, wAt(0.28) * 0.98));
+      ctx.closePath();
+      ctx.fill();
+      // the five champagne pinstripes — vertical in torso space, tapered
+      // with the vest's own silhouette
+      ctx.strokeStyle = rgba('#E4C78C', 0.40);
+      ctx.lineWidth = Math.max(1.2, 1.6 / scale);
+      for (const f of [-0.62, -0.31, 0, 0.31, 0.62]) {
+        ctx.beginPath();
+        ctx.moveTo(tx0 + tdx * 0.30 + tnx * wAt(0.30) * f, ty0 + tdy * 0.30 + tny * wAt(0.30) * f);
+        ctx.lineTo(tx0 + tdx * 1.0 + tnx * wAt(1.0) * f * 0.9, ty0 + tdy * 1.0 + tny * wAt(1.0) * f * 0.9);
+        ctx.stroke();
+      }
+      // the garnet tie — flat knot band + tapered ribbon (the hero tie's
+      // geometry, the adversarial colour)
+      const knotW2 = wS * 0.10, knotH2 = wS * 0.07;
+      ctx.fillStyle = '#7E3038';
+      ctx.beginPath();
+      ctx.moveTo(rX(0.985, knotW2 * 0.5), rY(0.985, knotW2 * 0.5));
+      ctx.lineTo(rX(0.985 - knotH2 / 84, knotW2 * 0.55), rY(0.985 - knotH2 / 84, knotW2 * 0.55));
+      ctx.lineTo(lX(0.985 - knotH2 / 84, knotW2 * 0.55), lY(0.985 - knotH2 / 84, knotW2 * 0.55));
+      ctx.lineTo(lX(0.985, knotW2 * 0.5), lY(0.985, knotW2 * 0.5));
+      ctx.closePath();
+      ctx.fill();
+      const tieW2 = wS * 0.075;
+      ctx.beginPath();
+      ctx.moveTo(rX(0.93, knotW2 * 0.42), rY(0.93, knotW2 * 0.42));
+      ctx.lineTo(lX(0.93, knotW2 * 0.42), lY(0.93, knotW2 * 0.42));
+      ctx.lineTo(lX(0.66, tieW2 * 0.5), lY(0.66, tieW2 * 0.5));
+      ctx.lineTo(rX(0.66, tieW2 * 0.5), rY(0.66, tieW2 * 0.5));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.fillStyle = prof || worker ? torsoMass : OUTFIT.tee;
     ctx.beginPath();
     ctx.arc(rX(0.92, wS * 0.6), rY(0.92, wS * 0.6), wS * 0.45, 0, Math.PI * 2);
@@ -4082,6 +4203,41 @@ export function drawStickmanV2(
     ctx.translate(brimDir * 6, -23);
     ctx.rotate(brimDir * -0.08);
     roundRect(ctx, brimDir > 0 ? 0 : -26, -5, 26, 10, 4);
+    ctx.fill();
+    ctx.restore();
+  }
+  // UPG-2: the banker's own flat cap — the report's "flat cap over the
+  // hair crest (crown ellipse + brim + peak)". Charcoal (one step bluer
+  // than the worker's ink cap) so the two cast caps never read as the
+  // same prop; the small peak under the brim tip is the banker's tell.
+  if (prof) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 35, 42, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = '#2B333E';
+    ctx.beginPath();
+    ctx.ellipse(0, -27, 35, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rgba('#F7EFD8', 0.9);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -27, 35, 24, 0, Math.PI * 0.10, Math.PI * 0.90);
+    ctx.stroke();
+    ctx.restore();
+    const brimDir2 = (r.look ?? 0) >= 0 ? 1 : -1;
+    ctx.fillStyle = '#2B333E';
+    ctx.save();
+    ctx.translate(brimDir2 * 6, -23);
+    ctx.rotate(brimDir2 * -0.08);
+    roundRect(ctx, brimDir2 > 0 ? 0 : -26, -5, 26, 10, 4);
+    ctx.fill();
+    // the peak — the small visor wedge under the brim's leading edge
+    ctx.beginPath();
+    ctx.moveTo(brimDir2 > 0 ? 18 : -18, 3);
+    ctx.lineTo(brimDir2 > 0 ? 27 : -27, 8);
+    ctx.lineTo(brimDir2 > 0 ? 18 : -18, 7);
+    ctx.closePath();
     ctx.fill();
     ctx.restore();
   }

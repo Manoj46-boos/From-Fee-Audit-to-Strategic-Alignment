@@ -10,7 +10,7 @@ import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapte
 import { drawScreenSource } from './charts';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
-import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
+import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark, drawTestMapCallback } from './textfx';
 import { Timeline, beatAt } from './timeline';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
 // R-7 (market-standard visual audit — UPGRADE C): the fourth chapter tone.
@@ -1218,6 +1218,13 @@ export function drawFrame(
       // template video has. Cheap (one clipped drawK), deterministic.
       kWipe(ctx, W, H, cct);
       drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
+      // SB-1 (Premium Visual Review 2026-12 — THE MAP RETURNS): each TEST
+      // chapter card (cc.chapter 1-5 = tests 1-5) re-shows the five-test
+      // map abbreviated — the card's own test lit and named — for the
+      // card's ≈1.3s ceremony. The decision card (chapter 6) carries no map.
+      if (cc.chapter >= 1 && cc.chapter <= 5) {
+        drawTestMapCallback(ctx, W, H, cct, cc.endMs - cc.startMs, cc.chapter);
+      }
     }
   }
 

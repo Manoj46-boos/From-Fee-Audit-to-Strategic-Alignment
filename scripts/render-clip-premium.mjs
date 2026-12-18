@@ -476,6 +476,27 @@ console.log(`\nvideo ✓ (${drawn} frames in ${((Date.now() - t0) / 1000 / 60).t
   }
 }
 
+// ── UPG-5 (Premium Visual Review 2026-12 — THE PACING GATE AS A HARD
+// RENDER GATE): the pixel-measured pacing audit rides every full production
+// render, exactly like the novelty gate — a beat below the motion floor
+// (SOFT < 2.5 mean delta, DEAD < 1.2) fails the upload path (exit 9). The
+// audit builds the production timeline (real TTS durations) itself and
+// measures through the premium-pass pixel path.
+{
+  const coveredAll = fromMs === 0 && endFrame >= tl.totalFrames - 2;
+  if (coveredAll) {
+    console.log('pacing gate: auditing the rendered timeline (beat motion floor)…');
+    try {
+      execSync('node tools/pacing-audit.mjs .render-assets/pacing-report.csv',
+        { stdio: 'inherit', cwd: REPO });
+      console.log('pacing gate: clean');
+    } catch {
+      console.error('[pacing] a beat fell below the motion floor - the upload path fails (exit 9)');
+      process.exitCode = 9;
+    }
+  }
+}
+
 // ── R-10 (market-standard visual audit): THE GATE THAT CATCHES SILENT SCENES ─
 // director.ts counts every scene drawer that threw and fell back to a bare
 // background (PANEL-9 R5), but nothing FAILED the render on it — a whole
@@ -489,6 +510,23 @@ console.log(`\nvideo ✓ (${drawn} frames in ${((Date.now() - t0) / 1000 / 60).t
     for (const e of errs) console.error(`  - ${e.scene}: ${String(e.message).slice(0, 160)}`);
     process.exitCode = 5;                        // the silent-scene gate
   }
+}
+
+// ── QC-1 (Premium Visual Review 2026-12 — A FAILED RENDER NEVER MUXES):
+// the guard verdict sets exit 2 AFTER the ffmpeg loop and the mux still ran
+// — a flagged render encoded, muxed and saved as film.mp4 ("gates that warn
+// are gates that get ignored at midnight"). Any gate failure now aborts
+// BEFORE the mux: no film file is written from a failed render.
+// --gate-drill: the fire drill — forces the guard-failure branch so the
+// abort-before-mux path is verifiable without waiting for a real violation.
+if (args.includes('--gate-drill')) {
+  console.error('[guard] drill: 1 hard violation injected (fire drill)');
+  process.exitCode = 2;
+}
+if (process.exitCode !== undefined && process.exitCode !== 0) {
+  console.error(`[mux] a gate failed (exit ${process.exitCode}) - the render aborts before mux; no film file is written`);
+  try { fs.unlinkSync(vOut); } catch { /* the video-only intermediate may not exist */ }
+  process.exit(process.exitCode);
 }
 
 // ── mux (audio sliced from the cached full mix) ──

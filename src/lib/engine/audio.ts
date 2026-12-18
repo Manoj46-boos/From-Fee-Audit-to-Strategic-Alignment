@@ -659,9 +659,14 @@ export function masterGlue(L: Float32Array, R: Float32Array): void {
     if (ratio < env) env = ratio + (env - ratio) * 0.55;      // release
     else env = ratio + (env - ratio) * 0.85;                   // attack
     const g = env * 1.35; // makeup gain
+    // SD-3 (Premium Visual Review 2026-12 — THE SAFE PREMIUM MASTER): the
+    // tanh soft-limit rode the −0.7 dBTP ceiling (the review measured true
+    // peak −0.1 dBTP — zero headroom, codec-clipping risk on some device
+    // chains). The limiter ceiling moves to the report's −1.0 dBTP.
+    const CEIL = 0.891; // −1.0 dBTP
     for (let j = i; j < end; j++) {
-      L[j] = Math.tanh(L[j] * g) * 0.92;
-      R[j] = Math.tanh(R[j] * g) * 0.92;
+      L[j] = Math.tanh(L[j] * g) * CEIL;
+      R[j] = Math.tanh(R[j] * g) * CEIL;
     }
   }
 }
@@ -792,6 +797,113 @@ export function normalizeLufs(
 }
 
 // ── The mixer ────────────────────────────────────────────────────────────────
+// ── UPG-3 (Premium Visual Review 2026-12): THE SOUND-EFFECTS CUE LAYER ──────
+// Six premium UI sounds synthesized with pure math (no assets, no licensing
+// risk — the same formulas tools/sfx-kit.mjs renders as the preview wavs +
+// cue-map.json), cued to the scene events the film already has, mixed under
+// the voice with the report's duck floor (−6 dB while VO is active — the
+// same convention the bed mix runs). Deterministic: the noise voices draw
+// from seeded xorshift streams (the mix is reproducible sample-for-sample).
+type SfxName = 'penTick' | 'doorThunk' | 'paperSlide' | 'shimmer' | 'shutterWhoosh' | 'receiptPop';
+
+function sfxRng(seed: number): () => number {
+  let s = seed | 0;
+  return () => {
+    s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+    return ((s >>> 0) / 4294967296) * 2 - 1;
+  };
+}
+
+function synthSfx(name: SfxName, gain: number): Float32Array {
+  const SR = 44100;
+  const env = (t: number, a: number, d: number) => Math.min(1, t / a) * Math.exp(-Math.max(0, t - a) / d);
+  let out: number[];
+  if (name === 'penTick') {
+    const rng = sfxRng(7717);
+    out = Array.from({ length: Math.round(0.09 * SR) }, (_, i) => {
+      const t = i / SR;
+      const f = 2200 - 1400 * t / 0.09;
+      return 0.5 * env(t, 0.002, 0.028) * (Math.sin(2 * Math.PI * f * t) * 0.6 + rng() * 0.12 * Math.exp(-t / 0.012));
+    });
+  } else if (name === 'doorThunk') {
+    out = Array.from({ length: Math.round(0.22 * SR) }, (_, i) => {
+      const t = i / SR;
+      return 0.6 * env(t, 0.004, 0.09) * (Math.sin(2 * Math.PI * 88 * t) * 0.7 + Math.sin(2 * Math.PI * 176 * t * (1 - 0.3 * t)) * 0.3);
+    });
+  } else if (name === 'paperSlide') {
+    const rng = sfxRng(3391);
+    let lp = 0;
+    out = Array.from({ length: Math.round(0.34 * SR) }, (_, i) => {
+      const t = i / SR;
+      return 0.42 * env(t, 0.05, 0.16) * (lp = lp + 0.18 * (rng() - lp));
+    });
+  } else if (name === 'shimmer') {
+    out = Array.from({ length: Math.round(0.9 * SR) }, (_, i) => {
+      const t = i / SR;
+      const partials = [1567, 2093, 2637, 3136];
+      return 0.32 * env(t, 0.01, 0.34) * partials.reduce((a, f, k) => a + Math.sin(2 * Math.PI * f * t) * (0.5 / (k + 1)), 0);
+    });
+  } else if (name === 'shutterWhoosh') {
+    const rng = sfxRng(823);
+    let bp = 0, bp2 = 0;
+    out = Array.from({ length: Math.round(0.5 * SR) }, (_, i) => {
+      const t = i / SR;
+      const f = 300 + 2200 * Math.sin(Math.PI * Math.min(1, t / 0.5));
+      const k = 0.08 + 0.35 * (f / 2500);
+      bp2 += k * (bp - bp2) + k * (rng() - bp); bp = bp + k * (rng() - bp);
+      return 0.5 * env(t, 0.08, 0.22) * bp2 * 2.4;
+    });
+  } else {
+    out = Array.from({ length: Math.round(0.16 * SR) }, (_, i) => {
+      const t = i / SR;
+      const f = t < 0.06 ? 660 : 880;
+      return 0.4 * env(t, 0.003, 0.05) * Math.sin(2 * Math.PI * f * t);
+    });
+  }
+  const arr = new Float32Array(out.length);
+  for (let i = 0; i < out.length; i++) arr[i] = Math.max(-1, Math.min(1, out[i])) * gain;
+  return arr;
+}
+
+/** UPG-3: one cue into the mix — the synth buffer resampled 44.1k→48k
+ *  (linear), ducked −6 dB while the voice is active (duckUnderVoice). */
+function addSfxCue(
+  L: Float32Array, R: Float32Array,
+  startSec: number, name: SfxName, gain: number, voiceActive: boolean
+): void {
+  const s = synthSfx(name, gain);
+  const n0 = Math.round(startSec * SR_OUT);
+  const ratio = 44100 / SR_OUT;
+  const g = voiceActive ? 0.5 : 1.0; // duckUnderVoice — the report's −6 dB floor
+  for (let i = 0; n0 + i < L.length && i * ratio < s.length; i++) {
+    const p = i * ratio;
+    const i0 = p | 0;
+    const fr = p - i0;
+    const v = (s[i0] + ((s[i0 + 1] ?? s[i0]) - s[i0]) * fr) * g;
+    L[n0 + i] += v * 0.9;
+    R[n0 + i] += v;
+  }
+}
+
+/** UPG-3's duck helper, exported for the evidence harness: −6 dB under VO. */
+export function duckUnderVoice(samples: Float32Array, rate: number, voiceActive: boolean): Float32Array {
+  void rate;
+  const g = voiceActive ? 0.5 : 1.0;
+  return samples.map((v) => v * g);
+}
+
+// the cue map — tools/sfx-kit.mjs writes the same table as cue-map.json
+const SFX_CUES: Array<{ scene: string; event: string; sfx: SfxName; gain: number }> = [
+  { scene: 'checklistPlate', event: 'row-appear',  sfx: 'penTick',        gain: 0.5 },
+  { scene: 'costStack',      event: 'row-appear',  sfx: 'penTick',        gain: 0.5 },
+  { scene: 'fourDoors',      event: 'door-focus',  sfx: 'doorThunk',      gain: 0.6 },
+  { scene: 'renewalBrief',   event: 'card-appear', sfx: 'paperSlide',     gain: 0.55 },
+  { scene: 'statPlate',      event: 'land',        sfx: 'shimmer',        gain: 0.6 },
+  { scene: 'chapterCard',    event: 'ceremony',    sfx: 'shutterWhoosh',  gain: 0.45 },
+  { scene: 'trendBars',      event: 'chip-land',   sfx: 'receiptPop',     gain: 0.5 },
+  { scene: 'bigLine',        event: 'statement',   sfx: 'shimmer',        gain: 0.35 },
+];
+
 export interface MixInput {
   timeline: Timeline;
   voBuffers: Map<string, AudioBuffer>;
@@ -968,6 +1080,16 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
   //       power fade-in: a DJ blend on the downbeat, not a cut.
   const XF = 0.45;
   const xfFrames = Math.round(XF * SR_OUT);
+  // SD-2 (Premium Visual Review 2026-12 — THE SEAM HIDES): four-bar loops
+  // repeated audibly over long holds — the variant rotation was a HARD swap
+  // at the loop boundary (the D-12 crossfade covered chapter cuts, not loop
+  // seams), and on a 21s hold the ear caught the restart. The report's own
+  // mechanism: crossfade two variants of the same mood — over the final
+  // 1.8s of each loop the outgoing variant equal-powers out while the NEXT
+  // variant equal-powers in, so the seam becomes a blend on the downbeat,
+  // never a restart.
+  const SEAM_XF = 1.8;
+  const seamXfFrames = Math.round(SEAM_XF * SR_OUT);
   for (let si = 0; si < sections.length; si++) {
     const sect = sections[si];
     const s0 = Math.max(0, Math.round(sect.start * SR_OUT));
@@ -979,7 +1101,9 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
     const xfInEnd = s0 + (hasPrev ? xfFrames : 0); // no fade-in on the opener
     let pos48 = 0;
     let variant = 0;
+    const nVariantsSect = Math.max(2, [...loops.keys()].filter((k) => k.startsWith(`${sect.mood}:`)).length);
     let loop = loops.get(`${sect.mood}:${variant}`)!;
+    let nextLoop = loops.get(`${sect.mood}:${(variant + 1) % nVariantsSect}`)!;
     for (let i = s0; i < drawEnd; i += CHUNK) {
       const end = Math.min(drawEnd, i + CHUNK);
       for (let j = i; j < end; j++) {
@@ -1004,18 +1128,30 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
         let xf = 1;
         if (j < xfInEnd) xf *= Math.sqrt(Math.max(0, (j - s0) / xfFrames));
         else if (j >= s1 && hasNext) xf *= Math.sqrt(Math.max(0, 1 - (j - s1) / xfFrames));
+        // SD-2: the loop-seam blend — during the loop's final 1.8s the next
+        // variant fades in equal-power and takes over at the downbeat.
+        let bl = 0;
+        if (pos48 >= loopLen48 - seamXfFrames) {
+          bl = Math.min(1, (pos48 - (loopLen48 - seamXfFrames)) / seamXfFrames);
+        }
+        let lS = loop.L[sIdx] + (loop.L[idx2] - loop.L[sIdx]) * frac;
+        let rS = loop.R[sIdx] + (loop.R[idx2] - loop.R[sIdx]) * frac;
+        if (bl > 0) {
+          lS = lS * Math.sqrt(1 - bl) + (nextLoop.L[sIdx] + (nextLoop.L[idx2] - nextLoop.L[sIdx]) * frac) * Math.sqrt(bl);
+          rS = rS * Math.sqrt(1 - bl) + (nextLoop.R[sIdx] + (nextLoop.R[idx2] - nextLoop.R[sIdx]) * frac) * Math.sqrt(bl);
+        }
         const g = duck * tail * xf;
-        L[j] += (loop.L[sIdx] + (loop.L[idx2] - loop.L[sIdx]) * frac) * g;
-        R[j] += (loop.R[sIdx] + (loop.R[idx2] - loop.R[sIdx]) * frac) * g;
+        L[j] += lS * g;
+        R[j] += rS * g;
         pos48 += 1;
         if (pos48 >= loopLen48) {
           pos48 -= loopLen48;
           // PANEL-9 R4: rotate through however many variants exist (2–4);
           // never index past the last rendered variant (fresh clones before
           // the bed re-render still ship 2).
-          const nVariants = [...loops.keys()].filter((k) => k.startsWith(`${sect.mood}:`)).length;
-          variant = (variant + 1) % Math.max(2, nVariants);
-          loop = loops.get(`${sect.mood}:${variant}`)!;
+          variant = (variant + 1) % nVariantsSect;
+          loop = nextLoop;
+          nextLoop = loops.get(`${sect.mood}:${(variant + 1) % nVariantsSect}`)!;
         }
       }
       onProgress?.(0.35 + 0.45 * (end / totalFrames), 'laying the score under the voice');
@@ -1027,7 +1163,11 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
   onProgress?.(0.85, 'the chapter chimes');
   for (const cc of tl.chapterCards) {
     const start = cc.startMs / 1000;
-    addRiser(L, R, start, 0.9, bgmVolume * 0.5 + 0.5);
+    // UPG-3: the chapter ceremony's sound is the gilded shutterWhoosh (the
+    // report's cue table); the riser that used to open the card retires —
+    // one sound per event, the cue table governs. The K motif keeps its
+    // +0.55s landing.
+    addSfxCue(L, R, start, 'shutterWhoosh', 0.45, false);
     addKMotif(L, R, start + 0.55, Math.max(0.4, bgmVolume));
   }
 
@@ -1074,14 +1214,12 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
   // when the ledger builds, walk plants through the entrances. The whooshes
   // above carry the cuts; these carry the ANIMATIONS inside them.
   {
-    // the seal stamps — the cold open's ledger landing (3.4s in) and the
-    // statPlate numbers landing (~1.2s in)
+    // the seal stamps — the cold open's ledger landing (3.4s in). The
+    // statPlate slam's sound is the UPG-3 shimmer at +1.2s (the cue
+    // table's 'land' row) — the old strike retires there.
     for (const b of tl.beats) {
       if (b.beat.scene.type === 'invoiceHook') {
         addKStrike(L, R, (b.startMs + 3400) / 1000, Math.max(0.4, bgmVolume));
-      }
-      if (b.beat.scene.type === 'statPlate') {
-        addKStrike(L, R, (b.startMs + 1200) / 1000, Math.max(0.4, bgmVolume) * 0.8);
       }
     }
     // coin lands — the moneyFlow chain's coins arrive with each node
@@ -1129,19 +1267,17 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
   {
     // U8 — the scene→cue mapping table (voice: timing rule)
     const SCENE_CUES: Array<{ type: string; voice: 'penTick' | 'cardPop' | 'kStrike' | 'coin' | 'swell'; rule: 'sentences' | 'bars' | 'build'; vol?: number }> = [
-      // row landing = pen tick (per sentence, the hold-event scenes)
-      { type: 'costStack', voice: 'penTick', rule: 'sentences' },
-      { type: 'checklistPlate', voice: 'penTick', rule: 'sentences' },
+      // row landing = pen tick (per sentence, the hold-event scenes) —
+      // checklistPlate + costStack now ride the UPG-3 cue layer's penTick
+      // (audible register, ducked −6 dB) so their quiet 0.035-gain twins
+      // here retire for those two scenes.
       { type: 'waterfall', voice: 'penTick', rule: 'sentences' },
       { type: 'redFlags', voice: 'penTick', rule: 'sentences' },
-      { type: 'renewalBrief', voice: 'penTick', rule: 'sentences' },
       { type: 'caseFile', voice: 'penTick', rule: 'sentences', vol: 0.6 },
-      // bar arrival = paper pop at the bar's build time
+      // bar arrival = paper pop at the bar's build time — trendBars rides
+      // the UPG-3 receiptPop cue instead (the chip-land row).
       { type: 'gapBars', voice: 'cardPop', rule: 'bars', vol: 0.8 },
       { type: 'attributionBars', voice: 'cardPop', rule: 'bars', vol: 0.8 },
-      { type: 'trendBars', voice: 'cardPop', rule: 'bars', vol: 0.8 },
-      // door open = K strike (the door the sentence names)
-      { type: 'fourDoors', voice: 'kStrike', rule: 'sentences', vol: 0.9 },
       // chain pulse = tick shimmer (three quick ticks at the node steps)
       { type: 'moneyFlow', voice: 'coin', rule: 'sentences', vol: 0.5 },
     ];
@@ -1166,9 +1302,11 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
         }
       }
     }
-    // statement bloom = low swell (the statement plates' floor bloom)
+    // statement bloom = low swell (the closing plate's floor bloom).
+    // UPG-3: bigLine's statement sound is the cue table's shimmer — the
+    // swell stays on closingPlate only (one sound per event).
     for (const b of tl.beats) {
-      if (b.beat.scene.type === 'bigLine' || b.beat.scene.type === 'closingPlate') {
+      if (b.beat.scene.type === 'closingPlate') {
         addRiser(L, R, b.startMs / 1000, 1.2, bgmVolume * 0.35);
       }
     }
@@ -1180,6 +1318,50 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
       const k = b.beat.scene.sceneKey ?? '';
       if (k === 'hook-50k' || k === 'c7-doors' || b.beat.scene.type === 'closingPlate') {
         addKMotif(L, R, (b.startMs + 900) / 1000, Math.max(0.4, bgmVolume * 0.85));
+      }
+    }
+  }
+
+  // ── 4c3. UPG-3 (Premium Visual Review 2026-12 — THE SFX CUE LAYER RIDE,
+  // flaw SD-1): the six synthesized cues ride the scene events the film
+  // already has, mixed under the voice with the report's −6 dB duck floor.
+  // Event clocks: row/card/door cues at each sentence start (+120ms — the
+  // row lands as the sentence names it); the statPlate shimmer on the slam
+  // (+1.2s, where the old strike sat); the chapter shutterWhoosh on the
+  // card; trendBars' receipt pop on the build slots; bigLine's shimmer on
+  // the statement beat. Loaded at the same point the beds are summed.
+  {
+    const voiceActiveAt = (tSec: number): boolean => {
+      const tMs = tSec * 1000;
+      for (const iv of tl.voIntervals) {
+        if (tMs >= iv.start && tMs <= iv.end) return true;
+        if (iv.start > tMs) break;
+      }
+      return false;
+    };
+    for (const cue of SFX_CUES) {
+      if (cue.scene === 'chapterCard') {
+        for (const cc of tl.chapterCards) {
+          addSfxCue(L, R, cc.startMs / 1000, cue.sfx, cue.gain, voiceActiveAt(cc.startMs / 1000));
+        }
+        continue;
+      }
+      for (const b of tl.beats) {
+        if (b.beat.scene.type !== cue.scene) continue;
+        let times: number[] = [];
+        if (cue.event === 'row-appear' || cue.event === 'card-appear' || cue.event === 'door-focus') {
+          times = b.sentences.map((sn) => sn.startMs + 120);
+        } else if (cue.event === 'land') {
+          times = [b.startMs + 1200];
+        } else if (cue.event === 'chip-land') {
+          const n = Math.min(8, Math.round((b.endMs - b.startMs) / 1200));
+          times = Array.from({ length: n }, (_, i) => b.startMs + 320 + i * 300);
+        } else if (cue.event === 'statement') {
+          times = [b.startMs + 400];
+        }
+        for (const tMs of times) {
+          addSfxCue(L, R, tMs / 1000, cue.sfx, cue.gain, voiceActiveAt(tMs / 1000));
+        }
       }
     }
   }
@@ -1264,8 +1446,11 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
       const b = Math.abs(R[i]);
       if (b > peak) peak = b;
     }
-    if (peak > 0.985) {
-      const g = 0.985 / peak;
+    // SD-3: the true-peak guard holds the same −1.0 dBTP ceiling the
+    // limiter runs — normalisation can never push samples past it.
+    const TP_CEIL = 0.891; // −1.0 dBTP
+    if (peak > TP_CEIL) {
+      const g = TP_CEIL / peak;
       for (let i = 0; i < totalFrames; i++) {
         L[i] *= g;
         R[i] *= g;

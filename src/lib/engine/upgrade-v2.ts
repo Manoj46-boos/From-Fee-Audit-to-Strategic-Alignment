@@ -36,11 +36,15 @@ export function windowLightDressing(
   ctx: CanvasRenderingContext2D,
   W: number, H: number,
   sceneT: number,
-  opts: { side?: 'left' | 'right'; alpha?: number; tone?: string } = {},
+  opts: { side?: 'left' | 'right'; alpha?: number; tone?: string; angle?: number } = {},
 ): void {
   const side = opts.side ?? 'left';
   const alpha = opts.alpha ?? 0.16;
   const tone = opts.tone ?? '#EADFC8';
+  // BG-2 (Premium Visual Review 2026-12 — THE ROOM TRAVELS): the slab's
+  // shear rides the caller's per-chapter register — adjacent chapters no
+  // longer repeat one light geometry. Rotation about the slab's centre.
+  const shear = opts.angle ?? 0;
   const x0 = side === 'left' ? 64 : W - 64 - 300;
   const y0 = 120;
   const w = 300, h = 320;
@@ -49,6 +53,11 @@ export function windowLightDressing(
   const drift = easeInOutSine(((sceneT / 31000) % 1) * 2) * 2.2 - 1.1;
   ctx.save();
   ctx.globalAlpha = alpha;
+  if (shear !== 0) {
+    ctx.translate(x0 + drift + w / 2, y0 + h / 2);
+    ctx.rotate(shear);
+    ctx.translate(-(x0 + drift + w / 2), -(y0 + h / 2));
+  }
   // window slab
   const g = ctx.createLinearGradient(x0 + drift, y0, x0 + drift + w, y0 + h);
   g.addColorStop(0, rgba(tone, 0.85));

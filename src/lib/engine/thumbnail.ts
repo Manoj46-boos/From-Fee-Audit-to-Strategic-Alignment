@@ -80,6 +80,17 @@ export const THUMB_VARIANTS: ThumbVariant[] = [
 // convicted. The parity staging now runs at the HEAD_LOCK staging cap.
 export const THUMB_PARITY = { faceScale: 1.1, talk: 0.68, jaw2x: 1.5 };
 
+// UPG-6(c) (Premium Visual Review 2026-12 — THE PACKAGING LAYOUT LAW): the
+// Counsellor renders at 40% of frame height — face + scarf + pointing arm
+// carry the frame at feed scale — standing directly beside the variant's
+// $50,000-style badge plate. One layout law, every non-typo variant.
+// The law targets the DRAWN ink: the rig's 330-unit body box under-covers
+// the visual (hair crest + raised pointing arm), so the rig derives from a
+// measured visual-per-box factor (calibrated on the rendered variants:
+// visual ink ≈ 1.45 × body box at the shock pose).
+export const THUMB_FIG_H_FRAC = 0.40;
+const THUMB_VISUAL_PER_BOX = 1.45;
+
 export function drawThumbnail(
   ctx: CanvasRenderingContext2D,
   variant = 0
@@ -136,7 +147,7 @@ export function drawThumbnail(
   // ── THE HERO OBJECT: the meridian seal, large, right of center ──
   drawK3D(ctx, W * 0.70, H * 0.40, 120, 1, 0, true, 0.28);
 
-  // ── the Counsellor — reacting, right of center on the horizon line ──
+  // ── the Counsellor — reacting, beside the badge plate ──
   // U3 (Market-Standard Visual Audit — CLEAR THE FACE): the shipped staging
   // drew the figure at W*0.505 (rig 2.2) while the serif punchline's
   // fit-check box ran 620px wide to x=676 — every variant ended its second
@@ -144,10 +155,15 @@ export function drawThumbnail(
   // the text). The figure moves right (W*0.585) and one rung smaller (rig
   // 2.0); the punchline box narrows to 470px and starts higher (y=128) —
   // >= 60px of clearance between the serif and the face in every variant.
+  // UPG-6(c) (Premium Visual Review 2026-12 — THE 40% LAYOUT): the figure
+  // re-lays-out at the report's packaging law — 40% of frame height
+  // (face + scarf + pointing arm read at feed scale), standing beside the
+  // variant's badge plate (the badge slides to the figure's right at the
+  // bottom band). rig = H·0.40·2/330 ≈ 1.745.
   {
-    const rig = 2.0;                  // was 2.2
-    const gx = W * 0.585;             // was 0.505
-    const gy = H * 0.94;
+    const rig = (H * THUMB_FIG_H_FRAC * 2) / (330 * THUMB_VISUAL_PER_BOX);   // the 40%-ink law
+    const gx = W * 0.60;
+    const gy = H * 0.965;
     // the spotlight pool
     const pool = ctx.createRadialGradient(gx, gy - 200, 0, gx, gy - 200, 300);
     pool.addColorStop(0, rgba('#E9D9B4', 0.30));
@@ -205,7 +221,7 @@ export function drawThumbnail(
     // the drawn figure's rect intersects the punchline box → the render
     // throws, so a stale or regressed variant cannot ship again.
     {
-      const rig = 2.0, gx = W * 0.585, gy = H * 0.94;
+      const rig = (H * THUMB_FIG_H_FRAC * 2) / (330 * THUMB_VISUAL_PER_BOX), gx = W * 0.60, gy = H * 0.965;
       const figRect = { x: gx - 130 * (rig / 2), y: gy - 330 * (rig / 2), w: 260 * (rig / 2), h: 330 * (rig / 2) };
       let pyGate = 128;
       let maxRight = 64;
@@ -223,14 +239,18 @@ export function drawThumbnail(
     }
   }
 
-  // ── THE BADGE — a champagne plate bottom-left ──
+  // ── THE BADGE — a champagne plate beside the Counsellor ──
+  // UPG-6(c): the badge slides to the figure's right at the bottom band —
+  // the two read as one unit (the figure presents the number).
   {
     const label = v.badge.label;
     setFont(ctx, 26, 700, FONT_UI);
     const lw = ctx.measureText(label).width;
     const bw = Math.max(240, lw + 64);
     const bh = 96;
-    const bx = 48;
+    const figRig = (H * THUMB_FIG_H_FRAC * 2) / (330 * THUMB_VISUAL_PER_BOX);
+    const figGx = W * 0.60;
+    const bx = Math.max(48, Math.min(W - bw - 36, figGx + 130 * figRig + 40));
     const by = H - bh - 40;
     // the shadow
     ctx.fillStyle = rgba('#000000', 0.4);

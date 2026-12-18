@@ -307,6 +307,61 @@ export const PAYOFF_CHIPS: Record<number, [string, string]> = {
   6: ['the decision', 'four doors — one chosen in writing'],
 };
 
+// SB-1 (Premium Visual Review 2026-12 — THE MAP RETURNS): the film mapped
+// its five-test structure at 18s and then never re-shown it — the only
+// structural callbacks were a slim progress rail and a numeral. Long
+// explainers retain through orientation: each TEST chapter card now
+// re-shows the map abbreviated — a five-node spine rail with the card's
+// own test lit and named, living for the card's ≈1.3s ceremony. Pure
+// function of (t, dur, testNumber) — scrub-safe.
+export function drawTestMapCallback(
+  ctx: CanvasRenderingContext2D,
+  W: number, H: number,
+  t: number, dur: number,
+  testNumber: number
+): void {
+  const p = clamp01(t / 260) * (1 - clamp01((t - (dur - 200)) / 200));
+  if (p <= 0) return;
+  const names = ['THE REAL COST', 'THE INCENTIVES', 'THE MANDATE', 'THE PERSONALIZATION', 'THE STRESS'];
+  const y = H * 0.118, x0 = 180, step = 158;
+  ctx.save();
+  ctx.globalAlpha = p * 0.92;
+  ctx.strokeStyle = rgba(PALETTE.gold, 0.45);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0, y);
+  ctx.lineTo(x0 + step * 4, y);
+  ctx.stroke();
+  for (let i = 0; i < 5; i++) {
+    const nx = x0 + i * step;
+    const lit = i + 1 === testNumber;
+    const done = i + 1 < testNumber;
+    ctx.beginPath();
+    ctx.arc(nx, y, lit ? 11 : 7, 0, Math.PI * 2);
+    if (lit) {
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = rgba(done ? PALETTE.goldDisplay : PALETTE.inkFaint, done ? 0.9 : 0.6);
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      if (done) {
+        ctx.fillStyle = rgba(PALETTE.goldDisplay, 0.5);
+        ctx.fill();
+      }
+    }
+    setFont(ctx, 26, 700, FONT_UI);
+    ctx.fillStyle = lit ? PALETTE.goldDisplay : rgba(PALETTE.inkFaint, 0.8);
+    ctx.textAlign = 'center';
+    ctx.fillText(String(i + 1).padStart(2, '0'), nx, y + 34);
+  }
+  setFont(ctx, 26, 700, FONT_UI);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillText(names[Math.max(0, Math.min(4, testNumber - 1))], x0 + step * 4 + 30, y + 8);
+  ctx.restore();
+}
+
 /** Chapter card — THE VAULT PLATE, the Suite's 0.9s interstitial. */
 export function drawChapterCard(
   ctx: CanvasRenderingContext2D,
