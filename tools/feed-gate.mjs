@@ -178,4 +178,4 @@ if (failures > 0) {
   console.error(`feed-gate: ${failures}/${SAMPLE.length} frames FAIL the three feed questions`);
   process.exit(process.argv.includes('--strict') ? 2 : 1);
 }
-console.log(`feed-gate: all sample frames pass the three feed questions + the five data scenes pass the ${SQUINT_FLOOR_PX}px @320 squint floor`);
+console.log(`feed-gate: all sample frames pass the three feed questions + the eleven sampled plate scenes pass the ${SQUINT_FLOOR_PX}px @320 squint floor`);
