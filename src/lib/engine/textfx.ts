@@ -68,7 +68,7 @@ export function drawCaptions(
   for (const l of lines) {
     const next = lines.find((n) => n.start >= l.end);
     const gap = next ? next.start - l.end : Infinity;
-    const windowEnd = gap <= 900 ? Math.max(l.end + 260, next.start - 120) : l.end + 260;
+    const windowEnd = next && gap <= 900 ? Math.max(l.end + 260, next.start - 120) : l.end + 260;
     const fadeDur = Math.max(260, windowEnd - l.end);
     if (tMs >= l.start - 120 && tMs <= windowEnd) {
       active = l;
