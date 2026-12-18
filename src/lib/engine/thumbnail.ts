@@ -196,6 +196,31 @@ export function drawThumbnail(
     ctx.font = `700 ${ss}px ${FONT_UI}`;
     ctx.fillStyle = PALETTE.goldDisplay;
     ctx.fillText(support, px, py + 6);
+
+    // U7 (visual review 2026-12 — THE PACKAGING GATE): the committed asset
+    // shipped a variant whose head overlapped the word BANKER while the
+    // code documented a clearance fix the asset did not reflect — the
+    // highest-leverage 1280x720 in the channel paid the CTR tax. The gate
+    // the code already performs for text FIT now also covers the FIGURE:
+    // the drawn figure's rect intersects the punchline box → the render
+    // throws, so a stale or regressed variant cannot ship again.
+    {
+      const rig = 2.0, gx = W * 0.585, gy = H * 0.94;
+      const figRect = { x: gx - 130 * (rig / 2), y: gy - 330 * (rig / 2), w: 260 * (rig / 2), h: 330 * (rig / 2) };
+      let pyGate = 128;
+      let maxRight = 64;
+      for (const line of v.punch) {
+        const size = fitCheck(ctx, line, 470, 108, 800, FONT_DISPLAY);
+        maxRight = Math.max(maxRight, 64 + Math.min(470, ctx.measureText(line).width));
+        pyGate += size * 1.12;
+      }
+      const punchRect = { x: 64, y: 128, w: maxRight - 64, h: pyGate - 128 + 40 };
+      const ox = Math.min(figRect.x + figRect.w, punchRect.x + punchRect.w) - Math.max(figRect.x, punchRect.x);
+      const oy = Math.min(figRect.y + figRect.h, punchRect.y + punchRect.h) - Math.max(figRect.y, punchRect.y);
+      if (ox > 0 && oy > 0) {
+        throw new Error(`[packaging-gate] variant ${variant}: the figure rect intersects the punchline box (${Math.round(ox)}x${Math.round(oy)}px) — move the figure or narrow the box before shipping`);
+      }
+    }
   }
 
   // ── THE BADGE — a champagne plate bottom-left ──

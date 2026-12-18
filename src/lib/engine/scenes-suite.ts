@@ -23,6 +23,10 @@ import { resolveProp } from './scene-props';
 import { microPulse } from './micropulse';
 import { statCard } from './charts';
 import { presenterCameo } from './scenes-audit';
+// U3 + U9 (visual review 2026-12): the window dressing, the chapter-matched
+// window tone and the scene-wide face mood — the review's delivered helpers.
+import { windowLightDressing, windowToneFor } from './upgrade-v2';
+import { faceMoodFor, FACE_MOOD_REGISTER } from './scene-context';
 
 /** R-3 iteration — the split blend: `armKeys` ride `armT` (the beat's gesture
  *  still owns them); everything that defines the SILHOUETTE's weight (legs,
@@ -54,12 +58,22 @@ type Tone = 'up' | 'down' | 'gold' | 'neutral';
 /** The Suite room painter every scene in this file shares. */
 function suiteBg(
   g: SceneCtx,
-  opts: { strength?: number; bokeh?: number; rays?: boolean } = {}
+  opts: { strength?: number; bokeh?: number; rays?: boolean; furniture?: boolean; windowSide?: 'left' | 'right'; windowAlpha?: number } = {}
 ): void {
   const { strength = 0.8, bokeh = 0.8, rays = false } = opts;
   paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone);
   // R-7: the tone passes through uncast — 'steel' must reach the room plate
-  scenePlate(g.ctx, g.W, g.H, g.chapterTone ?? 'neutral', strength, chapterFamily(g.chapterIdx));
+  // BP-1/AR-1 (visual review 2026-12): the host suite asks for furniture too
+  // — the family's desk/console/rail re-declares for every scene that opts in.
+  scenePlate(g.ctx, g.W, g.H, g.chapterTone ?? 'neutral', strength, chapterFamily(g.chapterIdx), { furniture: opts.furniture ?? true });
+  // U3 (visual review 2026-12 — THE WINDOW): the host suite's LEFT upper
+  // band (x 40-420, y 120-430) is the empty wall the review measured — the
+  // mullioned window band fills it, tone-matched per chapter.
+  windowLightDressing(g.ctx, g.W, g.H, g.sceneT, {
+    side: opts.windowSide ?? 'left',
+    alpha: opts.windowAlpha ?? 0.20,
+    tone: windowToneFor(g.chapterTone),
+  });
   if (bokeh > 0) {
     bokehField(g.ctx, g.W, g.H, g.t, { intensity: bokeh, seed: 5 });
   }
@@ -334,7 +348,12 @@ export function hostScene(g: SceneCtx): void {
     const staticHoldMs = walking ? 0 : g.sceneT - arrivedMs;
     const BUDGET_MS = 12_000;
     const runDue = staticHoldMs > BUDGET_MS;
-    const beatDue = stageMoves(g.sentenceId).length === 0 && g.beatDurMs >= 8000;
+    // U6 (visual review 2026-12 — THE 14-SECOND LAW): beats longer than 14s
+    // ALWAYS earn the mid-beat reposition at the 52% seam — one visible
+    // state change per 14s minimum, even when a stage move is planned for
+    // the current sentence (the stage move owns its own seam; the 14s take
+    // is the machine-enforced floor).
+    const beatDue = (stageMoves(g.sentenceId).length === 0 && g.beatDurMs >= 8000) || g.beatDurMs > 14_000;
     if (!walking && (runDue || beatDue)
         && stageStartIdx(g.sentenceId) === stageRestIdx(g.sentenceId)) {
       const seam = runDue
@@ -506,6 +525,23 @@ export function hostScene(g: SceneCtx): void {
   let grounded = groundedRaw;
   if (g.speaking && cyclePhase === 1) grounded = blendPose(groundedRaw, EMB(groundedRaw), 0.55);
   if (g.speaking && cyclePhase === 2) grounded = blendPose(groundedRaw, RST(groundedRaw), 0.45);
+  // U9 (visual review 2026-12 — THE EXPRESSION PACK): the host's face rides
+  // the beat's scene-wide mood (skeptical on conflict chapters, reassured on
+  // the green-flag beats, attentive elsewhere) — applied AFTER the talk
+  // cycle so every register carries it; the reaction keys below still win
+  // on their windows (they blend after this).
+  {
+    const r = FACE_MOOD_REGISTER[faceMoodFor(String(g.beat.scene?.type ?? ''), g.chapterTone)];
+    // panel phone-scale pass: 0.7 -> 0.85 (see scenes-audit.withFaceMood)
+    const k = 0.85;
+    grounded = {
+      ...grounded,
+      browRaise: grounded.browRaise * (1 - k) + r.browRaise * k,
+      browAngle: grounded.browAngle * (1 - k) + r.browAngle * k,
+      smile: grounded.smile * (1 - k) + r.smile * k,
+      headTilt: (grounded.headTilt ?? 0) * (1 - k) + r.headTilt * k,
+    };
+  }
   // the word-accent weight pulse: a 180ms hip settle on each stressed word
   // (wordTimes are beat-local — convert to the group clock the cycle runs on)
   let accent = 0;
@@ -1501,7 +1537,7 @@ export function closingPlate(g: SceneCtx): void {
   const ctx = g.ctx;
   const W = g.W;
   const H = g.H;
-  suiteBg(g, { strength: 0.9, bokeh: 0.35, rays: true });
+  suiteBg(g, { strength: 0.9, bokeh: 0.35, rays: true, furniture: false });
 
   // U-09 (the closing plate shares the statement motif): the seal already
   // anchors the center-top; the desk slab lifts one value step and a top
@@ -1521,9 +1557,14 @@ export function closingPlate(g: SceneCtx): void {
     goldRule(ctx, W * 0.30, H * 0.40, W * 0.40, clamp01(g.t / 900), { h: 4 });
   }
 
-  // the seal — large, center-top, spinning slowly into place
-  drawK3D(ctx, W / 2, H * 0.30, 150, easeOutCubic(clamp01(g.t / 1100)), g.t, true, Math.min(1, g.t / 2600));
-  sealRingPulse(ctx, W / 2, H * 0.30, 190, clamp01(g.t / 1400));
+  // SB-3 (visual review 2026-12 — THE BRAND IS FURNITURE, NOT THE SUBJECT):
+  // the Meridian Seal shipped enlarged into a bare gold ring as the frame's
+  // main object — the closing thought got a logo, not an image. The seal
+  // retires to its brand-mark register (64, top-right, where every other
+  // statement plate puts it); the desk slab + the serif line stay the
+  // scene's hero. The ring pulse stands down with it.
+  drawK3D(ctx, W * 0.885, H * 0.135, 64, easeOutCubic(clamp01(g.t / 700)), g.t, false, Math.min(1, g.t / 2000));
+  void sealRingPulse;
 
   const lines = ((g.s.lines as string[]) ?? ['MAKE THE PREMIUM A DECISION —', 'NOT A DEFAULT.']).slice(0, 2);
   lines.forEach((ln, i) => {
@@ -1585,12 +1626,14 @@ export function commentPrompt(g: SceneCtx): void {
   const W = g.W;
   const H = g.H;
   const s = g.s;
-  suiteBg(g, { strength: 0.82, bokeh: 0.7 });
+  suiteBg(g, { strength: 0.82, bokeh: 0.7, furniture: false });
 
   const question = (s.question as string) ?? 'Which test comes first for you?';
   const sub = (s.sub as string) ?? '';
-  // the seal presides
-  drawK3D(ctx, W * 0.26, H * 0.42, 120, easeOutCubic(clamp01(g.t / 900)), g.t, true, Math.min(1, g.t / 2400));
+  // SB-3: the seal retires to its brand-mark register beside the card —
+  // the QUESTION CARD is the scene's subject (with the cameo + chips),
+  // not the logo.
+  drawK3D(ctx, W * 0.885, H * 0.135, 64, easeOutCubic(clamp01(g.t / 700)), g.t, false, Math.min(1, g.t / 2000));
   // the question card right
   const qx = W * 0.42;
   const qy = H * 0.27;

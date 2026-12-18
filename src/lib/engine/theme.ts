@@ -714,6 +714,17 @@ export function scenePlate(
     ctx.stroke();
     ctx.restore();
   }
+  // BP-1/AR-1 (visual review 2026-12 — THE ROOM THE BRAND PROMISES): the
+  // scenePlate opts carried a furniture flag that NO code read, and
+  // setRoomFamily was only ever called with null — the authored desk,
+  // console and room rail (drawChapterRoom + drawRoomRail, drawn in screen
+  // space by the director after the camera restore) never rendered once in
+  // 26,550 frames. The flag now re-declares the room family: when the scene
+  // asks for furniture, the director's post-restore chrome draws the family's
+  // own desk + console + rail — the navy boardroom the palette promised.
+  if (family && opts.furniture) {
+    setRoomFamily(family);
+  }
   // the stage world still grounds every plate
   drawStageWorld(ctx, W, H, 0);
 }
@@ -868,9 +879,18 @@ export function paintBg(
   // the corner washes breathe on a 6s clock — the room is alive
   glowBlob(ctx, W * 0.86, H * 0.14 + driftY(t), W * 0.52, wash, strength + 0.012 * pulse);
   glowBlob(ctx, W * 0.08, H * 0.92, W * 0.44, wash, strength * 0.6 + 0.010 * (1 - pulse));
-  // THE KEY LIGHT — warm champagne sweeping from the upper right
+  // THE KEY LIGHT — warm champagne sweep. AR-2 (visual review 2026-12 —
+  // THE RELIGHT, not the move): the chapter tone journey shipped as wall
+  // tints only — no change in light angle accompanied it ("a chapter change
+  // feels like a relight, not a move"). The key now alternates its sweep
+  // corner with the chapter (odd chapters key from the upper LEFT, even
+  // from the upper RIGHT), so crossing a chapter boundary visibly re-lights
+  // the room; the furniture revive (scenePlate furniture) re-dresses it.
+  const keyFromLeft = washChapter % 2 === 1;
   {
-    const key = ctx.createLinearGradient(W, 0, W * 0.4, H * 0.85);
+    const key = keyFromLeft
+      ? ctx.createLinearGradient(0, 0, W * 0.6, H * 0.85)
+      : ctx.createLinearGradient(W, 0, W * 0.4, H * 0.85);
     key.addColorStop(0, rgba(PALETTE.goldDisplay, 0.10));
     key.addColorStop(0.4, rgba(PALETTE.gold, 0.05));
     key.addColorStop(1, rgba(PALETTE.gold, 0));

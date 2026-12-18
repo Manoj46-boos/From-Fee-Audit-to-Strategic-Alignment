@@ -83,7 +83,7 @@ export type SceneDrawer = (g: SceneCtx) => void;
 // down for any karaoke window whose words already sit on screen in the
 // serif. The director resets the registry per frame, so a headline only
 // ever suppresses captions on ITS OWN frame — scrub-safe, deterministic.
-const DEDUP_THRESHOLD = 0.6; // ≥60% of the window's words on screen = duplicate
+const DEDUP_THRESHOLD = 0.4; // MG-2 (visual review 2026-12): ≥40% of the window's words on screen = duplicate — at 0.6 a caption whose words sat 40-59% on the serif still shipped ("FIVE QUESTIONS" plate + the same caption below it), the split-screen double-text the flaw names. 0.4 catches the near-duplicates too; the pill's 'dim' mode keeps the rhythm cue.
 
 let headlineWords: string[] = [];
 
@@ -204,3 +204,42 @@ export function reactionStart(sceneKey: string, gt: number, d: number): number {
   // the take fires only while the window is actually live at this gt
   return gt >= start && gt <= start + dur ? start : -1;
 }
+
+// ── U9 (visual review 2026-12 — THE EXPRESSION PACK, flaw CD-1) ───────────
+// The face shipped ONE resting smile outside the three scripted reaction
+// takes — the presenter could not emote the material (suspicion at
+// conflicts, relief at green flags), which caps the parasocial connection.
+// Three scene-wide moods join the face: SKEPTICAL (brows inner-up, mouth
+// pressed) on conflict/audit beats, REASSURED (relaxed brows, open smile)
+// on green-flag beats, ATTENTIVE elsewhere. Keyed to the beat's scene type
+// + the chapter's tone (the report's own derivation rule), usable scene-
+// wide, and the scripted reaction keys still win when a reaction window is
+// live (the cameo blends the emotion AFTER the mood).
+export type FaceMood = 'attentive' | 'skeptical' | 'reassured';
+
+const SKEPTIC_KEYS = new Set(['caseFile', 'redFlags', 'continuityMap', 'constraintMap', 'strongWeak', 'auditSpine', 'nuancePanel']);
+const REASSURE_KEYS = new Set(['greenFlags', 'renewalBrief', 'fourDoors', 'twinPortfolios', 'endScreen']);
+
+export function faceMoodFor(
+  sceneType: string,
+  chapterTone: 'up' | 'down' | 'gold' | 'neutral' | 'steel' | undefined,
+): FaceMood {
+  if (SKEPTIC_KEYS.has(sceneType)) return 'skeptical';
+  if (REASSURE_KEYS.has(sceneType)) return 'reassured';
+  // the chapter's own tone colors the neutral beats: garnet rooms lean
+  // skeptical, jade/gold rooms lean reassured, the rest stay attentive
+  if (chapterTone === 'down') return 'skeptical';
+  if (chapterTone === 'up' || chapterTone === 'gold') return 'reassured';
+  return 'attentive';
+}
+
+/** The face-channel register each mood rides (U9): brow lift 0..1, brow
+ *  angle (deg, positive = inner-up concerned), smile 0..1, headTilt deg.
+ *  Only the FACE channels blend — the body's pose keys are untouched. */
+export const FACE_MOOD_REGISTER: Record<FaceMood, {
+  browRaise: number; browAngle: number; smile: number; headTilt: number;
+}> = {
+  attentive: { browRaise: 0.3, browAngle: 0, smile: 0.3, headTilt: 0 },
+  skeptical: { browRaise: 0.52, browAngle: 14, smile: 0.02, headTilt: 2.5 },
+  reassured: { browRaise: 0.2, browAngle: 0, smile: 0.72, headTilt: -1.5 },
+};

@@ -203,14 +203,14 @@ export function drawCaptions(
   // CP-2: the outgoing pill never drops below 45% inside its hold window —
   // the reading thread survives the gap at readable alpha.
   const fadeRaw = Math.min(fadeIn, fadeOut) * (dedupDim ? 0.78 : 1);
-  // F-18: the dimmed pill rides 0.78 alpha during the dedup window —
-  // U10 (Market-Standard Visual Audit — KEEP CAPTIONS READABLE): the 0.45
-  // register tuned to avoid double-text shouting overshoots into
-  // invisibility after encode — on the rendered statement frames the pill
-  // sat at ~0.2-0.45 alpha and the sound-off viewer lost the payoff at the
-  // moment of maximum emphasis. 0.78 keeps the rhythm (the serif carries
-  // the line; the pill no longer whispers) without shouting.
   const fade = Math.max(fadeRaw, tMs > active.end && tMs <= activeWindowEnd ? 0.45 * (dedupDim ? 0.78 : 1) : 0);
+  // CO-1 (visual review 2026-12 — THE BEAT-END MUD): the outgoing caption
+  // used to DIM IN PLACE while the beat's source line sat directly beneath
+  // — a two-layer legibility dip at every beat end (67 chances per film).
+  // The exit now SLIDES the pill down as it fades: the two texts un-stack
+  // within the first ~150ms instead of muddying in place.
+  const exitT = tMs > active.end ? clamp01((tMs - active.end) / Math.max(1, activeFadeDur)) : 0;
+  const exitDy = exitT * 16;
   const enterMs = tMs - (active.start - 120);
   const enterE = springTo(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
   const enterDy = (1 - enterE) * 14;
@@ -219,7 +219,7 @@ export function drawCaptions(
   const px = W / 2 - widest / 2 - 34;
   const py = baseY - totalH + 4;
   ctx.globalAlpha = fade;
-  ctx.translate(0, enterDy);
+  ctx.translate(0, enterDy + exitDy);
   // the pill's whisper shadow — lower-left, the one-light rule
   ctx.fillStyle = rgba('#000000', 0.35);
   roundRect(ctx, px - 4, py, widest + 68, totalH, 16);
@@ -254,7 +254,7 @@ export function drawCaptions(
   // words — spoken = ivory, upcoming = dim, active = champagne punch + jade sweep
   ctx.save();
   ctx.globalAlpha = fade;
-  ctx.translate(0, enterDy);
+  ctx.translate(0, enterDy + exitDy);
   ctx.textBaseline = 'middle';
   setFont(ctx, fontSize, 700, FONT_UI);
   rows.forEach((row, ri) => {
@@ -373,7 +373,7 @@ export function drawChapterCard(
   // pause on the decision ceremony. The decision card now displays 06: the
   // film numbers 01–06 with no gap (the kicker stays 'THE DECISION').
   ctx.save();
-  ctx.globalAlpha = a * 0.85 * easeOutCubic(clamp01(t / 400));
+  ctx.globalAlpha = a * 0.85 * easeOutCubic(clamp01(t / 300));
   ctx.strokeStyle = PALETTE.gold;
   ctx.lineWidth = 5;
   ctx.lineJoin = 'round';
@@ -385,9 +385,14 @@ export function drawChapterCard(
   ctx.restore();
 
   // THE SEAL — small, top-right, spinning slowly (the 3D read)
+  // AD-3 (visual review 2026-12 — THE BARE ENTRY): the plate's first ~1.0s
+  // read nearly bare (numeral 400ms, seal 520ms, payoff chip 420+380ms).
+  // Every element front-loads into the first 600ms: numeral 300ms, seal
+  // 320ms, chip 260+300ms — the ceremony's biggest transition no longer
+  // opens on an empty frame.
   ctx.save();
   ctx.globalAlpha = a * 0.9;
-  drawK3D(ctx, W * 0.875, H * 0.175, 64, easeOutCubic(clamp01(t / 520)), t, false,
+  drawK3D(ctx, W * 0.875, H * 0.175, 64, easeOutCubic(clamp01(t / 320)), t, false,
     Math.min(1, t / 2400));
   ctx.restore();
 
@@ -443,7 +448,7 @@ export function drawChapterCard(
       const payoff = ellipsize(ctx, chip[1], W * 0.52 - lw - 84);
       const pw = ctx.measureText(payoff).width;
       const chw = lw + pw + 88;
-      const chipIn = easeOutCubic(clamp01((t - 420) / 380));
+      const chipIn = easeOutCubic(clamp01((t - 260) / 300));
       ctx.globalAlpha = a * chipIn;
       ctx.fillStyle = rgba(PALETTE.card, 0.78);
       roundRect(ctx, x, cy0, chw, 52, 26);

@@ -28,6 +28,10 @@ import { PALETTE, rgba, roundRect, hexLerp } from './theme';
 import { clamp, clamp01, hash01, easeOutCubic, easeInOutSine } from './easing';
 import { registerRect } from './collision';
 import { camState, drawK } from './effects';
+// U4 + U1 (visual review 2026-12): the resting-hand taper (idleHandScale)
+// and the per-sentence verb rotation (gestureVerbOf) ride the review's
+// delivered helpers in upgrade-v2.ts.
+import { idleHandScale } from './upgrade-v2';
 import { AMP, INK, INK_WORKING } from './perception';
 // PHASE 3 COMPOSITION (Visual Audit — Composition & value): subject
 // figures self-measure their drawn bbox and register the frame-area
@@ -840,7 +844,11 @@ export function limb2(
   // C4 FIX (market review §2.1 — THE PIPE-CLEANER READ): the drawn bow
   // gains a floor (1.5) so even near-straight rest limbs carry the drawn
   // curve's life instead of reading as two straight columns.
-  const BOW = Math.max(2.8 * bend, 1.5);
+  // CR-1 (visual review 2026-12 — THE WIRE ELBOW): at full reach rawBend
+  // ≈ 0 and the two bones met as a sharp V — "wire, not cloth". The bow
+  // floor rises to 2.6 near-straight AND a soft fold crease (below) breaks
+  // the joint: cloth folds at the sleeve, wire kinks.
+  const BOW = Math.max(2.8 * bend, rawBend < 0.2 ? 2.6 : 1.5);
   const n1x = -v1y / L1, n1y = v1x / L1;
   const side1 = (n1x * v2x + n1y * v2y) < 0 ? 1 : -1;
   const n2x = -v2y / L2, n2y = v2x / L2;
@@ -850,6 +858,23 @@ export function limb2(
   const cc = contourW > 0 ? SUIT.contour : undefined;
   drawnBone(ctx, x, y, jx, jy, w0 * t0, wJ * t0, col, side1 * BOW, cc, contourW);
   drawnBone(ctx, jx, jy, ex, ey, wJ * t1, w1 * t1, col, side2 * BOW, cc, contourW);
+  // CR-1: the near-straight fold crease — one soft dark arc across the
+  // joint, perpendicular to the bone, on the sleeve's compressed side. A
+  // drawn cloth fold at the exact poses the film uses most (the point is
+  // the character's main verb), instead of the wire V.
+  if (rawBend < 0.2 && wJ > 2.5) {
+    ctx.save();
+    ctx.strokeStyle = rgba(PALETTE.shadow, 0.38);
+    ctx.lineWidth = Math.max(1.6, wJ * 0.32);
+    ctx.lineCap = 'round';
+    const nx3 = -v1y / L1, ny3 = v1x / L1;
+    const fold = wJ * 0.62;
+    ctx.beginPath();
+    ctx.moveTo(jx - nx3 * fold, jy - ny3 * fold);
+    ctx.quadraticCurveTo(jx + v1x / L1 * fold * 0.4, jy + v1y / L1 * fold * 0.4, jx + nx3 * fold, jy + ny3 * fold);
+    ctx.stroke();
+    ctx.restore();
+  }
   // AUDIT-ROUND-3 iter-2 — THE INK SPINE: a wide solid limb reads as a
   // flat ribbon no matter how it is constructed ("silhouette-fills
   // pretending to be linework... zero pressure variation"). A second,
@@ -1005,7 +1030,21 @@ export function handGlyph(
   // R-2 compensation: the glyph mass scale (0.72) shrinks the drawn palm,
   // so the unit floor rises 24 → 26 to keep the drawn palm at the panel's
   // readable band (0.84·26·0.72 ≈ 15.7px at side rigs).
-  s = Math.max(s, 22 / Math.max(0.5, rigScale));
+  // U4 (visual review 2026-12 — THE RESTING HAND, flaw CD-2): the 26px
+  // screen-space floor applied to EVERY hand state — the at-rest open hand
+  // drew as a large cream oval at hip level ("a blob, not a hand" — the
+  // figure's second-brightest mass idle). The floor now routes through
+  // idleHandScale (upgrade-v2.ts — the review's own helper): contact verbs
+  // (point / press / count / fist / grip / pinch) keep the readable floor,
+  // the RESTING open hand tapers by rig band (×0.90 at side rigs, ×0.82 at
+  // 1.5+, ×0.74 at hero, 12px floor) so the idle hand stops out-massing the
+  // mouth.
+  {
+    const RAW = mode; // the pre-alias mode decides the verb class
+    const contactVerb = RAW === 'point' || RAW === 'palm' || RAW === 'fist' || RAW === 'grip'
+      || RAW === 'count1' || RAW === 'count2' || RAW === 'count3' || RAW === 'pinch';
+    s = Math.max(s, idleHandScale(rigScale, RAW === 'palm' ? 'point' : RAW === 'pinch' ? 'point' : RAW as 'open' | 'point' | 'press' | 'count' | 'fist' | undefined, contactVerb));
+  }
   // P1-2 (100-judge audit, Table 3 — HANDS): the FIST + COUNT glyphs.
   // "Featureless mitts in every pose" / "a withered claw" — and the
   // count poses had nothing to count WITH. The fist: a rounded mass + a
@@ -1869,7 +1908,7 @@ export function drawStickmanV2(
      *  still never inside the rect. The fingertip registers cls 'contact'
      *  (tight ±13·scale pad) so the guard's hand-vs-text sweep verifies
      *  the rule on every frame. */
-    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist'; bend?: 1 | -1; strength?: number; enforce?: boolean; touch?: boolean;
+    pointAt?: { x: number; y: number; w: number; h: number; hand?: 'point' | 'palm' | 'fist' | 'open' | 'count1' | 'count2' | 'count3'; bend?: 1 | -1; strength?: number; enforce?: boolean; touch?: boolean;
       /** U-2 Patch B (Market-Standard Visual Audit — THE VALUE-ANCHORED
        *  POINT): the sub-point the hand presents — the numeral's box, the
        *  bar tip, the door the narration names. When present, the clearance
@@ -3206,7 +3245,9 @@ export function drawStickmanV2(
       }
       pose.rAU = aUp;
       pose.rAL = aLp;
-      if (pt.hand) pose.rHand = pt.hand;
+      // U1 (the contact-verb hand): 'open' maps to the rig's presenting
+      // 'palm' channel — the verb vocabulary passes straight through.
+      if (pt.hand) pose.rHand = (pt.hand === 'open' ? 'palm' : pt.hand) as typeof pose.rHand;
     }
     // the fingertip's scene-space rect — TIGHT pad (±13·scale: the drawn
     // glyph + tip) — the guard's hand-vs-text pass reads it. At the 40-60px
@@ -3822,12 +3863,22 @@ export function drawStickmanV2(
   // close-ups measured 33-45% (bobblehead). The constant is LOCKED;
   // docs/model-sheet.png is the committed reference of truth.
   const HEAD_SHRINK = HEAD_LOCK.headShrink;
+  // CD-3 (visual review 2026-12 — THE WIDE-RIG PROPORTION): at the wide
+  // stagings (walk-ins, constraint/continuity maps at rig ≤ 1.3) the crest
+  // + skull mass read as a quarter of figure height — a childlike proportion
+  // on an elite counsellor. The whole head unit (skull + crest + features)
+  // takes a ×0.92 correction at those rigs only: the drawn head/height
+  // ratio drops inside the premium band, the lock still governs hero and
+  // cameo stagings, and the screen-space feature floors keep the face
+  // readable (features re-derive from headXform).
+  const wideHeadK = scale <= 1.3 ? 0.92 : 1;
+  const HEAD_SHRINK_EFF = HEAD_SHRINK * wideHeadK;
   // the screen-space feature-floor converter — hoisted above the head
   // block so the C2 nose/brow/glasses floors can use it (C3: headXform is
   // the locked proportion's accumulated scale)
-  const headXform = scale * faceS * HEAD_SHRINK;
+  const headXform = scale * faceS * HEAD_SHRINK_EFF;
   const featureFloor = (screenPx: number): number => screenPx / headXform;
-  ctx.scale(faceS * HEAD_SHRINK * (1 - 0.12 * yawMag) * (1 + jawOpen * 0.04), faceS * HEAD_SHRINK * (1 - jawOpen * 0.04));
+  ctx.scale(faceS * HEAD_SHRINK_EFF * (1 - 0.12 * yawMag) * (1 + jawOpen * 0.04), faceS * HEAD_SHRINK_EFF * (1 - jawOpen * 0.04));
   // Panel round 2: the head outline yaws ±14° about the neck; the FACE
   // rotates an additional fraction of the same term about the head's own
   // centre (+6° at full yaw) — the features lead the turn the way a real

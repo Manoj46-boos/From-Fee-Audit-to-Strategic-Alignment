@@ -8,6 +8,10 @@
 import { clamp01, drift, easeOutCubic, hash01, hashStr, lerp, mix, springTo } from './easing';
 import { PALETTE, rgba } from './theme';
 import { AMP, HERO } from './perception';
+// U1 (visual review 2026-12 — THE CONTACT-VERB KIT): the per-sentence verb
+// rotation the review delivered in upgrade-v2.ts keys the point-class
+// gesture cycle below (point / press / count / open / rest).
+import { gestureVerbOf } from './upgrade-v2';
 
 const D2R = Math.PI / 180;
 
@@ -448,7 +452,19 @@ export class Stickman {
     // torso on every lean change, in closed form (scrub-safe).
     let leanDelayed: number | null = null;
     let pose: Pose;
-    if (opts.speaking && (gesture === 'present' || gesture === 'idle' || gesture === 'close')) {
+    // U1 (visual review 2026-12 — THE CONTACT-VERB KIT, flaws CA-2/CR-3):
+    // the sentence-gesture cycle covered present/idle/close hosts only. The
+    // data scenes' point-class stagings (pointR / pointL / heroPoint /
+    // leanIn) fell OUTSIDE it — the presenter held ONE pose for the whole
+    // beat while the narration advanced (CA-2's "same two arm angles in
+    // every host beat"). Point-class gestures now ride the same per-sentence
+    // verb rotation, keyed through gestureScore() (upgrade-v2.ts — the
+    // review's own scheduler): the verb (point / press / count / open /
+    // rest) picks the pose, the house spring delivers the 480ms settle, and
+    // the pointAt solve keeps the AIM exact underneath. The rig's vocabulary
+    // (CR-3's unused pose families) finally works on the data scenes.
+    const isPointGesture = gesture === 'pointR' || gesture === 'pointL' || gesture === 'heroPoint' || gesture === 'leanIn';
+    if (opts.speaking && (gesture === 'present' || gesture === 'idle' || gesture === 'close' || isPointGesture)) {
       // P1-6 (report §12.6): THE METRONOME IS DEAD. The talk cycle used to
       // flap through the same 3 poses on a 2.9s wall clock — the panel's
       // "a man miming enthusiasm to a metronome", 3/10. The grammar is now
@@ -482,15 +498,41 @@ export class Stickman {
         // two-hand register) and serious (the flat stillness beat) — so
         // consecutive host beats pick from ten shapes, not seven. Hash-keyed
         // as before: scrub-safe, no clock.
-        const list = opts.pointBias === 'right'
-          ? ['talkA', 'pointR', 'present', 'count2', 'pointR', 'talkB', 'count1', 'leanIn', 'talkC', 'serious']
-          : opts.pointBias === 'left'
-            ? ['talkB', 'pointL', 'present', 'count2', 'pointL', 'talkA', 'count1', 'leanIn', 'talkC', 'serious']
-            : ['talkA', 'talkB', 'present', 'count2', 'pointR', 'count3', 'talkC', 'leanIn', 'serious'];
-        const pick = (id: string): Pose =>
-          POSES[list[Math.min(list.length - 1, Math.floor(hashStr(id) * list.length))]];
-        const cyc = pick(opts.sentenceId);
-        const prevPose = pick(opts.prevSentenceId ?? opts.sentenceId);
+        // U1 (contact-verb kit): point-class base gestures rotate through
+        // gestureScore's verb classes — the verb DECIDES the pose (no hash
+        // lottery): point keeps the aimed pose, press leans into the data,
+        // count lifts the counting hand, open presents, rest settles. The
+        // house spring (below) delivers the 480ms settle between verbs.
+        const pointSide = gesture === 'pointL' ? 'pointL' : gesture === 'pointR' || gesture === 'heroPoint' ? 'pointR' : opts.pointBias === 'left' ? 'pointL' : 'pointR';
+        const verb = gestureVerbOf(opts.sentenceId);
+        const countPoseN = `count${1 + ((Number(String(opts.sentenceId ?? '0').split('-')[2]) || 0) % 3)}`;
+        const countPosePrev = `count${1 + ((Number(String(opts.prevSentenceId ?? '0').split('-')[2]) || 0) % 3)}`;
+        const verbPose = (v: string, cnt: string): Pose =>
+          v === 'press' ? POSES.leanIn
+          : v === 'count' ? (POSES[cnt] ?? POSES.count1)
+          : v === 'open' ? POSES.present
+          : v === 'rest' ? POSES.talkB
+          : POSES[pointSide];
+        const cyc = isPointGesture
+          ? verbPose(verb, countPoseN)
+          : (() => {
+              const l = opts.pointBias === 'right'
+                ? ['talkA', 'pointR', 'present', 'count2', 'pointR', 'talkB', 'count1', 'leanIn', 'talkC', 'serious']
+                : opts.pointBias === 'left'
+                  ? ['talkB', 'pointL', 'present', 'count2', 'pointL', 'talkA', 'count1', 'leanIn', 'talkC', 'serious']
+                  : ['talkA', 'talkB', 'present', 'count2', 'pointR', 'count3', 'talkC', 'leanIn', 'serious'];
+              return POSES[l[Math.min(l.length - 1, Math.floor(hashStr(String(opts.sentenceId)) * l.length))]];
+            })();
+        const prevPose = isPointGesture
+          ? verbPose(gestureVerbOf(opts.prevSentenceId ?? opts.sentenceId), countPosePrev)
+          : (() => {
+              const l = opts.pointBias === 'right'
+                ? ['talkA', 'pointR', 'present', 'count2', 'pointR', 'talkB', 'count1', 'leanIn', 'talkC', 'serious']
+                : opts.pointBias === 'left'
+                  ? ['talkB', 'pointL', 'present', 'count2', 'pointL', 'talkA', 'count1', 'leanIn', 'talkC', 'serious']
+                  : ['talkA', 'talkB', 'present', 'count2', 'pointR', 'count3', 'talkC', 'leanIn', 'serious'];
+              return POSES[l[Math.min(l.length - 1, Math.floor(hashStr(String(opts.prevSentenceId ?? opts.sentenceId)) * l.length))]];
+            })();
         // AUDIT-2 / 1.6 (report §10.2, M1/M2 + §10.3): ARCS, CASCADE and
         // ANTICIPATION on every sentence gesture —
         //  • ANTICIPATION: the first 150ms blends the pose 30% AWAY from
@@ -931,8 +973,14 @@ export class Stickman {
       rLift: liftR,
       lToe: sL.toe,
       rToe: sR.toe,
-      pelvisTilt: Math.sin(ph * Math.PI * 4 + Math.PI / 2) * 4 * S,
-      shoulderTilt: -Math.sin(ph * Math.PI * 4 + Math.PI / 2) * 3 * S,
+      // CR-2 (visual review 2026-12 — THE GLIDE-MARCH): the shipped ±4°
+      // pelvis / ±3° shoulder tilt measured sub-perceptual at the feed —
+      // the walk read as legs on a frontal torso ("no hip rotation, no
+      // shoulder counter-rotation"). The tilt pair rises to the visible
+      // register (±7° hips, −6° shoulders counter) so the stride visibly
+      // rotates the pelvis and the shoulder line answers it.
+      pelvisTilt: Math.sin(ph * Math.PI * 4 + Math.PI / 2) * 7 * S,
+      shoulderTilt: -Math.sin(ph * Math.PI * 4 + Math.PI / 2) * 6 * S,
     } as Pose;
   }
 

@@ -128,6 +128,18 @@ for (const [name, t] of SAMPLE) {
 const SQUINT_SCENES = ['costStack', 'moneyFlow', 'constraintMap', 'checklistPlate', 'fourDoors'];
 let squintFailures = 0;
 const squintRows = [];
+// QC-3 (visual review 2026-12 — THE GATE ENCODES THE REAL BAR): the shipped
+// 9px LINEAR @320 floor measured the rect height through a plain 6x
+// downscale — 9px linear = 54px design type, so ONLY the 62px title rect
+// passed and the sweep certified mush by construction (MG-1's side-card
+// copy was invisible to it). The gate now measures the twin height with the
+// film's own x3.05 scale-law text factor (the review's U5 arithmetic:
+// "13px-equivalent at the twin"), i.e. a rect passes when
+// h * (320/1920) * 3.05 >= 12  ⇔  design type >= 23.6px — the film's own
+// 26px type floor with 2.4px of tolerance. Every registered secondary text
+// rect (band notes, side-card bodies) is now actually measured.
+const SQUINT_FLOOR_PX = 12;
+const SCALE_LAW_TWIN_FACTOR = 3.05;
 {
   const collisionMod = collisionGuardMod;
   for (const sceneType of SQUINT_SCENES) {
@@ -139,21 +151,22 @@ const squintRows = [];
     const cc = createCanvas(1920, 1080);
     drawFrame(cc.getContext('2d'), tl, t, OPTS);
     const texts = (collisionMod.collisionGuard.texts ?? []).filter((tx) => !tx.screen);
-    const below = texts.filter((tx) => tx.h * (320 / 1920) < 9);
-    const minPx = texts.length ? Math.min(...texts.map((tx) => tx.h * (320 / 1920))) : 0;
+    const twinPx = (tx) => tx.h * (320 / 1920) * SCALE_LAW_TWIN_FACTOR;
+    const below = texts.filter((tx) => twinPx(tx) < SQUINT_FLOOR_PX);
+    const minPx = texts.length ? Math.min(...texts.map(twinPx)) : 0;
     const ok = below.length === 0;
     if (!ok) squintFailures++;
     squintRows.push({ scene: sceneType, t, texts: texts.length, minPx: Number(minPx.toFixed(1)), below: below.map((b) => b.id) });
-    console.log(`${ok ? '  ok' : 'FAIL'} squint ${sceneType.padEnd(15)} texts ${String(texts.length).padStart(3)}  min ${minPx.toFixed(1)}px @320  ${below.length ? 'below-9px: ' + below.map((b) => b.id).join(',') : ''}`);
+    console.log(`${ok ? '  ok' : 'FAIL'} squint ${sceneType.padEnd(15)} texts ${String(texts.length).padStart(3)}  min ${minPx.toFixed(1)}px @320  ${below.length ? 'below-' + SQUINT_FLOOR_PX + 'px: ' + below.map((b) => b.id).join(',') : ''}`);
   }
 }
 if (squintFailures > 0) {
   fs.writeFileSync(path.join(REPO, '.render-assets', 'feed-squint-report.json'), JSON.stringify({ squintFailures, rows: squintRows }, null, 2));
-  console.error(`feed-gate: ${squintFailures}/5 data scenes ship text below the 9px @320 floor`);
+  console.error(`feed-gate: ${squintFailures}/5 data scenes ship text below the ${SQUINT_FLOOR_PX}px @320 floor`);
   process.exit(2);
 }
 if (failures > 0) {
   console.error(`feed-gate: ${failures}/${SAMPLE.length} frames FAIL the three feed questions`);
   process.exit(process.argv.includes('--strict') ? 2 : 1);
 }
-console.log('feed-gate: all sample frames pass the three feed questions + the five data scenes pass the 9px @320 squint floor');
+console.log(`feed-gate: all sample frames pass the three feed questions + the five data scenes pass the ${SQUINT_FLOOR_PX}px @320 squint floor`);

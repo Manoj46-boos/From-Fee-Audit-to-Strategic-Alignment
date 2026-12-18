@@ -1119,7 +1119,72 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
     }
   }
 
-  // ── 4c. v8 (panel P0-5): the silence SLAM — each dramatic-silence window
+  // ── 4c. U8 (visual review 2026-12 — ONE CUE PER EVENT CLASS) + SD-2 ──────
+  // The shipped layer covered six classes; bars, doors, chain steps, hold
+  // rows and the statement bloom all reused the pop/tick family, and the
+  // film's payoffs had no melodic recall. The scene→cue mapping table gives
+  // every chart event class its own voice (the cheapest audio upgrade) and
+  // the K motif returns at the three payoff scenes — recognizable with the
+  // picture off.
+  {
+    // U8 — the scene→cue mapping table (voice: timing rule)
+    const SCENE_CUES: Array<{ type: string; voice: 'penTick' | 'cardPop' | 'kStrike' | 'coin' | 'swell'; rule: 'sentences' | 'bars' | 'build'; vol?: number }> = [
+      // row landing = pen tick (per sentence, the hold-event scenes)
+      { type: 'costStack', voice: 'penTick', rule: 'sentences' },
+      { type: 'checklistPlate', voice: 'penTick', rule: 'sentences' },
+      { type: 'waterfall', voice: 'penTick', rule: 'sentences' },
+      { type: 'redFlags', voice: 'penTick', rule: 'sentences' },
+      { type: 'renewalBrief', voice: 'penTick', rule: 'sentences' },
+      { type: 'caseFile', voice: 'penTick', rule: 'sentences', vol: 0.6 },
+      // bar arrival = paper pop at the bar's build time
+      { type: 'gapBars', voice: 'cardPop', rule: 'bars', vol: 0.8 },
+      { type: 'attributionBars', voice: 'cardPop', rule: 'bars', vol: 0.8 },
+      { type: 'trendBars', voice: 'cardPop', rule: 'bars', vol: 0.8 },
+      // door open = K strike (the door the sentence names)
+      { type: 'fourDoors', voice: 'kStrike', rule: 'sentences', vol: 0.9 },
+      // chain pulse = tick shimmer (three quick ticks at the node steps)
+      { type: 'moneyFlow', voice: 'coin', rule: 'sentences', vol: 0.5 },
+    ];
+    for (const cue of SCENE_CUES) {
+      for (const b of tl.beats) {
+        if (b.beat.scene.type !== cue.type) continue;
+        const vol = Math.max(0.35, bgmVolume) * (cue.vol ?? 0.8);
+        if (cue.rule === 'sentences') {
+          // one cue per sentence start (the event the eye parses); startMs
+          // is the sentence's ABSOLUTE time on the film clock
+          for (const sn of b.sentences.slice(1, 9)) {
+            const tSec = sn.startMs / 1000;
+            if (cue.voice === 'penTick') addPenTick(L, R, tSec, vol);
+            else if (cue.voice === 'kStrike') addKStrike(L, R, tSec, vol);
+            else if (cue.voice === 'coin') addCoin(L, R, tSec, vol);
+            else addCardPop(L, R, tSec, vol);
+          }
+        } else {
+          // bars: the build slots (320 + i·300ms — the bars' own schedule)
+          const n = Math.min(8, Math.round((b.endMs - b.startMs) / 1200));
+          for (let i = 0; i < n; i++) addCardPop(L, R, (b.startMs + 320 + i * 300) / 1000, vol);
+        }
+      }
+    }
+    // statement bloom = low swell (the statement plates' floor bloom)
+    for (const b of tl.beats) {
+      if (b.beat.scene.type === 'bigLine' || b.beat.scene.type === 'closingPlate') {
+        addRiser(L, R, b.startMs / 1000, 1.2, bgmVolume * 0.35);
+      }
+    }
+    // SD-2 — THE PAYOFF RECALL: the K motif returns at the film's three
+    // payoff moments (the $50,000 reveal, the four-doors decision, the
+    // closing thesis) — the channel becomes recognizable with the picture
+    // off, not only at chapter cards.
+    for (const b of tl.beats) {
+      const k = b.beat.scene.sceneKey ?? '';
+      if (k === 'hook-50k' || k === 'c7-doors' || b.beat.scene.type === 'closingPlate') {
+        addKMotif(L, R, (b.startMs + 900) / 1000, Math.max(0.4, bgmVolume * 0.85));
+      }
+    }
+  }
+
+  // ── 4c2. v8 (panel P0-5): the silence SLAM — each dramatic-silence window
   // ends with the signature K-motif chime landing exactly on the payoff
   // word. The motif was previously heard only on chapter cards; the twist
   // beat now gets the brand's own sound at the single most important

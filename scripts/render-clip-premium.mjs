@@ -205,8 +205,14 @@ const tl = buildTimeline(manifest, FPS);
 // PP-1 audit-spine tracker · PP-2 receipt chip · PP-3 statement bloom ·
 // PP-4 hold tick. Wraps the exported SCENES registry; no engine edit needed
 // for the pass itself (the U3 sentence-settle rides in scenes-audit.ts).
+// U2 (visual review 2026-12 — THE HEARTBEAT & SET-DRESSING PASS) rides the
+// production chain: the review's own one-line install after the shipped
+// pass — frieze rail, corner light shafts, floor inlay pulse, chain dots,
+// row caret — the same layer the Kaggle notebook renders through.
 const { installPremiumPass } = await import('./premium-pass.mjs');
 installPremiumPass(BUILD, { require, path, chapterStarts: tl.chapters.map((c) => c.startMs) });
+const { installPremiumPassV2 } = await import('./premium-pass-v2.mjs');
+installPremiumPassV2(BUILD, { require, path });
 
 console.log('chapter cards:', tl.chapterCards.map((c) => c.startMs).join(', '));
 console.log(`timeline: ${(tl.durationMs / 60000).toFixed(2)} min · ${tl.beats.length} beats · ${tl.totalFrames} frames · ${Object.keys(manifest.lines).length} voiced lines`);

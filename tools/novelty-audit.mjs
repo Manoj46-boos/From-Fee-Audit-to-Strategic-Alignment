@@ -265,6 +265,15 @@ if (allP.length) {
 if (subfloor.length) {
   for (const w of subfloor.slice(0, 12)) console.log(`  @${(w.t / 1000).toFixed(0)}s p90=${w.p90}`);
 }
+// U6/QC-4 (visual review 2026-12 — THE GATE MATCHES THE MARKET BAR): the
+// 3s static gate passed 17-21s single-framing runs because captions count
+// as change; the 6s sub-floor register (p90 delta < 1.10) is the machine
+// check for the 14-second law — a window where NOTHING acted now FAILS the
+// audit (exit 2), same contract as the dead-window gate.
+if (subfloor.length) {
+  console.error(`novelty-audit: ${subfloor.length} sub-floor 6s windows (p90 delta < ${SUBFLOOR.toFixed(2)}) — the 14-second law is violated; fix with a hold event, reposition or pulse`);
+  process.exit(2);
+}
 for (const r of dead) {
   console.log(`  ⚠ ${(r[0] / 1000).toFixed(0)}s → ${((r[r.length - 1] + step) / 1000).toFixed(0)}s (${(r.length * step / 1000).toFixed(0)}s) — swipe risk: fix with a chart draw, prop pop, camera move or cut`);
 }

@@ -67,7 +67,16 @@ export function installPremiumPass(B, opts = {}) {
   // plate their own labels, so the chip repeated the frame's number at
   // two scales (QC-04) and held the payoff frame at its density ceiling
   // (SB-02). Both scenes join the chip's stand-down list.
-  const NO_CHIP = new Set(['endScreen', 'commentPrompt', 'statPlate', 'fourDoors']);
+  // MG-3 + U10 (visual review 2026-12 — THE CHROME DIET): gapBars repeats
+  // its own hero number at a second scale (the defect class the stand-down
+  // list was built for), and the two densest scenes (caseFile,
+  // checklistPlate) stacked FIVE chrome layers — the receipt chip stands
+  // down on all three. The spine tag and captions stay (orientation +
+  // accessibility); the hold tick additionally stands down on the two
+  // densest frames (NO_TICK) — one chrome layer less exactly where the
+  // lower third crowded.
+  const NO_CHIP = new Set(['endScreen', 'commentPrompt', 'statPlate', 'fourDoors', 'gapBars', 'caseFile', 'checklistPlate']);
+  const NO_TICK = new Set(['caseFile', 'checklistPlate']);
   // chapter kickers for the TEST chip (ch1 intro, ch2-6 tests 1-5, ch7 decision)
   const CHAPTER_TAG = ['THE BRIEF', 'TEST 1 OF 5', 'TEST 2 OF 5', 'TEST 3 OF 5', 'TEST 4 OF 5', 'TEST 5 OF 5', 'THE DECISION'];
 
@@ -396,7 +405,7 @@ export function installPremiumPass(B, opts = {}) {
       }
       if (isStatement) {
         drawBloom(g.ctx, g.W, g.H, g.t);
-      } else if (!NO_CHIP.has(name)) {
+      } else if (!NO_CHIP.has(name) && !NO_TICK.has(name)) {
         drawHoldTick(g.ctx, g.W, g.H, g.t);
       }
       // the receipt draws OVER the scene content (it is the frame's top read)

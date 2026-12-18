@@ -17,9 +17,21 @@
  * (W, H, t) and a family-seeded hash.
  */
 
-import { rgba, PALETTE, mixHex } from './theme';
+import { rgba, PALETTE, mixHex, getWashChapter } from './theme';
 import { hash01 } from './easing';
 import { frameContext, type FrameFamily } from './composition';
+
+/** BP-3 (visual review 2026-12 — THE FLOOR REACTS): the meridian inlay was
+ *  identical static wallpaper in every chapter — the designed asset never
+ *  dimmed, swept or took the chapter's tone. The inlay gold now mixes the
+ *  wash chapter's own accent (jade in up-chapters, garnet in down, steel in
+ *  steel), so the color journey reaches the FLOOR — and the U2 guest pass
+ *  supplies the motion (its 4.8s inlay pulse rides the same lines). */
+function inlayGold(): string {
+  const ch = getWashChapter();
+  const accent = ch % 3 === 1 ? PALETTE.up : ch % 3 === 2 ? PALETTE.down : PALETTE.gold;
+  return mixHex(PALETTE.gold, accent, 0.34);
+}
 
 const STAGE_TABLE: Record<FrameFamily, {
   horizonY: number;
@@ -76,9 +88,11 @@ export function drawStageWorld(
   ctx.fillStyle = g;
   ctx.fillRect(0, horizonY - H * 0.016, W, H * 0.02);
   // THE MERIDIAN INLAY — champagne perspective lines converging to the VP
+  // (BP-3: the lines carry the chapter's own accent tint)
   const vpx = W * 0.5;
   const vpy = horizonY;
-  ctx.strokeStyle = rgba(PALETTE.gold, st.floorAlpha * 0.75);
+  const inlayCol = inlayGold();
+  ctx.strokeStyle = rgba(inlayCol, st.floorAlpha * 0.75);
   ctx.lineWidth = Math.max(3, W * 0.0022);
   for (let i = 0; i < st.floorLines; i++) {
     const spread = 0.28 + hash01(i * 7.3 + 11) * 0.9;
@@ -94,12 +108,12 @@ export function drawStageWorld(
     const rx = W * 0.22;
     const ry = (H - horizonY) * 0.16;
     const shimmer = 0.5 + 0.5 * Math.sin(t / 5200);
-    ctx.strokeStyle = rgba(PALETTE.gold, 0.10 + shimmer * 0.06);
+    ctx.strokeStyle = rgba(inlayCol, 0.10 + shimmer * 0.06);
     ctx.lineWidth = Math.max(3, W * 0.002);
     ctx.beginPath();
     ctx.ellipse(vpx, ringY, rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = rgba(PALETTE.gold, 0.06 + shimmer * 0.04);
+    ctx.strokeStyle = rgba(inlayCol, 0.06 + shimmer * 0.04);
     ctx.beginPath();
     ctx.ellipse(vpx, ringY, rx * 0.62, ry * 0.62, 0, 0, Math.PI * 2);
     ctx.stroke();

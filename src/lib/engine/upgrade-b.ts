@@ -33,6 +33,16 @@ export type HoldEvent =
   | { kind: 'numeralGlint'; p: number; row: number }
   | { kind: 'presenterReAim'; target: number; p: number };
 
+/** U6 (visual review 2026-12 — the generalized hold sweep): every event
+ *  variant maps to the row/item the event lands on, so any scene family can
+ *  consume the scheduler with a single `holdRow(ev, fallback)` call. */
+export function holdRow(ev: HoldEvent | null, fallback: number): number {
+  if (!ev) return fallback;
+  if (ev.kind === 'chipFlash') return ev.slot;
+  if (ev.kind === 'presenterReAim') return ev.target;
+  return ev.row;
+}
+
 const HOLD_PERIOD_MS = 5200; // under the 5-7s cadence bar
 
 /**
@@ -150,7 +160,13 @@ export function entranceMove(sceneKey: string, t: number, dur = 620, dist = 44):
 export function cameoWalkPlan(g: { W: number; sceneT: number }, x: number): {
   active: boolean; waiting: boolean; fromX: number; walkMs: number; localT: number; walkStart: number;
 } {
-  const walkStart = 430;   // the card's land window finishes first
+  // AN-3 (visual review 2026-12 — THE DEAD SEAM): the walk waited 430ms for
+  // the card's land window, so every host-to-plate seam drew ~1s of
+  // near-empty stage (outgoing faded, kicker barely in, figure off-frame).
+  // The walk now starts at 240ms — content leads at 120ms, the walker
+  // crosses the threshold while the outgoing exit finishes. The seam gap
+  // shrinks ~380ms at every entrance.
+  const walkStart = 240;
   const walkMs = 1150;
   const off = g.W + 130;
   const fromX = x < g.W / 2 ? Math.min(x - 430, -130) : Math.max(x + 430, off);
