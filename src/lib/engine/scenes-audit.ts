@@ -157,7 +157,9 @@ function auditBg(g: SceneCtx, opts: { strength?: number; bokeh?: number; window?
  *  alternate bench+cabinet / rail+coat-stand / credenza+bench so adjacent
  *  chapters never reuse one dressing. Pure function of (W, H, chapterIdx). */
 function roomPropLayer(ctx: CanvasRenderingContext2D, W: number, H: number, chapterIdx: number): void {
-  const floorY = H * 0.80;                       // the props' ground line
+  // the props ground at the wall-floor junction (the room's back plane) —
+  // above the caption band, clear of the focal band, at the frame flanks
+  const floorY = H * 0.715;
   const variant = ((chapterIdx % 3) + 3) % 3;
   const prop = rgba('#0C1826', 0.55);            // the room's own shadow family
   const propEdge = rgba('#31435C', 0.5);
@@ -165,25 +167,25 @@ function roomPropLayer(ctx: CanvasRenderingContext2D, W: number, H: number, chap
   ctx.save();
   if (variant !== 1) {
     ctx.fillStyle = prop;
-    roundRect(ctx, 34, floorY - 26, 190, 18, 7);
+    roundRect(ctx, 26, floorY - 24, 168, 16, 6);
     ctx.fill();
     ctx.fillStyle = propEdge;
-    ctx.fillRect(46, floorY - 10, 10, 14);
-    ctx.fillRect(196, floorY - 10, 10, 14);
+    ctx.fillRect(38, floorY - 9, 9, 12);
+    ctx.fillRect(172, floorY - 9, 9, 12);
   } else {
     ctx.strokeStyle = prop;
     ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(84, floorY);
-    ctx.lineTo(84, floorY - 118);
+    ctx.moveTo(74, floorY + 6);
+    ctx.lineTo(74, floorY - 104);
     ctx.stroke();
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(84, floorY - 104);
-    ctx.lineTo(138, floorY - 104);
+    ctx.moveTo(74, floorY - 90);
+    ctx.lineTo(124, floorY - 90);
     ctx.stroke();
     ctx.fillStyle = prop;
-    roundRect(ctx, 96, floorY - 84, 30, 62, 6);   // the coat body
+    roundRect(ctx, 84, floorY - 72, 28, 54, 6);   // the coat body
     ctx.fill();
   }
   ctx.restore();
@@ -191,23 +193,23 @@ function roomPropLayer(ctx: CanvasRenderingContext2D, W: number, H: number, chap
   ctx.save();
   if (variant !== 2) {
     ctx.fillStyle = prop;
-    roundRect(ctx, W - 218, floorY - 74, 168, 74, 9);
+    roundRect(ctx, W - 206, floorY - 66, 158, 66, 8);
     ctx.fill();
     ctx.strokeStyle = propEdge;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(W - 218, floorY - 38);
-    ctx.lineTo(W - 50, floorY - 38);
+    ctx.moveTo(W - 206, floorY - 33);
+    ctx.lineTo(W - 48, floorY - 33);
     ctx.stroke();
   } else {
     ctx.strokeStyle = prop;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.moveTo(W - 246, floorY - 128);
-    ctx.lineTo(W - 44, floorY - 128);
+    ctx.moveTo(W - 234, floorY - 112);
+    ctx.lineTo(W - 40, floorY - 112);
     ctx.stroke();
     ctx.fillStyle = prop;
-    roundRect(ctx, W - 196, floorY - 58, 152, 58, 8);  // the credenza
+    roundRect(ctx, W - 188, floorY - 50, 144, 50, 7);  // the credenza
     ctx.fill();
   }
   ctx.restore();

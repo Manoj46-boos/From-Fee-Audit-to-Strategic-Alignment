@@ -285,6 +285,13 @@ export function hostScene(g: SceneCtx): void {
   // arrives ONCE per scene.
   let x = perch ? perchX : hxTarget;
   let walkPhase: number | undefined;
+  // AD-2 + AD-3 (Premium Visual Review 2026-12 — THE GRAMMAR'S SECOND AXIS
+  // + THE 21.4s HOLD): computed once here — long multi-sentence holds
+  // re-seat the host at EVERY sentence boundary, for BOTH entrances (the
+  // shipped 'none' entrance beats stage the host pre-placed; they re-seat
+  // the same way without an opening walk).
+  const siHost = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
+  const reseatGoverns = siHost >= 1 && g.beatDurMs >= 12_000;
   let arrivePose = Stickman.poseAt(g.t, {
     gesture,
     speaking: g.speaking,
@@ -339,32 +346,8 @@ export function hostScene(g: SceneCtx): void {
       x = to;
     }
     // AD-2 + AD-3 (Premium Visual Review 2026-12 — THE GRAMMAR'S SECOND
-    // AXIS + THE 21.4s HOLD): 28 host beats share one staging grammar whose
-    // only variation axes were chapter tone and entrance — by minute 5 the
-    // viewer can name the next frame; and the film's longest single-staging
-    // hold (c2-sbl, 21.4s) rested on one composition between the 14s law's
-    // single seam. Long multi-sentence holds now RE-SEAT AT EVERY SENTENCE
-    // BOUNDARY: each new sentence (si >= 1) on a beat >= 12s walks the host
-    // to its alternating block during the sentence's first 1.1s (from = the
-    // previous sentence's block — a pure function of (si, sentenceT),
-    // scrub-safe; the certified walk machinery carries stride squash, dust
-    // and smear). The staging now changes every 5-9s on the long holds.
-    const siHost = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
-    if (siHost >= 1 && g.beatDurMs >= 12_000 && g.sentenceT !== undefined) {
-      const toB = HOST_BLOCKS[siHost % 2 === 0 ? 0 : 2];
-      const fromB = siHost === 1 ? hxRest : HOST_BLOCKS[(siHost - 1) % 2 === 0 ? 0 : 2];
-      const mvT = g.sentenceT;
-      if (Math.abs(toB - fromB) > 40) {
-        if (mvT >= 0 && mvT < 1100) {
-          const wp = walkIn(mvT, fromB, toB, 1100, arrivePose, HOST_SCALE, 7);
-          x = wp.x;
-          walking = wp.walking;
-          if (wp.walking) walkPhase = wp.phase;
-        } else {
-          x = toB;
-        }
-      }
-    }
+    // AXIS + THE 21.4s HOLD): the re-seat EXECUTES below the entrance
+    // branches — it governs both 'walk' and 'none' entrances.
     // S10 + U-4 Patch A (Market-Standard Visual Audit — THE RUN-CLOCK BODY
     // BUDGET): one body event per 12 seconds of static staging — a restage
     // keyed on RUN time, not only on quiet 8s+ beats. Any static hold past
@@ -381,7 +364,7 @@ export function hostScene(g: SceneCtx): void {
     // the current sentence (the stage move owns its own seam; the 14s take
     // is the machine-enforced floor).
     const beatDue = (stageMoves(g.sentenceId).length === 0 && g.beatDurMs >= 8000) || g.beatDurMs > 14_000;
-    if (!walking && (runDue || beatDue)
+    if (!reseatGoverns && !walking && (runDue || beatDue)
         && stageStartIdx(g.sentenceId) === stageRestIdx(g.sentenceId)) {
       const seam = runDue
         ? arrivedMs + BUDGET_MS                      // fire ON the 12s budget line
@@ -401,6 +384,33 @@ export function hostScene(g: SceneCtx): void {
         } else if (mvT >= 1100) {
           x = to;
         }
+      }
+    }
+  }
+  // AD-2 + AD-3 (Premium Visual Review 2026-12 — THE RE-SEAT EXECUTES): each
+  // new sentence (si >= 1) on a beat >= 12s walks the host to its
+  // alternating block during the sentence's first 1.1s — from = the previous
+  // sentence's block (a pure function of (si, sentenceT), scrub-safe; the
+  // certified walk machinery carries stride squash, dust and smear). The
+  // staging now changes every 5-9s on the long holds. Walks between the
+  // blocks stay right of x≈360 — the pre-placed banker (x=105, envelope
+  // ±149) is never crossed, so the R5 guard arbitration holds.
+  if (!perch && reseatGoverns && !walking
+      && g.sceneT >= (entrance === 'walk' ? 1500 : 0)
+      && g.sentenceT !== undefined) {
+    const toB = HOST_BLOCKS[siHost % 2 === 0 ? 0 : 2];
+    const fromB = siHost === 1
+      ? (entrance === 'walk' ? hxRest : hxTarget)
+      : HOST_BLOCKS[(siHost - 1) % 2 === 0 ? 0 : 2];
+    const mvT = g.sentenceT;
+    if (Math.abs(toB - fromB) > 40) {
+      if (mvT >= 0 && mvT < 1100) {
+        const wp = walkIn(mvT, fromB, toB, 1100, arrivePose, HOST_SCALE, 7);
+        x = wp.x;
+        walking = wp.walking;
+        if (wp.walking) walkPhase = wp.phase;
+      } else {
+        x = toB;
       }
     }
   }
