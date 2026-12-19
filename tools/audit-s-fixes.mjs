@@ -45,7 +45,7 @@ const OUTDIR = arg('out', '/tmp/audit-s-evidence');
 fs.mkdirSync(OUTDIR, { recursive: true });
 
 const engineSrc = [
-  'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
+  'theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
   'collision', 'scene-context', 'scene-props', 'scenes-suite', 'scenes-audit',
   'analytics', 'script-data', 'timeline', 'director', 'thumbnail', 'shorts',
 ].map((f) => path.join(REPO, 'src', 'lib', 'engine', f + '.ts')).filter((f) => fs.existsSync(f));

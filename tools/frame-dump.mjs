@@ -38,7 +38,7 @@ const flag = (name) => process.argv.includes(`--${name}`);
 
 if (flag('rebuild') || !fs.existsSync(path.join(BUILD, 'director.js'))) {
   const files = [
-    'theme', 'easing', 'effects', 'stickman', 'stickman-v2', 'charts', 'textfx',
+    'theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'collision', 'scene-context', 'scene-props', 'scenes-suite', 'scenes-audit',
     'analytics', 'script-data', 'timeline', 'director', 'thumbnail', 'shorts',
     'scenes-suite', 'scenes-audit', 'stage', 'collision', 'composition', 'perception',

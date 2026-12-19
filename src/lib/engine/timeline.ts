@@ -203,11 +203,46 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
             }
             return { t: s.startMs + t, d, w: out };
           });
-          captionLines.push({
-            start: s.startMs,
-            end: s.startMs + s.audioDurMs,
-            words: punctuated,
-          });
+          // AN-2 (visual review 2026-12 — THE 15.4-SECOND PILL): one slow
+          // sentence held ONE caption pill for 15.4s with only the highlight
+          // sweeping — the film's most-read element outstayed its welcome
+          // (line 0-7-0, the Capgemini beat). Long sentences now SPLIT on
+          // the word clock: the pill rotates every ~6.8s at the clause
+          // boundary nearest each time midpoint, so the caption keeps
+          // pace with the narration instead of outliving it. Deterministic;
+          // the karaoke clocks ride the split words unchanged.
+          const CAPTION_MAX_MS = 6800;
+          const segStarts: number[] = [0];
+          if (s.audioDurMs > CAPTION_MAX_MS && punctuated.length >= 8) {
+            const nSeg = Math.ceil(s.audioDurMs / CAPTION_MAX_MS);
+            const isClauseEnd = (i: number) => /[,;:.!?—–”“)%]$/.test(punctuated[i]?.w ?? '');
+            for (let q = 1; q < nSeg; q++) {
+              const tTarget = (s.audioDurMs * q) / nSeg;
+              let best = -1;
+              let bestScore = Infinity;
+              for (let i = 1; i < punctuated.length - 3; i++) {
+                const wAbs = punctuated[i].t - s.startMs;
+                const score = Math.abs(wAbs - tTarget) + (isClauseEnd(i) ? 0 : 1400);
+                if (score < bestScore) { bestScore = score; best = i; }
+              }
+              if (best > segStarts[segStarts.length - 1]) segStarts.push(best);
+            }
+          }
+          for (let sg = 0; sg < segStarts.length; sg++) {
+            const w0 = segStarts[sg];
+            const w1 = sg + 1 < segStarts.length ? segStarts[sg + 1] : punctuated.length;
+            const segWords = punctuated.slice(w0, w1);
+            if (!segWords.length) continue;
+            const segStart = sg === 0 ? s.startMs : segWords[0].t;
+            const segEnd = sg + 1 < segStarts.length
+              ? punctuated[segStarts[sg + 1]].t
+              : s.startMs + s.audioDurMs + 240;
+            captionLines.push({
+              start: segStart,
+              end: segEnd,
+              words: segWords,
+            });
+          }
         }
       }
       now += beatDur;

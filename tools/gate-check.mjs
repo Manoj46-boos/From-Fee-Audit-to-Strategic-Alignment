@@ -42,7 +42,7 @@ const OUT = arg('out', undefined);
 // ── build (same recipe as frame-dump.mjs) ────────────────────────────────────
 if (!fs.existsSync(path.join(BUILD, 'director.js'))) {
   const files = [
-    'theme', 'easing', 'effects', 'stickman', 'stickman-v2', 'charts', 'textfx',
+    'theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'collision', 'scene-context', 'scene-props', 'scenes-suite', 'scenes-audit',
     'analytics', 'script-data', 'timeline', 'director', 'thumbnail', 'shorts',
   ].map((f) => path.join(REPO, 'src', 'lib', 'engine', f + '.ts'));
@@ -104,7 +104,12 @@ const lum = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
 
 const rows = [];
 let fails = 0;
-for (let t = 2000; t < tl.durationMs; t += STEP) {
+// QA-fix (visual review 2026-12): the sweep's last sample landed INSIDE
+// the designed 1.1s fade-to-ink outro (director.ts fadeOut) and scored
+// the veil as "mush" — a false positive on the film's intentional
+// ending. The sweep now evaluates the FILM, stopping before the outro
+// veil window.
+for (let t = 2000; t < tl.durationMs - 1400; t += STEP) {
   drawFrame(fctx, tl, t, OPTS);
   fx.drawImage(frame, 0, 0, FW, FH);
   const d = fx.getImageData(0, 0, FW, FH).data;

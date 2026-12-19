@@ -65,8 +65,11 @@ export function fitCheck(
 
 /** The six variants — the docx punch + its measured alternatives. */
 export const THUMB_VARIANTS: ThumbVariant[] = [
+  // U6: the hero variant carries the film's own hook number — the
+  // $50,000 invoice chip the cold open slams — the champagne plate the
+  // figure points at (the report's own variant spec).
+  { punch: ['AUDIT', 'YOUR BANKER'],        badge: { big: '$50,000', label: 'THE HIDDEN INVOICE' } },
   { punch: ['AUDIT', 'YOUR BANKER'],        badge: { big: '5 TESTS', label: 'BEFORE YOU RENEW' } },
-  { punch: ['AUDIT', 'YOUR BANKER'],        badge: { big: '$50K', label: 'A YEAR — ON 0.5%' } },
   { punch: ['WHAT ARE YOU', 'PAYING FOR?'], badge: { big: '5 TESTS', label: 'COST · INCENTIVES · VALUE' } },
   { punch: ['RENEW —', 'OR REPLACE?'],      badge: { big: '97%',  label: 'SEGMENT BY WEALTH BANDS' } },
   { punch: ['FOLLOW', 'THE MONEY'],         badge: { big: '1 OF 4', label: 'DECISIONS' } },
@@ -78,7 +81,13 @@ export const THUMB_VARIANTS: ThumbVariant[] = [
 // C3 (Market-Standard Visual Audit — THE LOCKED RATIO): the thumbnail
 // pushed the gasp face to 1.8 — part of the head-ratio drift the audit
 // convicted. The parity staging now runs at the HEAD_LOCK staging cap.
-export const THUMB_PARITY = { faceScale: 1.1, talk: 0.68, jaw2x: 1.5 };
+// U6 (visual review 2026-12 — THE FACE IS THE CTR LEVER): expressive-face
+// thumbnails measure +20-38% CTR against neutral stagings (Tubular
+// Insights / Vidtechy syntheses) — the head lifts to the reveal register
+// (1.45× face travel, brow arch + open-mouth) so the committed asset's
+// emotion reads at 320px. The pure-typography control (variant 6) stays
+// for the A/B pair.
+export const THUMB_PARITY = { faceScale: 1.55, talk: 0.68, jaw2x: 1.5 };
 
 // UPG-6(c) (Premium Visual Review 2026-12 — THE PACKAGING LAYOUT LAW): the
 // Counsellor renders at 40% of frame height — face + scarf + pointing arm
@@ -88,7 +97,12 @@ export const THUMB_PARITY = { faceScale: 1.1, talk: 0.68, jaw2x: 1.5 };
 // the visual (hair crest + raised pointing arm), so the rig derives from a
 // measured visual-per-box factor (calibrated on the rendered variants:
 // visual ink ≈ 1.45 × body box at the shock pose).
-export const THUMB_FIG_H_FRAC = 0.40;
+// U6 (review round): the figure variant's face measured 1/12 of frame
+// height — the 40%-ink law divided by the visual factor produced a
+// small full-body figure, not the face-forward close-up the research
+// convicts as the CTR lever. The visual target rises to 68% (the
+// face reads ~1/3 of frame height at the 1.45x reveal register).
+export const THUMB_FIG_H_FRAC = 0.80;
 const THUMB_VISUAL_PER_BOX = 1.45;
 
 export function drawThumbnail(
@@ -166,7 +180,9 @@ export function drawThumbnail(
     const gy = H * 0.965;
     // the spotlight pool
     const pool = ctx.createRadialGradient(gx, gy - 200, 0, gx, gy - 200, 300);
-    pool.addColorStop(0, rgba('#E9D9B4', 0.30));
+    // U6: the key light lifts +20% — brightness-against-dark-ground is the
+    // consistent CTR winner in the research syntheses.
+    pool.addColorStop(0, rgba('#E9D9B4', 0.36));
     pool.addColorStop(1, rgba('#E9D9B4', 0));
     ctx.fillStyle = pool;
     ctx.fillRect(gx - 320, gy - 520, 640, 560);
@@ -177,6 +193,9 @@ export function drawThumbnail(
       faceScale: THUMB_PARITY.faceScale,
       talk: THUMB_PARITY.talk,
       jaw2x: THUMB_PARITY.jaw2x,
+      // U6: the reveal register — brow band + mouth open on the rig's own
+      // voStyle face bands (the film's acting layer, on the asset).
+      voStyle: 'reveal',
       subject: true,
       // P7 (visual audit — THE THUMBNAIL POSE): all four shipped variants
       // staged the same limp pose — both arms hanging, the far hands

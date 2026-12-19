@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 if (!fs.existsSync(path.join(BUILD, 'director.js'))) {
   const { execSync } = await import('node:child_process');
   const files = [
-    'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
+    'theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'scene-context', 'scene-props', 'scale-law', 'scenes-suite', 'scenes-audit',
     'analytics', 'script-data', 'timeline', 'director', 'thumbnail', 'shorts',
   ].map((f) => path.join(REPO, 'src', 'lib', 'engine', f + '.ts'));

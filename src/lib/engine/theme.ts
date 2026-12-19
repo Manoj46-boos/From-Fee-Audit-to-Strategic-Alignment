@@ -63,9 +63,15 @@ export interface Palette {
 }
 
 export const PALETTE: Palette = {
-  bgTop: '#17293B',
-  bgBottom: '#0B1622',
-  bgSoft: '#1E3247',
+  // AR-1 / U4 (visual review 2026-12 — THE PHONE LUMINANCE FLOOR): the
+  // room's base values lifted one luminance step (bgTop +8, bgBottom +9,
+  // bgSoft +7 in luma terms) — the critique measured large canvas regions
+  // in the bottom luminance band on the 320px feed twin ("a dark void with
+  // gold bits" on a phone at low brightness). The plate/card values are
+  // untouched — the separation between ROOM and PLATE widens with the lift.
+  bgTop: '#1B3045',
+  bgBottom: '#0F1D2C',
+  bgSoft: '#233B54',
   ink: '#F1ECE1',
   inkSoft: '#B9BFC6',
   inkFaint: '#7C8894',
@@ -653,9 +659,16 @@ export function scenePlate(
   family: string | null = null,
   opts: { furniture?: boolean } = {}
 ): void {
+  // AR-3 / AD-4 (visual review 2026-12 — THE NAVY ANCHOR): the 'up' and
+  // 'down' room BASES were full teal (#143339) / burgundy (#37262B) fields
+  // — the critique measured the whole frame leave the navy Meridian Suite
+  // on both ("one rogue scene reads like a different video"). Both bases
+  // now anchor to the navy family and keep only a WHISPER of their family
+  // hue; the jade/garnet identity stays in the corner glows, the numerals
+  // and the accent chips.
   const softBase =
-    tone === 'up' ? PALETTE.upSoft
-    : tone === 'down' ? PALETTE.downSoft
+    tone === 'up' ? mixHex(PALETTE.bgSoft, PALETTE.upSoft, 0.06)
+    : tone === 'down' ? mixHex(PALETTE.bgSoft, PALETTE.downSoft, 0.30)
     : tone === 'gold' ? PALETTE.goldWash
     // R-7: the steel room washes its own family (the S-9 cap holds)
     : tone === 'steel' ? STEEL_TONE.soft
@@ -675,7 +688,16 @@ export function scenePlate(
     : tone === 'gold' ? (navyAccent as string)
     : tone === 'steel' ? (navyAccent as string)
     : PALETTE.up,
-    0.22
+    // AD-4 (visual review 2026-12 — THE GARNET CEILING): the 'down' rooms
+    // washed the ENTIRE frame crimson-brown — the wall, floor and glow
+    // left the navy Meridian Suite that six chapter cards trained the
+    // viewer on ("one rogue scene reads like a different video"). Garnet
+    // stays the warning ACCENT (flags, chips, the down numerals); the
+    // room wash caps at 0.09 so the walls hold the suite's navy ground.
+    // the 'up' wash caps like the garnet one (AR-3: the chapter-3 walls
+    // read mid-teal-green at the shipped 0.22 — the jade accent stays in
+    // the corners and the data accents, not the walls)
+    tone === 'down' ? 0.09 : tone === 'up' ? 0.05 : 0.22
   );
   // AD-03 (report flaw register · THE CONVERGING ROOMS): the VISIBLE room
   // field carries the same per-chapter drift paintBg applies to its corner
@@ -685,7 +707,12 @@ export function scenePlate(
   // — inside the S-9 navy/sage clamp (polish, not surgery), measured on the
   // rendered corner wash in evidence3 (AD-03 pair).
   const roomTint: [string, number] | null =
-    washChapter === 3 ? [PALETTE.sage, 0.30]
+    // AR-3 (visual review 2026-12 — THE SAGE CEILING): the shipped 0.30
+    // sage tint drifted the chapter-3 walls to mid-teal-green, loosening
+    // the navy anchor the same review convicted on the crimson room. The
+    // tint caps at 0.14 — the chapter keeps a DISTINCT stop (AD-03's
+    // journey law) inside the navy/sage family.
+    washChapter === 3 ? [PALETTE.sage, 0.14]
     : washChapter === 4 ? [PALETTE.gold, 0.26]
     : null;
   const soft2 = roomTint ? mixHex(soft, roomTint[0], roomTint[1]) : soft;
@@ -697,10 +724,14 @@ export function scenePlate(
   // navy cards always hang on a dark mass (the audit's U6b floor).
   const paleRoom = washChapter === 4 || washChapter >= 6;
   const deepen = roomLookNow() === 'lab' ? 0.34 : paleRoom ? Math.max(0.22, 0.16) : 0.16;
+  // AR-1 companion: the deepening's bottom stop caps at 1.05× — the old
+  // 1.35× parked the lower third of every data room in the bottom
+  // luminance band on the feed twin.
+  const deepCap = Math.min(deepen, 0.20);
   const dg = ctx.createLinearGradient(0, 0, 0, H);
-  dg.addColorStop(0, rgba(PALETTE.shadow, deepen * 0.5));
-  dg.addColorStop(0.75, rgba(PALETTE.shadow, deepen));
-  dg.addColorStop(1, rgba(PALETTE.shadow, deepen * 1.35));
+  dg.addColorStop(0, rgba(PALETTE.shadow, deepCap * 0.5));
+  dg.addColorStop(0.75, rgba(PALETTE.shadow, deepCap));
+  dg.addColorStop(1, rgba(PALETTE.shadow, deepCap * 1.05));
   ctx.fillStyle = dg;
   ctx.fillRect(-96, -96, W + 192, H + 192);
   // the chapter's top-edge architecture: one committed gold rail per family
@@ -817,7 +848,12 @@ export function paintBg(
 
   const pulse = 0.5 + 0.5 * Math.sin(t / 6000);
   let wash =
-    chapterTone === 'up' ? PALETTE.up
+    // AR-3 (review round 3 — THE LAST TEAL DRIVER): the 'up' corner glow
+    // painted RAW jade over the navy wall — the measured -7° hue pull was
+    // exactly the glow's alpha-weighted delta. The jade glow anchors to
+    // the navy family (the same treatment the U9 fix gave gold/steel):
+    // the chapter keeps its cool identity in the glow, the WALL holds navy.
+    chapterTone === 'up' ? mixHex(PALETTE.up, PALETTE.bgSoft, 0.55)
     : chapterTone === 'down' ? PALETTE.down
     // U9 (Market-Standard Visual Audit — panel pass 2): the report's own
     // sentence — "re-anchor them to the navy family with a warm cast" —

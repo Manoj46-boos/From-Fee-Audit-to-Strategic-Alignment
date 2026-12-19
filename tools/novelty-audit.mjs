@@ -34,7 +34,7 @@ const flag = (name) => process.argv.includes(`--${name}`);
 
 if (flag('rebuild') || !fs.existsSync(path.join(BUILD, 'director.js'))) {
   const files = [
-    'theme', 'easing', 'effects', 'stickman', 'stickman-v2', 'charts', 'textfx',
+    'theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'collision', 'scene-context', 'scene-props', 'scenes-suite', 'scenes-audit',
     'analytics', 'script-data', 'timeline', 'director', 'thumbnail', 'shorts',
   ].map((f) => path.join(REPO, 'src', 'lib', 'engine', f + '.ts'));
@@ -163,7 +163,41 @@ function snapAt(tMs) {
   for (let i = 0, j = 0; i < d.length; i += 4, j += 3) {
     out[j] = d[i]; out[j + 1] = d[i + 1]; out[j + 2] = d[i + 2];
   }
-  return out;
+  // U7a (visual review 2026-12 -- THE REGION-HASH LAW): the raw pixel mean
+  // counted a spinning seal and grain shimmer as "change" -- the audit
+  // certified a viewer-static 8-second card as 0 dead windows because ONE
+  // ornament moved. The frame now also hashes 5 REGIONS (4 quadrants +
+  // the caption band) to 16x16 luma signatures; a window is only DEAD when
+  // EVERY region is still -- pixel churn can no longer mask a static
+  // composition.
+  const sig = regionSignatures(d, CW, CH);
+  return { px: out, sig };
+}
+
+function regionSignatures(d, w, h) {
+  const luma = new Float32Array(w * h);
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+    luma[j] = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  }
+  const S = 16;
+  const boxes = [
+    [0, 0, w >> 1, h >> 1],
+    [w >> 1, 0, w >> 1, h >> 1],
+    [0, h >> 1, w >> 1, h >> 1],
+    [w >> 1, h >> 1, w >> 1, h >> 1],
+    [Math.floor(w * 0.18), Math.floor(h * 0.78), Math.floor(w * 0.64), Math.floor(h * 0.17)],
+  ];
+  return boxes.map(([bx, by, bw, bh]) => {
+    const sig = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const sx = bx + Math.floor((x * bw) / S);
+        const sy = by + Math.floor((y * bh) / S);
+        sig[y * S + x] = luma[sy * w + sx] || 0;
+      }
+    }
+    return sig;
+  });
 }
 
 function meanDiff(a, b) {
@@ -172,28 +206,53 @@ function meanDiff(a, b) {
   return s / a.length;
 }
 
+function regionDiff(a, b) {
+  let worst = 0;
+  for (let r = 0; r < a.sig.length; r++) {
+    const sa = a.sig[r], sb = b.sig[r];
+    let acc = 0;
+    for (let i = 0; i < sa.length; i++) { const dv = sa[i] - sb[i]; acc += dv * dv; }
+    const rms = Math.sqrt(acc / sa.length);
+    if (rms > worst) worst = rms;
+  }
+  return worst;
+}
+
 // ── 1. the 1s novelty grid ─────────────────────────────────────────────────
 console.log(`novelty audit · timeline ${(tl.durationMs / 60000).toFixed(1)} min · 1s grid · threshold ${THRESH}`);
+const REGION_THRESH = 4.0;
 const diffs = [];
+const regionDiffs = [];
 let prev = null;
 for (let t = 0; t < tl.durationMs && t / 1000 <= maxSec; t += step) {
   const cur = snapAt(t);
-  const d = prev ? meanDiff(prev, cur) : 255;
+  const d = prev ? meanDiff(prev.px, cur.px) : 255;
+  const rd = prev ? regionDiff(prev, cur) : 255;
   diffs.push({ t, d });
+  regionDiffs.push(rd);
   prev = cur;
 }
 
 // ── 2. flag every ≥3s dead window ──────────────────────────────────────────
 const dead = [];
+const deadRegion = [];
 let run = [];
-for (const { t, d } of diffs) {
-  if (d < THRESH) run.push(t);
-  else {
+let runR = [];
+for (let i = 0; i < diffs.length; i++) {
+  const t = diffs[i].t;
+  const d = diffs[i].d;
+  const rd = regionDiffs[i];
+  if (d < THRESH) run.push(t); else {
     if (run.length * (step / 1000) >= DEAD_WINDOW_SEC) dead.push(run);
     run = [];
   }
+  if (rd < REGION_THRESH) runR.push(t); else {
+    if (runR.length * (step / 1000) >= DEAD_WINDOW_SEC) deadRegion.push(runR);
+    runR = [];
+  }
 }
 if (run.length * (step / 1000) >= DEAD_WINDOW_SEC) dead.push(run);
+if (runR.length * (step / 1000) >= DEAD_WINDOW_SEC) deadRegion.push(runR);
 
 // ── 3. the first-30s event map (fix 29 evidence: hook cadence) ──────────────
 const events30 = [];
@@ -217,6 +276,8 @@ const report = {
   timelineMin: +(tl.durationMs / 60000).toFixed(2),
   stepMs: step,
   threshold: THRESH,
+  regionDeadWindowsMs: deadRegion.map((r) => ({ from: r[0], to: r[r.length - 1] + step, sec: r.length * step / 1000 })),
+  regionThreshold: REGION_THRESH,
   deadWindowsMs: dead.map((r) => ({ from: r[0], to: r[r.length - 1] + step, sec: r.length * step / 1000 })),
   first30s: {
     eventCount: events30.filter((e) => e.kind === 'hard-cut').length,
@@ -226,7 +287,8 @@ const report = {
 };
 const outPath = arg('out', path.join(REPO, 'novelty-report.json'));
 fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
-console.log(`dead windows (≥${DEAD_WINDOW_SEC}s of no visible change): ${dead.length}`);
+console.log(`dead windows (>=${DEAD_WINDOW_SEC}s): pixel-metric ${dead.length} - region-verified ${deadRegion.length}`);
+if (deadRegion.length) for (const r of deadRegion) console.log(`  region-verified dead: ${r[0] / 1000}s .. ${(r[r.length - 1] + step) / 1000}s`);
 
 // ── 3. PHASE 3 (audit §8 — THE HERO AMPLITUDE REGISTER): sub-floor windows.
 // The audit's prescription: "every scene group must contain at least one

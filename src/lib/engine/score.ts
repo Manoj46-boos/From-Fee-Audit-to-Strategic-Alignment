@@ -13,7 +13,15 @@
 
 import { seededRandom } from './easing';
 
-export const SR_BGM = 24000;
+// SD-1 / U5 (visual review 2026-12 — THE ONE-CONSTANT FIX): the score
+// rendered at 24 kHz — everything above 12 kHz (cymbal shimmer, piano
+// air, the brush pulse) was gone from the film's music; on headphones
+// that is the exact dullness separating "fine" from "premium". The
+// bed render + the loader's own resample path both key off this
+// constant (beds.ts resamples any file rate to SR_BGM), so 48 kHz is
+// a one-line change; `node scripts/render-bed.mjs` re-renders the
+// WAVs at the new rate natively.
+export const SR_BGM = 48000;
 export const BPM = 68;
 export const BEAT = 60 / BPM;
 export const BAR = BEAT * 4;

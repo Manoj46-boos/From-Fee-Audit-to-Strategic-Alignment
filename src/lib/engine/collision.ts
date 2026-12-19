@@ -87,6 +87,8 @@ interface State {
   /** chapter cards / overlays intentionally cover the frame — suppress */
   overlay: boolean;
   violations: CollisionViolation[];
+  /** U1 / QA-2: caption-grammar defects pushed during the frame. */
+  captionDefects: CollisionViolation[];
   /** CONTACT VERBS (P2 grammar, dossier follow-up): the content-rect ids the
    *  host is ALLOWED to touch this frame. A scene that stages a contact verb
    *  (hand on the pie's rim, palm on the rack face, tap on the 493 wall)
@@ -123,7 +125,32 @@ export const collisionGuard: State = {
   camera: null,
   contactIds: new Set<string>(),
   sourceBound: null,
+  // U1 / QA-2: caption-grammar defects collected during the frame (textfx
+  // pushes them as the pill draws); concatenated into collectViolations.
+  captionDefects: [],
 };
+
+/** U1 / QA-2 — push a caption-grammar defect for the current frame. The
+ *  visible caption is the one element every viewer reads every second; a
+ *  stranded function word or an orphan quote mark is a credibility crack
+ *  in a film about auditing bankers. The production render FAILS on these
+ *  (the same law as the collision passes). */
+export function registerCaptionDefect(
+  kind: 'strand' | 'quote',
+  text: string,
+  wordBox: { x: number; y: number; w: number; h: number }
+): void {
+  if (!collisionGuard.enabled) return;
+  collisionGuard.captionDefects.push({
+    frame: collisionGuard.frame,
+    id: `caption-${kind}`,
+    rect: wordBox,
+    pill: wordBox,
+    depth: 1,
+    kind: `caption-${kind}` as never,
+    text: text.slice(0, 120),
+  } as never);
+}
 
 /** Reset per-frame state. Call at the top of drawFrame when enabled. */
 export function resetGuard(frame: string): void {
@@ -138,6 +165,7 @@ export function resetGuard(frame: string): void {
   collisionGuard.camera = null;
   collisionGuard.contactIds = new Set<string>();
   collisionGuard.sourceBound = null;
+  collisionGuard.captionDefects = [];
   resetSourceBound();
 }
 
@@ -483,7 +511,10 @@ export function collectViolations(): CollisionViolation[] {
       }
     }
   }
-  g.violations = out;
+  // U1 / QA-2: the caption-grammar gate rides the same violation list —
+  // a stranded function word or an orphan quote mark fails the render
+  // exactly like a layout collision.
+  g.violations = out.concat(g.captionDefects);
 
   // ── v10.1 (panel 11 re-review): SIDE-HOST vs CONTENT. The statCards host
   // plated the third stat card's number + badge and the aiDatacenter host

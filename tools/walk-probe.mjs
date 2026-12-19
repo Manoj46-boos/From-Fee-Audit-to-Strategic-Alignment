@@ -12,7 +12,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BUILD = path.join(__dirname, '..', '.render-check-build');
 const { drawStickmanV2 } = require(path.join(BUILD, 'stickman-v2.js'));
 const { Stickman } = require(path.join(BUILD, 'stickman.js'));
-const { walkStrike, walkPush } = require(path.join(BUILD, 'scenes-host.js'));
+// walkStrike/walkPush retired from the engine — inline their closed forms
+const walkStrike = (ph) => Math.max(0, Math.sin((((ph - 0.5 + 1) % 1) / 0.12) * Math.PI)) * (ph >= 0.5 && ph <= 0.62 ? 1 : 0);
+const walkPush = (ph) => Math.max(0, Math.sin((((ph - 0.72 + 1) % 1) / 0.14) * Math.PI)) * (ph >= 0.72 && ph <= 0.86 ? 1 : 0);
 
 const outIdx = process.argv.indexOf('--out');
 const out = outIdx > -1 ? process.argv[outIdx + 1] : '/tmp/walk-probe.png';

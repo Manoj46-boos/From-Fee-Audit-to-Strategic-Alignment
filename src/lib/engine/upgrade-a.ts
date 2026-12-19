@@ -46,7 +46,11 @@ export const HAND_V3 = {
   /** glyph-wide mass scale (was ~1.0 of the glyph unit) — the mitten, the
    *  open palm, the point palm, the fist and the pinch all ride ONE scale
    *  so the hand keeps its single-language read at every rig */
-  mittenR: 0.72,
+  // CD-2 (visual review 2026-12): 0.72 -> 0.62 — the mitten measured
+  // ~60% of the head width at hero rigs (the critique's "oversized
+  // featureless balls"); the one-step drop puts the hand under 50%
+  // while the contact finger keeps its absolute size.
+  mittenR: 0.62,
   /** index-finger extension floor, LOCAL units (the audit's stub was ~0.55) */
   pointExt: 1.05,
   /** finger width — thin enough to read as a finger, thick enough at 320px */

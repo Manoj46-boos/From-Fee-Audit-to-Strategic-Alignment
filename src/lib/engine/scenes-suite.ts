@@ -280,7 +280,24 @@ export function hostScene(g: SceneCtx): void {
   const satchel = resolveProp(String(s.sceneKey ?? 'host'), 'satchel', s.satchel === true);
 
   // the spotlight pool — the key light finds the presenter
-  subjectHalo(ctx, perch ? perchX : hxTarget, hy - 260, 500, 0.95);
+  // U2b / AN-1 / AD-2 (visual review 2026-12 — THE MID-BEAT LAYOUT EVENT):
+  // 28 of 67 beats sit on one two-column staging and the sentence clock
+  // produced only a few pixels of screen change — sound-off viewers got no
+  // new information for whole sentences. Every host beat longer than 8s now
+  // earns ONE mid-sentence layout event on the SENTENCE clock: the key
+  // light SWINGS to the opposite column (±70px halo travel on a 700ms
+  // ease) and the face register pushes 1.12× — the composition visibly
+  // re-keys at the sentence's midpoint and releases before it ends.
+  // Pure function of (sentenceT, sentenceDurMs, sentenceId) — scrub-safe.
+  const siMid = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
+  const midDur = g.sentenceDurMs ?? 0;
+  const midT = g.sentenceT ?? Number.POSITIVE_INFINITY;
+  const midEvent = midDur > 1800 && midT !== Number.POSITIVE_INFINITY
+    ? clamp01((midT - midDur * 0.5) / 700)
+      * (1 - clamp01((midT - midDur * 0.82) / (midDur * 0.18)))
+    : 0;
+  const midDir = siMid % 2 === 0 ? 1 : -1;
+  subjectHalo(ctx, (perch ? perchX : hxTarget) + midDir * 70 * midEvent, hy - 260, 500, 0.95);
 
   // walk-in + blocking: the trapezoid walk the engine certifies.
   // S4 (Market-Standard Visual Audit): the walk-in keys on the RUN clock —
@@ -318,12 +335,30 @@ export function hostScene(g: SceneCtx): void {
     pointBias: (perch ? perchX : hxTarget) < 1920 * 0.5 ? 'right' : 'left',
   });
   let walking = false;
-  if (!perch && entrance === 'walk' && g.sceneT < 1500) {
-    const w = walkIn(g.sceneT, -110, hxTarget, 1500, arrivePose, HOST_SCALE, 7);
-    x = w.x;
-    arrivePose = w.pose;
-    walking = w.walking;
-    if (w.walking) walkPhase = w.phase;
+  // CO-1 / RG-3 (visual review 2026-12 — ONE TRANSITION AT A TIME): the
+  // ceremony used to overlap three half-states — the chapter shutter still
+  // sweeping, the figure half-clipped at the frame edge, and the next
+  // plate already parsing. The walk now WAITS for the shutter (550ms
+  // entry delay) and starts deeper off-stage (-170: the 2.8-rig figure is
+  // fully off-frame, so the half-head state lasts ≤3 frames and reads as
+  // motion, not a rendering accident).
+  const WALK_DELAY = 550;
+  // RG-3 companion: a brisk 1000ms stride from -190 — the frame-edge
+  // crossing compresses to ~4 frames (the U-1 Patch A walk-in doctrine:
+  // the crossing itself is correct animation; it must read as MOTION,
+  // not a parked half-state).
+  if (!perch && entrance === 'walk' && g.sceneT < WALK_DELAY + 850) {
+    const lt = g.sceneT - WALK_DELAY;
+    if (lt < 0) {
+      x = -190;                       // held off-stage while the shutter lands
+    } else {
+      // RG-3 (review round): 850ms — the edge crossing compresses under 4 frames.
+      const w = walkIn(lt, -190, hxTarget, 850, arrivePose, HOST_SCALE, 7);
+      x = w.x;
+      arrivePose = w.pose;
+      walking = w.walking;
+      if (w.walking) walkPhase = w.phase;
+    }
   } else if (!perch && entrance === 'walk') {
     // post-entrance blocking: mid-sentence repositions from the pivot plan
     const moves = stageMoves(g.sentenceId);
@@ -358,7 +393,7 @@ export function hostScene(g: SceneCtx): void {
     // the 12s budget earns the certified two-step reposition (stride
     // squash, contact dust, smear); a quiet 8s+ beat keeps its 52% seam.
     // Pure functions of (sceneKey, sceneT, beatT) — scrub-safe.
-    const arrivedMs = entrance === 'walk' ? 1500 : 0;
+    const arrivedMs = entrance === 'walk' ? WALK_DELAY + 850 : 0;
     const staticHoldMs = walking ? 0 : g.sceneT - arrivedMs;
     const BUDGET_MS = 12_000;
     const runDue = staticHoldMs > BUDGET_MS;
@@ -636,7 +671,10 @@ export function hostScene(g: SceneCtx): void {
   // push floors in scene-context.REACTIONS. Guard-arbitrated: amplitudes
   // re-run the title-edge gate (benchmark: Kurzgesagt payoff grammar —
   // the stakes moments act).
-  const faceScale = 1 + rP * 0.45;
+  // U2b companion — the face register joins the mid-beat event: the push
+  // rides the same sentence-midpoint bell (≤1.12×, reaction windows still
+  // own their larger 1.32-1.45 band via rP below).
+  const faceScale = 1 + rP * 0.45 + midEvent * 0.12;
 
   // the walk smear + accent pulses ride the draw
   const smear = walkSmear(walkPhase);
@@ -1882,7 +1920,13 @@ export function endScreen(g: SceneCtx): void {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('WATCH NEXT', cx2 + 44, cy + ch2 / 2 + 2);
-    // the champagne chevron
+    // the champagne chevron — AD-3 (visual review 2026-12): the end plate's
+    // only motion was the karaoke highlight; the end screen is where
+    // sessions either chain or die. The chevron NUDGES right on a 2.2s
+    // loop — the click affordance performs for the whole tail.
+    const nudge = Math.sin((g.t / 2200) * Math.PI * 2) * 6;
+    ctx.save();
+    ctx.translate(nudge, 0);
     ctx.strokeStyle = PALETTE.goldDisplay;
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -1891,7 +1935,44 @@ export function endScreen(g: SceneCtx): void {
     ctx.lineTo(cx2 + cw2 - 74, cy + ch2 / 2 + 12);
     ctx.stroke();
     ctx.restore();
+    ctx.restore();
     registerRect('watch-next', cx2, cy, cw2, ch2);
+  }
+
+  // AD-3 — THE SUBSCRIBE AFFORDANCE: a champagne pill pops at 2.2s beside
+  // WATCH NEXT (the critique: "no subscribe affordance... doesn't earn the
+  // next click"), its diamond mark breathing with the same clock family.
+  {
+    const cy3 = Math.min(H * 0.22 + H * 0.44 + 44, 644);
+    const cx3 = W * 0.075 + 560;
+    const a3 = easeOutCubic(clamp01((g.sceneT - 2200) / 500));
+    if (a3 > 0.01) {
+      const cw3 = 300, ch3 = 78;
+      ctx.save();
+      ctx.globalAlpha = a3;
+      ctx.fillStyle = rgba(PALETTE.card, 0.85);
+      roundRect(ctx, cx3, cy3, cw3, ch3, 39);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.75);
+      ctx.lineWidth = 2;
+      roundRect(ctx, cx3, cy3, cw3, ch3, 39);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(cx3 + 42, cy3 + ch3 / 2);
+      ctx.rotate(Math.PI / 4);
+      const diaP = 1 + 0.14 * Math.sin((g.t / 1300) * Math.PI * 2);
+      ctx.scale(diaP, diaP);
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.restore();
+      setFont(ctx, 30, 800, FONT_UI);
+      ctx.fillStyle = PALETTE.goldInk;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SUBSCRIBE', cx3 + 74, cy3 + ch3 / 2 + 2);
+      ctx.restore();
+      registerRect('subscribe-chip', cx3, cy3, cw3, ch3);
+    }
   }
 
   // the Counsellor — right, farewell (U-11: hero rung)

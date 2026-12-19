@@ -191,7 +191,10 @@ export function windowToneFor(
 ): string {
   const { PALETTE: P } = _paletteRef;
   switch (chapterTone) {
-    case 'up': return mixHexSafe(P.up, '#EADFC8', 0.55);
+    // AR-3 (review round 3): the jade window glass carried the teal cast
+    // into the upper wall — the glass tone anchors to the navy family
+    // with a whisper of the chapter hue.
+    case 'up': return mixHexSafe(mixHexSafe(P.up, '#EADFC8', 0.55), '#2E4A66', 0.45);
     case 'down': return mixHexSafe(P.down, '#EADFC8', 0.6);
     case 'gold': return '#EADFC8';
     case 'steel': return mixHexSafe('#8FB4CC', '#EADFC8', 0.5);

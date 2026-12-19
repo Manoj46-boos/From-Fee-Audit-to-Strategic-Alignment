@@ -5,7 +5,7 @@
  * grain, vignette, and the global light fades.
  */
 
-import { clamp01, easeInQuad, easeInOutSine, easeOutCubic } from './easing';
+import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr } from './easing';
 import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
 import { drawScreenSource } from './charts';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
@@ -444,8 +444,26 @@ function cameraV2(
   // arbitration sweep measured the wider 68 crossing it by exactly 16px),
   // camY eases 32 → 30, and the perceptible-motion duty rides the trucks,
   // the guaranteed walks, the mid-scene reframe and the scene events.
-  let camX = Math.sin(gt / 6100) * 52 * driftK;
-  let camY = Math.cos(gt / 7600) * 30 * driftK;
+  // CO-2 (visual review 2026-12 — THE OPERATOR, NOT ONE MOVE): the drift
+  // ran the same phase in every scene — every room started its sine at 0
+  // moving right, so the film had one energy level ("with one move, the
+  // film has one energy"). The phase now keys to the scene (hashStr of
+  // the sceneKey): consecutive scenes enter on ALTERNATING drift
+  // directions and phases — the room breathes differently everywhere while
+  // each scene stays deterministic and scrub-safe.
+  const driftPhase = (hashStr(sceneKey || String(groupIdx)) % 1000);
+  let camX = Math.sin((gt + driftPhase) / 6100) * 52 * driftK;
+  let camY = Math.cos((gt + driftPhase * 1.7) / 7600) * 30 * driftK;
+  // CO-2 companion — the MID-HOLD PUSH: host beats longer than 12s earn one
+  // 1.05× push at the 55% seam (the operator leans IN on the hold's
+  // argument), pure function of gt/groupDur — the second energy level the
+  // one-move critique asked for. Host family only; the tripod rooms stay
+  // locked on the number.
+  if (sceneType === 'host' && groupDur > 12_000) {
+    const pushT = clamp01((gt - groupDur * 0.55) / 1200)
+      * (1 - clamp01((gt - groupDur * 0.8) / (groupDur * 0.2)));
+    camScale *= 1 + 0.05 * pushT;
+  }
   // AUDIT-2 / §10.3 (report Phase 2): THE WHIP-TRUCK — every scene-group
   // entry lands with a fast 300ms camera settle from a displaced start
   // (~40px horizontal + a 3px drop), direction alternating by group

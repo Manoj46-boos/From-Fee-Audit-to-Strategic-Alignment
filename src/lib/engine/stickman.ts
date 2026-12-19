@@ -726,11 +726,21 @@ export class Stickman {
           // PHASE 3: the hero strike rides ON TOP of the two-tier accent —
           // the tier-1 envelope drives the 2.4x increment, the whisper tier
           // stays at the ambient register (motion contrast, not louder noise).
-          rAL: pose.rAL + accent * 44 + full * 44 * (HERO.strikeMul - 1) + arc * 20,
+          // CA-1 (visual review 2026-12 — THE STRIKE THAT READS): the review
+          // still measured the tiles as "periodic waving" — the strike's
+          // screen travel sat at the acted-threshold's floor. The visible
+          // channels step one register up (forearm 44 → 52, shoulder 6 → 8,
+          // head counter-tilt 1.6 → 2.4°) and the face + weight join the
+          // strike: the brow lifts on tier-1 (the face accents the word —
+          // the strongest sound-off signal) and the root dips 2.2 units
+          // (the weight hits the word). "Gestures that mean the word."
+          rAL: pose.rAL + accent * 52 + full * 52 * (HERO.strikeMul - 1) + arc * 20,
           lAU: pose.lAU - accent * 26 - full * 26 * (HERO.strikeMul - 1) - arc * 14,
           lean: pose.lean + (accent * 2 + arc * 1.2),
-          headTilt: pose.headTilt - accent * 1.6,
-          shoulderTilt: (pose.shoulderTilt ?? 0) + accent * 6 + full * 4,
+          headTilt: pose.headTilt - accent * 2.4,
+          browRaise: (pose.browRaise ?? 0) + full * 0.4,
+          rootY: pose.rootY + full * 2.2,
+          shoulderTilt: (pose.shoulderTilt ?? 0) + accent * 8 + full * 5,
           // PANEL ACCEPTANCE (audit FIX 5 — THE HEAD LEAD): the head answers
           // the voice INSIDE the sentence — a small yaw into the presenting
           // side on every accent, on top of the content-bias yaw. The body

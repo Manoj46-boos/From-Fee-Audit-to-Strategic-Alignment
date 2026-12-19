@@ -1011,6 +1011,14 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
   // capped) so the score audibly returns in pauses instead of idling at the
   // duck floor — “the bed lives between sentences”, per the audit’s mix note.
   const gap = Math.min(1, base * 1.6);
+  // SD-2 / U5 (visual review 2026-12 — THE FILM EXHALES): the arc
+  // measured real but narrow (LRA 4.1, breathing only at ceremonies).
+  // The final chapter's bed steps down 3 dB for the whole chapter —
+  // the closing plate and the decision beat play over a quieter
+  // room, and the film's last minute has somewhere to go.
+  const lastChapterStart = tl.chapters.length
+    ? tl.chapters[tl.chapters.length - 1].startMs / 1000
+    : Number.POSITIVE_INFINITY;
   // mark target duck windows
   const merged: { s: number; e: number }[] = [];
   for (const iv of tl.voIntervals) {
@@ -1038,6 +1046,8 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
       let target = gap;
       while (mi < merged.length && t >= merged[mi].e) mi++;
       if (mi < merged.length && t >= merged[mi].s - 0.09) target = ducked;
+      // the final-chapter step-down rides every target (bed level only)
+      if (t >= lastChapterStart) target *= 0.71;
       // silence windows override everything inside them
       for (const sw of tl.silenceWindows ?? []) {
         const s = sw.start / 1000;
@@ -1121,8 +1131,10 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
     for (let i = s0; i < drawEnd; i += CHUNK) {
       const end = Math.min(drawEnd, i + CHUNK);
       for (let j = i; j < end; j++) {
-        // 24k source position (linear interp), x2 upsample
-        const sPos = pos48 * 0.5;
+        // SD-1/U5: source position rides the bed's own rate — the tiler
+        // no longer hardcodes the 24 kHz assumption (48 kHz beds play
+        // at unity; 24 kHz files resample through beds.ts unchanged).
+        const sPos = pos48 * (SR_BGM / SR_OUT);
         const sIdx = sPos | 0;
         const frac = sPos - sIdx;
         const idx2 = sIdx + 1 < LOOP_LEN ? sIdx + 1 : sIdx;

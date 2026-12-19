@@ -23,7 +23,7 @@ fs.mkdirSync(CACHE, { recursive: true });
 
 // one-time engine compile (script-data + easing only)
 if (!fs.existsSync(path.join(BUILD, 'script-data.js'))) {
-  const files = ['theme', 'easing', 'effects', 'collision', 'scene-context', 'scene-props',
+  const files = ['theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'collision', 'scene-context', 'scene-props',
     'particles', 'stage', 'composition', 'scale-law', 'perception', 'stickman', 'stickman-v2',
     'charts', 'textfx', 'scenes-suite', 'scenes-audit', 'analytics', 'script-data', 'timeline',
     'director', 'thumbnail', 'shorts']

@@ -75,7 +75,12 @@ export function installPremiumPass(B, opts = {}) {
   // accessibility); the hold tick additionally stands down on the two
   // densest frames (NO_TICK) — one chrome layer less exactly where the
   // lower third crowded.
-  const NO_CHIP = new Set(['endScreen', 'commentPrompt', 'statPlate', 'fourDoors', 'gapBars', 'caseFile', 'checklistPlate']);
+  // MG-2 (visual review 2026-12 -- TWO SMALL-CAPS SYSTEMS IN ONE CORNER):
+  // the receipt chip stacked against the host beats' own kicker chrome
+  // (the critique's 'TEST THREE - THE MANDATE' + '18 months' collision) --
+  // host scenes carry enough chrome (chapter tag + spine + captions);
+  // the receipt joins the stand-down list there.
+  const NO_CHIP = new Set(['endScreen', 'commentPrompt', 'statPlate', 'fourDoors', 'gapBars', 'caseFile', 'checklistPlate', 'host']);
   const NO_TICK = new Set(['caseFile', 'checklistPlate']);
   // chapter kickers for the TEST chip (ch1 intro, ch2-6 tests 1-5, ch7 decision)
   const CHAPTER_TAG = ['THE BRIEF', 'TEST 1 OF 5', 'TEST 2 OF 5', 'TEST 3 OF 5', 'TEST 4 OF 5', 'TEST 5 OF 5', 'THE DECISION'];

@@ -113,7 +113,13 @@ for (const [name, t] of SAMPLE) {
   // against the dark room. The squint sweep below is the hard gate this
   // report adds; the three questions stay a sanity pass.
   const q3 = bright / total >= 0.005 && darkAll / total >= 0.006; // one bright + one dark mass (measured healthy band 0.7-3%: the statement serif reads ~0.7%)
-  const ok = q1 && q2 && q3;
+  // U4b (visual review 2026-12 -- THE DARK-VOID LAW): the critique measured
+  // large canvas regions in the bottom luminance band -- "a frame that
+  // reads as a dark void with gold bits loses the squint test". The mid
+  // band (the reading zone) may not sit >55% under luma 80 -- the room
+  // lift (AR-1) must keep the working frame above it.
+  const q4 = darkMid / total <= 0.55;
+  const ok = q1 && q2 && q3 && q4;
   if (!ok) failures++;
   console.log(`${ok ? '  ok' : 'FAIL'} ${name.padEnd(14)}  figure ${(darkMid / total * 100).toFixed(1)}%  gold ${(gold / total * 100).toFixed(2)}%  dark ${(darkAll / total * 100).toFixed(1)}%  bright ${(bright / total * 100).toFixed(0)}%`);
 }

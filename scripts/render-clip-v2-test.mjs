@@ -25,7 +25,7 @@ const CACHE = path.join(REPO, '.render-assets', 'tts');
 
 // ── engine compile (cached) ──
 if (!fs.existsSync(path.join(BUILD, 'director.js'))) {
-  const files = ['theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
+  const files = ['theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'scene-context', 'scene-props', 'scale-law', 'scenes-suite', 'scenes-audit',
     'analytics', 'script-data', 'timeline', 'director', 'thumbnail', 'shorts', 'beds', 'audio']
     .map((f) => path.join(REPO, 'src', 'lib', 'engine', f + '.ts'));

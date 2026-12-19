@@ -29,7 +29,7 @@ const arg = (n, d = undefined) => { const i = process.argv.indexOf(`--${n}`); re
 
 if (!fs.existsSync(path.join(BUILD, 'director.js')) || arg('rebuild')) {
   const files = [
-    'theme', 'easing', 'effects', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
+    'theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'particles', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'collision', 'scene-context', 'scene-props', 'scenes-suite', 'scenes-audit',
     'analytics', 'script-data', 'timeline', 'director', 'thumbnail', 'shorts',
   ].map((f) => path.join(REPO, 'src', 'lib', 'engine', f + '.ts'));

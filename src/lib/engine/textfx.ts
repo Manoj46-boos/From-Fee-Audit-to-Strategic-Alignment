@@ -5,9 +5,9 @@ import { chapterAccent, drawK3D } from './effects';
  * watermark, and the platinum progress rail.
  */
 
-import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './easing';
+import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo, captionLint } from './easing';
 import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, kicker as kickText, ellipsize } from './theme';
-import { registerPill, registerFixed, registerRect } from './collision';
+import { registerPill, registerFixed, registerRect, registerCaptionDefect } from './collision';
 import { captionDuplicatesHeadline } from './scene-context';
 // R-7 (market-standard visual audit — UPGRADE C): the fourth chapter tone.
 import { STEEL_TONE } from './upgrade-c';
@@ -125,13 +125,39 @@ export function drawCaptions(
     ci2 -= 1;
     winStart = clauseStarts[ci2];   // pack the previous clause as back-context
   }
+  // U1 / QA-2 (visual review 2026-12 — THE STRAND LAW): the window anchor
+  // must never sit so that the PREVIOUS window's tail strands a function
+  // word ("…the" / "…of" / "…and the"). If the word just before this
+  // window's start is a stranded function word, the anchor walks back one
+  // clause so the function word travels WITH the clause it serves.
+  const STRAND_HEAD = /^(the|a|an|and|or|of|to|in|on|for|with|by|it|is|are|was|that|this|from|as|at|not|but)$/i;
+  while (ci2 > 0 && STRAND_HEAD.test(words[clauseStarts[ci2] - 1]?.w.replace(/[.,;:!?—–%]$/, '') ?? '')) {
+    ci2 -= 1;
+    winStart = clauseStarts[ci2];
+  }
   winStart = Math.max(0, Math.min(winStart, Math.max(0, len - maxWords)));
   let winEnd = Math.min(len, winStart + maxWords);
   if (lastSpoken >= 0 && winEnd <= lastSpoken) {
     winStart = Math.max(0, clauseStarts[ci2]);
     winEnd = Math.min(len, winStart + maxWords);
   }
-  const MARK_W = 0;
+  // U1 / QA-2 — the same law on the window's own TAIL: a visible window
+  // that ends on a stranded function word (the "Renegotiate the advice is
+  // valuable the" class) trims the strand instead of shipping it, and the
+  // trailing mark (below) signs the truncation honestly.
+  while (
+    winEnd - winStart > 3 &&
+    winEnd < len &&
+    STRAND_HEAD.test(words[winEnd - 1]?.w.replace(/[.,;:!?—–%]$/, '') ?? '')
+  ) {
+    winEnd -= 1;
+  }
+  // U1 / QA-2 (visual review 2026-12 — THE HONEST TRUNCATION MARK): the
+  // shipped pill measured the leading/trailing marks at ZERO width and
+  // never drew them — a window cut mid-sentence read as a complete (and
+  // often ungrammatical) sentence. The mark is the real ellipsis glyph:
+  // measured, dimmed, and drawn at the cut edges.
+  const MARK_W = ctx.measureText('…').width + spaceW * 0.4;
   const ellW = winStart > 0 ? MARK_W : 0;
   let trails = winEnd < len;
   let trlW = trails ? MARK_W : 0;
@@ -269,11 +295,28 @@ export function drawCaptions(
   ctx.translate(0, enterDy + exitDy);
   ctx.textBaseline = 'middle';
   setFont(ctx, fontSize, 700, FONT_UI);
+  // U1 / QA-2 — the grammar gate runs on the VISIBLE window text: a
+  // stranded function word at the window's tail (when there is no trailing
+  // mark to sign the cut) or a solo quote-mark word fails the render.
+  const visibleText = winWords.map((w) => w.w).join(' ');
+  const lint = captionLint(visibleText);
+  if (lint === 'strand' && !trails) {
+    const lastBox = CAPTION_PROBE.length ? CAPTION_PROBE[CAPTION_PROBE.length - 1] : { x: W / 2 - 200, w: 400, row: 0 };
+    registerCaptionDefect('strand', visibleText, { x: lastBox.x, y: py + 22, w: lastBox.w, h: fontSize });
+  } else if (lint === 'quote') {
+    registerCaptionDefect('quote', visibleText, { x: W / 2 - 200, y: py + 22, w: 400, h: fontSize });
+  }
   rows.forEach((row, ri) => {
     const last = ri === rows.length - 1;
     const rowW = measure(row) + (ri === 0 ? ellW : 0) + (last ? trlW : 0);
     let x = W / 2 - rowW / 2;
     const y = py + 22 + ri * rowH + fontSize / 2;
+    // the honest truncation marks — dim ellipses at the window's cut edges
+    ctx.fillStyle = rgba('#9AA6B1', 0.72);
+    if (ri === 0 && ellW > 0) {
+      ctx.fillText('…', x, y);
+      x += ellW;
+    }
     for (const w of row) {
       const spoken = tMs >= w.t;
       const activeW = spoken && tMs <= w.t + w.d + 90;
@@ -314,6 +357,10 @@ export function drawCaptions(
         ctx.fill();
       }
       x += ctx.measureText(w.w).width + spaceW;
+    }
+    if (last && trlW > 0) {
+      ctx.fillStyle = rgba('#9AA6B1', 0.72);
+      ctx.fillText('…', x, y);
     }
   });
   ctx.restore();
@@ -458,34 +505,63 @@ export function drawChapterCard(
   // outline numeral's left stroke entered the title column on long titles
   // (Test two '02' vs 'the', The decision '06'). 470px at 0.765W, alpha 0.60:
   // >= 60px of clear measure at the card's own camera on every title.
-  ctx.globalAlpha = a * 0.6 * easeOutCubic(clamp01(t / 300));
+  // U2a / AD-1 (visual review 2026-12 — THE CARD IS AN EVENT, NOT A SLIDE):
+  // the numeral now DRAW-ONS as a stroke across the first 1.1s (dash-offset
+  // animation) instead of fading in as a finished glyph — the ceremony's
+  // hero element performs for its whole window instead of arriving at 300ms
+  // and freezing for 1.5s (the measured all-quadrant 0.0 RMS static hold).
+  const drawP = easeOutCubic(clamp01(t / 1100));
+  const NUM_LEN = 2600; // approximate stroke path length of two 470px digits
+  ctx.globalAlpha = a * 0.6 * clamp01(t / 300);
   ctx.strokeStyle = PALETTE.gold;
   ctx.lineWidth = 5;
   ctx.lineJoin = 'round';
+  ctx.setLineDash([NUM_LEN]);
+  ctx.lineDashOffset = NUM_LEN * (1 - drawP);
   setFont(ctx, 470, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const numeral = index <= 6 ? String(index - 1).padStart(2, '0') : '06';
-  ctx.strokeText(numeral, W * 0.765, H * 0.62);
+  // AN-3 / U2a — the chord strike: the score ducks to silence before every
+  // ceremony and answers with one rolled D-minor chord ≈0.8s in. The card
+  // lands a matching one-shot gold ring bloom on the SAME clock, so the
+  // audio event and the visual event hit together.
+  ctx.strokeText(numeral, W * 0.765 + Math.sin((t / 2600) * Math.PI * 2) * 14, H * 0.62 + Math.cos((t / 2600) * Math.PI * 2) * 5);
+  ctx.setLineDash([]);
+  if (t > 760 && t < 1400) {
+    const ringP = clamp01((t - 760) / 640);
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.5 * (1 - ringP));
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(W * 0.765, H * 0.62, 140 + ringP * 190, 200 + ringP * 240, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 
-  // THE SEAL — small, top-right, spinning slowly (the 3D read)
-  // AD-3 (visual review 2026-12 — THE BARE ENTRY): the plate's first ~1.0s
-  // read nearly bare (numeral 400ms, seal 520ms, payoff chip 420+380ms).
-  // Every element front-loads into the first 600ms: numeral 300ms, seal
-  // 320ms, chip 260+300ms — the ceremony's biggest transition no longer
-  // opens on an empty frame.
+  // THE SEAL — small, top-right, spinning (the 3D read)
+  // AD-3/U2a: the spin completes TWO turns inside the 2.1s window — the
+  // critique measured the shipped t/2400 register as imperceptible (the
+  // only motion on a static plate). One breath of scale settles with it.
   ctx.save();
   ctx.globalAlpha = a * 0.9;
-  drawK3D(ctx, W * 0.875, H * 0.175, 64, easeOutCubic(clamp01(t / 320)), t, false,
-    Math.min(1, t / 2400));
+  const sealS = 1 + 0.06 * Math.sin(clamp01(t / 2100) * Math.PI);
+  ctx.translate(W * 0.875, H * 0.175);
+  ctx.scale(sealS, sealS);
+  drawK3D(ctx, 0, 0, 64, easeOutCubic(clamp01(t / 320)), t, false,
+    Math.min(1, t / 1000));
   ctx.restore();
 
   // THE LEFT COLUMN — the Suite's editorial stack
+  // U2a / AD-1: the parsed column keeps ONE BREATH of parallax drift (±5px
+  // on a 2.6s sine, the card's own window as its period) — the ceremony
+  // never renders a frozen slide, and the drift rides the exit fade so
+  // the frame dies alive.
   {
     const x = 180;
-    const inA = easeOutCubic(clamp01((t - 40) / 320));
     ctx.save();
+    // U2a amplification (verification round): the breath rides ±11px — the region-hash gate's 4.0 RMS bar needs the composition to actually travel.
+    ctx.translate(Math.sin((t / 2600) * Math.PI * 2) * 11, Math.cos((t / 2600) * Math.PI * 2) * 7);
+    const inA = easeOutCubic(clamp01((t - 40) / 320));
     ctx.globalAlpha = a;
     // the kicker — the film's own identity: tests 1-5, then the decision
     const kickText2 = index <= 6 ? `TEST ${String(index - 1).padStart(2, '0')} · OF 05` : 'THE DECISION';
@@ -542,10 +618,12 @@ export function drawChapterCard(
       ctx.lineWidth = 1.5;
       roundRect(ctx, x, cy0, chw, 52, 26);
       ctx.stroke();
-      // the chip's gold diamond — the rail's own mark, carried into the chip
+      // U2a: the chip's gold diamond breathes after landing (1.3s period)
+      const diaS = 1 + 0.14 * Math.sin(clamp01((t - 560) / 1300) * Math.PI * 2);
       ctx.save();
       ctx.translate(x + 30, cy0 + 26);
       ctx.rotate(Math.PI / 4);
+      ctx.scale(diaS, diaS);
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.fillRect(-5, -5, 10, 10);
       ctx.restore();
@@ -576,6 +654,19 @@ export function drawChapterCard(
     ctx.beginPath();
     ctx.moveTo(x0, railY);
     ctx.lineTo(x1, railY);
+    ctx.stroke();
+    // U2a / AD-1: a champagne glint rides the rail for the whole window
+    // (1.8s period) — the card's lowest band keeps living after parse.
+    const glintX = x0 + (x1 - x0) * (((t % 1800) / 1800 + 0.1) % 1);
+    const gGlint = ctx.createLinearGradient(glintX - 90, railY, glintX + 90, railY);
+    gGlint.addColorStop(0, rgba(PALETTE.goldDisplay, 0));
+    gGlint.addColorStop(0.5, rgba(PALETTE.goldDisplay, 0.85));
+    gGlint.addColorStop(1, rgba(PALETTE.goldDisplay, 0));
+    ctx.strokeStyle = gGlint;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(glintX - 90, railY);
+    ctx.lineTo(glintX + 90, railY);
     ctx.stroke();
     const stepX = (x1 - x0) / (total - 1);
     for (let i = 0; i < total; i++) {

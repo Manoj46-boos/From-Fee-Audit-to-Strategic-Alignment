@@ -1010,6 +1010,14 @@ export function handGlyph(
                                  // 0.84..1.16 — finger splay breathes on a slow clock
 ): void {
   const a = forearmAngle * D2R;
+  // CD-2 (visual review 2026-12 — THE IVORY GLOVE TONE): the hands drew in
+  // the same near-white as the shirt — the figure's brightest masses after
+  // the face, reading as "pure white balls". Every glyph's fill drops one
+  // ivory step (a warm drawn-skin tone) at rigs where the hand is large
+  // enough for the tone to read; the feed keeps the brighter register.
+  if (typeof col === 'string' && col !== 'transparent') {
+    col = rigScale >= 1.4 ? mixHexLocal(col, '#CFC4AC', 0.32) : mixHexLocal(col, '#CFC4AC', 0.16);
+  }
   // U4c (Counsellor fix pack — THE HERO HAND STOPS BEING AN OVEN GLOVE):
   // the hand glyph's mass ran ~1.5× the head's eye spacing at rig 2.0+ —
   // the audit's "white mitten reads as an oven glove". The whole glyph
@@ -1196,6 +1204,21 @@ export function handGlyph(
   // mitten mass + thumb lobe carry the hand's volume behind it. The read
   // is touch + direction; the splayed claw is retired.
   if (mode === 'point') {
+    // CD-2 (review round 2): the POINT hand carries the same knuckle
+    // crease pair — the contact hand was a smooth mass at the 1.7 rig
+    // (the panel's "no knuckle line" catch fired on the film's main verb).
+    {
+      const cr = s * 0.16;
+      ctx.strokeStyle = FACE_INK;
+      ctx.lineWidth = Math.max(1.9, cr);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(
+        x + Math.sin(a) * s * 0.40, y + Math.cos(a) * s * 0.40,
+        s * 0.24, s * 0.46, a, Math.PI * 0.66, Math.PI * 1.34
+      );
+      ctx.stroke();
+    }
     // U-7: the pointing glyph lengthens the index line AND carries the same
     // wrist break — the sleeve must never flow into the hand at close-up
     // rigs (the audit's "no wrist break" mitten tell on the point variant).
@@ -1326,12 +1349,22 @@ export function handGlyph(
       // film grain and read as dirt; a drawn crease reads as anatomy at
       // every arm angle.
       ctx.strokeStyle = FACE_INK;
-      ctx.lineWidth = Math.max(1.4, r2 * 0.11);
+      // CD-2 (review round): the crease weight rises — the panel measured no visible knuckle line at the 1.7 rig.
+      ctx.lineWidth = Math.max(1.9, r2 * 0.16);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.ellipse(
         x + Math.sin(a) * r2 * 0.86, y + Math.cos(a) * r2 * 0.86,
         r2 * 0.30, r2 * 0.62, a, Math.PI * 0.62, Math.PI * 1.38
+      );
+      ctx.stroke();
+      // CD-2 — THE KNUCKLE READ: a second short crease pair across the
+      // palm mass (the finger bases) so the hero hand reads as a drawn
+      // hand, not an egg — the critique's "no knuckle line".
+      ctx.beginPath();
+      ctx.ellipse(
+        x + Math.sin(a) * r2 * 0.44, y + Math.cos(a) * r2 * 0.44,
+        r2 * 0.26, r2 * 0.5, a, Math.PI * 0.66, Math.PI * 1.34
       );
       ctx.stroke();
       // the thumb lobe — keeps the hand's asymmetry (one subpath, same ink)
@@ -1747,6 +1780,22 @@ export function groundShadowV2(
   // shadow now lies on the same plane as his footing instead of a third
   // phantom plane).
   if (rot !== 0) ctx.rotate(rot);
+  // BG-2 (visual review 2026-12 — THE CONTACT LIGHT POOL): the oxford-ink
+  // shoes merged with the navy floor at plinth stagings — the critique's
+  // "shoes and platform edge merge; feet disappear" (ground contact is
+  // what sells the weight). One warm pool of key light under the contact
+  // lifts the floor value locally: the soles now read AGAINST the light,
+  // and every figure stands in its own key-light pool.
+  {
+    const pool = ctx.createRadialGradient(-4 + skewX, 4, 4, -4 + skewX, 4, 78);
+    pool.addColorStop(0, rgba(PALETTE.goldDisplay, 0.11));
+    pool.addColorStop(0.6, rgba(PALETTE.gold, 0.055));
+    pool.addColorStop(1, rgba(PALETTE.gold, 0));
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(-4 + skewX, 9, 78, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // the ambient ring — the soft outer claim on the floor (kept, smaller)
   // 100-JUDGE REPORT fix C2: shadow mass deepens (ambient 0.45 → 0.52).
   const g = ctx.createRadialGradient(-4 + skewX, 4, 6, -4 + skewX, 4, 88);
@@ -2306,12 +2355,15 @@ export function drawStickmanV2(
   const Tsec = t / 1000;
   const standingIdle = r.walkPhase === undefined && (pose0.rootY ?? 0) < 30;
   if (standingIdle) {
-    const breathe = 1 + 0.004 * Math.sin((Tsec / 1.9) * Math.PI * 2 + seed * 0.53);
+    // CA-3 (visual review 2026-12 -- THE IDLE READS): the shipped 0.4%
+    // breathe measured 1-2px at the 320 twin -- invisible. The idle
+    // compress nearly doubles (0.7%, ~3.5px at hero, visible in the feed).
+    const breathe = 1 + 0.007 * Math.sin((Tsec / 1.9) * Math.PI * 2 + seed * 0.53);
     ctx.scale(breathe, breathe);              // about the ground contact
   } else {
     // v6 idle life: a breath sway (±0.23°) around the ground contact —
     // the freeze between sentences read as a mannequin without it.
-    ctx.rotate(Math.sin(t / LIFE.breathMs + seed * 1.7) * 0.004);
+    ctx.rotate(Math.sin(t / LIFE.breathMs + seed * 1.7) * 0.007);
   }
   let stanceShift = 0;                        // −1..1, the continuous weight phase
   let counter = 0;
@@ -2358,6 +2410,35 @@ export function drawStickmanV2(
   // figures carry them from walkPose; idle poses default to 0.
   const hipT = (pose.pelvisTilt ?? 0) * D2R;
   const shT = (pose.shoulderTilt ?? 0) * D2R;
+  // ── RG-1 / RG-2 / U3 (visual review 2026-12 — THE ONE-SIDED HINGE LAW):
+  // the rig's joints are hinges, not ball joints, and every hinge bends
+  // ONE way. The review photographed the violations at hero scale:
+  // shins sweeping BACKWARD like a flamingo (the knee bending the wrong
+  // direction) and the raised forearm folding up-then-down through the
+  // straight line (the elbow crossing its own hinge). Both are now
+  // geometrically impossible:
+  //   knee  — relative shin angle ρ = shin − thigh stays in [−135°, +8°]
+  //           (the shin may only trail the thigh — the knee seats forward);
+  //   elbow — relative forearm angle ρ stays within ±150° (the hinge may
+  //           fold EITHER way — the crossed-arms vocabulary legitimately
+  //           folds one forearm to −135° — but the straight-through fold
+  //           past 150°, which is what rendered as the wire zigzag, is
+  //           geometrically impossible).
+  // Pure functions of the incoming pose — scrub-safe, flip-safe (the
+  // mirror is a canvas transform; local joint space is untouched), and
+  // walk-cycle values sit inside both bands so the stride is untouched.
+  const normRel = (aL: number, aU: number): number => {
+    let d = (aL - aU) % 360;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return d;
+  };
+  const clampRel = (aU: number, aL: number, lo: number, hi: number): number =>
+    aU + Math.max(lo, Math.min(hi, normRel(aL, aU)));
+  pose.lLL = clampRel(pose.lLU, pose.lLL, -135, 8);
+  pose.rLL = clampRel(pose.rLU, pose.rLL, -135, 8);
+  pose.lAL = clampRel(pose.lAU, pose.lAL, -150, 150);
+  pose.rAL = clampRel(pose.rAU, pose.rAL, -150, 150);
   // PANEL-12 / P0-5 (report §12.5): PROPORTIONS — shorter legs, bigger
   // head, stockier torso. TORSO 96→88, U_LEG 72→64, L_LEG 66→58: the v2
   // figure was 7.2 heads tall on pin legs — the panel read "coat hanger".
@@ -2913,8 +2994,10 @@ export function drawStickmanV2(
     // own ink outline still owns the contour.
     if (tailored) {
       const syl = rY(1.0, 0);
-      const xl = Math.min(lX(1.0, wS), rX(1.0, wS)) - 5;
-      const xr = Math.max(lX(1.0, wS), rX(1.0, wS)) + 5;
+      // CD-1 (review round): the coat bar extends 8 units past each deltoid
+      // — the straight shoulder line the tailored read needs.
+      const xl = Math.min(lX(1.0, wS), rX(1.0, wS)) - 8;
+      const xr = Math.max(lX(1.0, wS), rX(1.0, wS)) + 8;
       ctx.fillStyle = torsoMass;
       ctx.beginPath();
       rrSub(ctx, xl, syl - wS * 0.34, xr - xl, wS * 0.62, 9);
@@ -2976,18 +3059,33 @@ export function drawStickmanV2(
       const apexH = 0.65;  // the STERNUM — the V stops here (U1b: the long
       // collar-to-hip white strip was half the dress read; a shirt triangle
       // ends at the sternum, the closed jacket owns everything below)
-      // 2a) the shirt — ONE narrow ivory triangle, collar → button stance
+      // 2a) the shirt — ONE ivory triangle, collar → button stance.
+      // CD-1 (visual review 2026-12): the shipped collar entry (wS*0.16)
+      // was a slot, not a V — at hero scale the shirt read as a white
+      // whisper between two navy masses. The collar opens to a real
+      // dress-shirt spread (wS*0.30) so the ivory V carries the chest.
       ctx.fillStyle = OUTFIT.vest;
       ctx.beginPath();
-      ctx.moveTo(rX(0.985, wS * 0.16), rY(0.985, wS * 0.16));
-      ctx.lineTo(rX(apexH, 0), rY(apexH, 0));
-      ctx.lineTo(lX(0.985, wS * 0.16), lY(0.985, wS * 0.16));
+      // CD-1 (review round): the collar spread widens to 0.42 of the
+      // shoulder half-width — at hero rigs the shipped 0.30 read as a
+      // sliver behind the presenting arm; a dress-shirt V owns ~40% of
+      // the chest width at the collar.
+      ctx.moveTo(rX(0.985, wS * 0.42), rY(0.985, wS * 0.42));
+      ctx.lineTo(rX(apexH, 0.015 * wS), rY(apexH, 0.015 * wS));
+      ctx.lineTo(lX(apexH, 0.015 * wS), lY(apexH, 0.015 * wS));
+      ctx.lineTo(lX(0.985, wS * 0.42), lY(0.985, wS * 0.42));
       ctx.closePath();
       ctx.fill();
       // 2b) the tie — a flat knot band + ONE tapered ribbon ending in a
-      // point above the button stance (no diamond, no blade polygons)
-      const knotW = wS * 0.10, knotH = wS * 0.07;
-      ctx.fillStyle = '#C7A566';
+      // point above the button stance (no diamond, no blade polygons).
+      // CD-1: the champagne-on-navy tie was the critique's "thin gold
+      // whisper" — the ribbon widens a step (0.075 → 0.11 of wS) and the
+      // fill lifts to the goldDisplay register with an ink hairline so the
+      // throat's one gold reads as SOLID CLOTH at every rig.
+      const knotW = wS * 0.13, knotH = wS * 0.085;
+      ctx.fillStyle = '#DDBA72';
+      ctx.strokeStyle = rgba('#1F3328', 0.55);
+      ctx.lineWidth = 1.4 / scale;
       ctx.beginPath(); // the knot — a flat band across the collar, torso-aligned
       ctx.moveTo(rX(0.985, knotW * 0.5), rY(0.985, knotW * 0.5));
       ctx.lineTo(rX(0.985 - knotH / 84, knotW * 0.55), rY(0.985 - knotH / 84, knotW * 0.55));
@@ -2995,28 +3093,60 @@ export function drawStickmanV2(
       ctx.lineTo(lX(0.985, knotW * 0.5), lY(0.985, knotW * 0.5));
       ctx.closePath();
       ctx.fill();
-      const tieW = wS * 0.075;
+      ctx.stroke();
+      const tieW = wS * 0.15;   // CD-1 (review round): the ribbon rides the wider V
       ctx.beginPath(); // the ribbon — tapers to a point just above the sternum
-      ctx.moveTo(rX(0.93, knotW * 0.42), rY(0.93, knotW * 0.42));
-      ctx.lineTo(lX(0.93, knotW * 0.42), lY(0.93, knotW * 0.42));
+      ctx.moveTo(rX(0.93, knotW * 0.46), rY(0.93, knotW * 0.46));
+      ctx.lineTo(lX(0.93, knotW * 0.46), lY(0.93, knotW * 0.46));
       ctx.lineTo(lX(0.72, tieW * 0.5), lY(0.72, tieW * 0.5));
       ctx.lineTo(rX(0.72, tieW * 0.5), rY(0.72, tieW * 0.5));
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
       // 3) the lapels — two committed strokes (the ONLY decoration).
       // U1b: the 2.4px hairline vanished at the 320px feed (0.4px twin);
       // the lapel now rides a 5.2px screen-constant stroke so the jacket's
       // architecture survives every rig (the model sheet's lapel mass).
-      ctx.strokeStyle = rgba('#F1ECE1', 0.85);
-      ctx.lineWidth = 5.2 / scale;
+      // CD-1 (visual review 2026-12 — THE VERTICAL-DASH READ): the shipped
+      // strokes ran collar → 0.70 at a nearly VERTICAL offset, so at hero
+      // scale the lapels read as two white stick marks floating on the
+      // mass. A notch lapel is a V that OPENS: from each collar point the
+      // stroke angles INWARD to the button stance, then one short notch
+      // stroke kicks OUT — the classic peak-and-notch silhouette.
+      ctx.strokeStyle = rgba('#F1ECE1', 0.95);
+      ctx.lineWidth = 6.0 / scale;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(rX(0.985, wS * 0.17), rY(0.985, wS * 0.17));
-      ctx.lineTo(rX(0.70, wS * 0.30), rY(0.70, wS * 0.30));
+      ctx.moveTo(rX(0.985, wS * 0.44), rY(0.985, wS * 0.44));
+      ctx.lineTo(rX(0.66, 0.05 * wS), rY(0.66, 0.05 * wS));
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(lX(0.985, wS * 0.17), lY(0.985, wS * 0.17));
-      ctx.lineTo(lX(0.70, wS * 0.30), lY(0.70, wS * 0.30));
+      ctx.moveTo(rX(0.66, 0.05 * wS), rY(0.66, 0.05 * wS));
+      ctx.lineTo(rX(0.76, 0.34 * wS), rY(0.76, 0.34 * wS));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(lX(0.985, wS * 0.44), lY(0.985, wS * 0.44));
+      ctx.lineTo(lX(0.66, 0.05 * wS), lY(0.66, 0.05 * wS));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(lX(0.66, 0.05 * wS), lY(0.66, 0.05 * wS));
+      ctx.lineTo(lX(0.76, 0.34 * wS), lY(0.76, 0.34 * wS));
+      ctx.stroke();
+      // CD-1 — THE HEM BREAK: the shipped mass ran collar → hip as one
+      // bell (the critique's "amorphous poncho with a scalloped hem"). A
+      // tailored jacket BREAKS at the hem: one screen-constant ink rule
+      // across the mass at 0.94 torso height plus a centre vent notch —
+      // the lower torso reads as the jacket's body over trousers, the
+      // bell read dies.
+      ctx.strokeStyle = rgba('#0A1420', 0.72);
+      ctx.lineWidth = 3.4 / scale;
+      ctx.beginPath();
+      ctx.moveTo(rX(0.94, wS * 0.95), rY(0.94, wS * 0.95));
+      ctx.lineTo(rX(0.94, -wS * 0.95), rY(0.94, -wS * 0.95));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(rX(1.0, 0.02 * wS), rY(1.0, 0.02 * wS));
+      ctx.lineTo(rX(0.88, 0.02 * wS), rY(0.88, 0.02 * wS));
       ctx.stroke();
       ctx.restore();
     }
@@ -3072,7 +3202,7 @@ export function drawStickmanV2(
       ctx.lineTo(lX(0.985, knotW2 * 0.5), lY(0.985, knotW2 * 0.5));
       ctx.closePath();
       ctx.fill();
-      const tieW2 = wS * 0.075;
+      const tieW2 = wS * 0.10;   // SB-1: the garnet tie reads at the wide rung (the panel's missing-tie catch)
       ctx.beginPath();
       ctx.moveTo(rX(0.93, knotW2 * 0.42), rY(0.93, knotW2 * 0.42));
       ctx.lineTo(lX(0.93, knotW2 * 0.42), lY(0.93, knotW2 * 0.42));

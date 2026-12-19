@@ -217,8 +217,18 @@ export function splitSentences(text: string): string[] {
   for (let i = 0; i < ABBREV.length; i++) {
     guarded = guarded.split(ABBREV[i]).join(`⟦A${i}⟧`);
   }
+  // U1 / QA-2 (visual review 2026-12 — THE QUOTE GUARD): the old split
+  // fired after ANY sentence mark, including the period INSIDE a quoted
+  // clause ("…have conflicts." Every model…) and after abbreviations the
+  // ABBREV table missed — the shipped captions read "have conflicts" every
+  // model has incentives." with an orphan quote mark. The split now
+  // refuses to break: inside a quote pair, before an abbreviation period,
+  // or when the mark itself is a quoted close. A clause that CONTINUES
+  // after a closing quote ("…, 'independent', is a claim") stays one
+  // sentence because the next char is lowercase and the lookahead demands
+  // a capital/open-quote/digit.
   const parts = guarded
-    .split(/(?<=[.!?])\s+(?=[“"A-Z0-9])/)
+    .split(/(?<=[.!?])(?<!\b[A-Z]\.)(?<!\bInc\.)(?<!["”]\.)\s+(?=[“"A-Z0-9])/)
     .map((s) => s.trim())
     .filter(Boolean);
   const restored = parts.map((p) => {
@@ -238,6 +248,35 @@ export function splitSentences(text: string): string[] {
     }
   }
   return out.length ? out : [text];
+}
+
+/** U1 / QA-2 — caption lint: the render-time grammar gate. Returns a
+ *  defect id when a caption's VISIBLE text would ship broken:
+ *  'quote'  — a quote mark that closes nothing visible (net imbalance < 0)
+ *             or a solo quote-mark word — the orphan-mark class the review
+ *             photographed on the conflicts line;
+ *  'strand' — the window's tail stacks TWO function words (“…and the” /
+ *             “…of the”) — a single trailing “not”/“that” can be a
+ *             legitimate sentence ending and stays legal. */
+const CAPTION_STRAND = /^(the|a|an|and|or|of|to|in|on|for|with|by|it|is|are|was|that|this|from|as|at|not|but)$/i;
+
+export function captionLint(text: string): 'ok' | 'strand' | 'quote' {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return 'ok';
+  const qOpen = (text.match(/[“"]/g) || []).length;
+  const qClose = (text.match(/[”"]/g) || []).length;
+  const quoteSolo = /^(["“”']+)$/.test(words[0]) || /^(["“”']+)$/.test(words[words.length - 1]);
+  if (qOpen - qClose < 0 || quoteSolo) return 'quote';
+  const strip = (w: string) => w.replace(/[.,;:!?—–%]$/, '');
+  const rawLast = words[words.length - 1];
+  const last = strip(rawLast);
+  const prev = strip(words[words.length - 2] ?? '');
+  // a sentence-final period/exclamation/question mark means the caption
+  // COMPLETES its sentence — "…or not." is a legal English ending even
+  // though both tail words are function words. Only an UNFINISHED tail
+  // (no terminal punctuation) that stacks two function words is broken.
+  if (CAPTION_STRAND.test(last) && CAPTION_STRAND.test(prev) && !/[.!?]$/.test(rawLast)) return 'strand';
+  return 'ok';
 }
 
 

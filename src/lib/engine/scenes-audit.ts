@@ -433,8 +433,22 @@ function auditHost(
     // shock reactions have no squash, stretch or drift". Pure function of
     // sentenceT — scrub-safe.
     squash: g.speaking && g.sentenceT !== undefined && g.sentenceT >= 0 && g.sentenceT < 240
-      ? (1 - g.sentenceT / 240) * 0.45
+      ? (1 - g.sentenceT / 240) * 0.6   // CA-3: the recoil amplitude rises
       : undefined,
+    // UPGRADE P10 (visual audit — THE GUARD THAT ACTUALLY GUARDS): the
+    // cameo joins the host-vs-content pass. It registered as 'participant',
+    // which that pass ignores — precisely why the F5 class (a figure ON a
+    // card) shipped unseen. New occlusions — a figure over undeclared
+    // content — now fail the render instead of shipping.
+    // CO-3 / QA-3 / B-1 (visual review 2026-12 — THE GUARD SEES THE HOST):
+    // auditHost's figure was INVISIBLE to the guard — the host-vs-content
+    // pass, the band-note's own yield bound and the figure-over-label
+    // checks all read the hostBody registry, and auditHost never joined
+    // it. The moneyFlow cameo stood ON the chain's node labels and the
+    // serif band note for whole sentences while the guard reported
+    // 'clean'. The auditHost register now declares its body like every
+    // other cameo drawer.
+    hostBody: true,
     contact: opts.contact,
     pointAt: opts.pointAt,
     walkPhase,
@@ -628,11 +642,43 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     // AD-1 (visual review 2026-12): the sentence clock rides through — the
     // pointAt override's per-sentence re-cock consumes it.
     sentenceT: g.sentenceT,
-    // CA-1: the same sentence-start weight recoil as auditHost (the
-    // kinetic pair of the launchPulse stretch).
-    squash: g.speaking && g.sentenceT !== undefined && g.sentenceT >= 0 && g.sentenceT < 240
-      ? (1 - g.sentenceT / 240) * 0.45
-      : undefined,
+    // QA-1 (visual review 2026-12 — ONE SQUASH TERM): the cameo block
+    // declared `squash` twice in the same object literal (the sentence-start
+    // recoil at the top and the walk-landing/settle stack at the bottom) —
+    // error TS1117 on every fresh build path (scripts/tts-node.mjs,
+    // frame-dump.mjs, Kaggle cell 2): the production chain failed before
+    // frame 0. The two terms merge into one expression: sentence-start
+    // recoil + walk-in landing pulse + the rig-scaled sentence settle, so
+    // every behaviour the two declarations owned still rides one channel.
+    squash: ((): number => {
+      // CA-1: the sentence-start weight recoil (the launchPulse stretch's
+      // kinetic pair) — a decaying ~8% compress across the first 240ms.
+      const recoil = g.speaking && g.sentenceT !== undefined && g.sentenceT >= 0 && g.sentenceT < 240
+        ? (1 - g.sentenceT / 240) * 0.45
+        : 0;
+      // CA-3: the walk-in ENDS with a weight event — one decaying squash
+      // pulse across the 260ms after the final foot-plant (the weight
+      // arrives after the feet do).
+      const landing = (g.t >= 780 && g.t <= 1060
+        ? Math.sin(((g.t - 780) / 280) * Math.PI) * 0.85
+        : 0)
+        + (g.t >= 900 && g.t < 1160
+          ? Math.sin(((g.t - 900) / 260) * Math.PI) * 0.45
+          : 0);
+      // the sentence-punctuation settle — a closed-form anticipation INTO
+      // the sentence break and a follow-through OUT of it, scaled WITH the
+      // rig so the settle stays legible at cameo/wide registers.
+      const sDur = g.sentenceDurMs ?? 0;
+      const sT = g.sentenceT ?? Number.POSITIVE_INFINITY;
+      let settle = 0;
+      if (sDur > 400 && sT !== Number.POSITIVE_INFINITY) {
+        const tail = clamp01((sT - (sDur - 240)) / 240);
+        const head = sT < 200 ? 1 - sT / 200 : 0;
+        const settleRig = Math.min(2, Math.max(1, 2.2 / scale));
+        settle = Math.max(tail * tail, head) * 0.52 * settleRig;   // CA-3: feed-visible settle
+      }
+      return recoil + landing + settle;
+    })(),
     subject: false,               // cameo register (smaller boil/face)
     // UPGRADE P5 (visual audit — THE SIGNATURE CLOTH RENDERS): the gold
     // scarf is the character's brand accent and the rig ships a verlet
@@ -665,38 +711,10 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     jaw2x: rP > 0.4 ? 1.4 : 1,
     jawBoost: rP > 0.4,
     // PREMIUM PASS U3 (retention upgrade pack): the sentence-punctuation
-    // settle — a closed-form anticipation INTO the sentence break and a
-    // follow-through OUT of it. The last 240ms of every sentence settles
-    // the body (root dips 3.2, head dips 2.4°, torso leans 1.2°); the
-    // first 200ms of the next sentence releases the same settle like a
-    // spring. The pose never freezes on a boundary and the cameo marks
-    // the narration's punctuation with the body, not only the mouth.
-    // CA-3 (visual review 2026-12 — THE LANDING): the walk-in ENDS with a
-    // weight event — one decaying squash pulse across the 260ms after the
-    // final foot-plant (the weight arrives after the feet do). Plates get
-    // popIn; the body now lands with one too.
-    squash: (g.t >= 780 && g.t <= 1060
-      ? Math.sin(((g.t - 780) / 280) * Math.PI) * 0.85
-      : 0)
-      + (g.t >= 900 && g.t < 1160
-        ? Math.sin(((g.t - 900) / 260) * Math.PI) * 0.45
-        : 0)
-      + ((): number => {
-        const sDur = g.sentenceDurMs ?? 0;
-        const sT = g.sentenceT ?? Number.POSITIVE_INFINITY;
-        if (!(sDur > 400) || sT === Number.POSITIVE_INFINITY) return 0;
-        const tail = clamp01((sT - (sDur - 240)) / 240);
-        const head = sT < 200 ? 1 - sT / 200 : 0;
-        // AN-2 (Premium Visual Review 2026-12 — THE SETTLE AT CAMEO SCALE):
-        // the sentence-settle shipped but at cameo/wide rigs its amplitude
-        // dissolved (the review measured 1-2px on a phone). The settle now
-        // scales WITH the rig — the amplitude rides a 2.2/scale register
-        // (clamped 1..2) so the screen-space compression stays legible at
-        // every cameo staging: the film's best timing idea stops being a
-        // hero-rig-only feature.
-        const settleRig = Math.min(2, Math.max(1, 2.2 / scale));
-        return Math.max(tail * tail, head) * 0.35 * settleRig;
-      })(),
+    // settle and the CA-3 walk-landing pulse both ride the SINGLE merged
+    // `squash` term at the top of this object literal (QA-1 — one squash
+    // channel, declared once; the duplicate declaration was the TS1117
+    // compile break).
   }, 7);
   // UPG-4 (Premium Visual Review 2026-12 — CONTACT VERBS, flaw CM-3): the
   // touch lands WITH consequence. When the TOUCH window is open, a 120ms
@@ -857,16 +875,45 @@ export function gapBars(g: SceneCtx): void {
     ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.85);
     roundRect(ctx, bx, by, barW, 7, 3);
     ctx.fill();
-    // the number — the pair's opposed vivid
+    // the number — the pair's opposed vivid.
+    // MG-1 (visual review 2026-12 — THE DATA PERFORMS): the pair's 8.2s
+    // hold measured zero count-up and zero bar-grow between sampled frames
+    // — "the data never performs" on the film's thesis scene. The numerals
+    // now COUNT to their value over 1.05s as each card lands (pure function
+    // of sceneT — scrub-safe), and a value bar under the numeral block
+    // GROWS to the number's own share (the jade/garnet pair made
+    // proportional, not just opposed).
+    const countM = b.big.match(/^(\d+)(%.*)?$/);
+    let bigText = b.big;
+    if (countM) {
+      const target = Number(countM[1]);
+      // MG-1 (review round): the count rides a 2.2s clock — the data performs through the beat's opening hold instead of finishing before it.
+      const grow = easeOutCubic(clamp01((g.sceneT - 480 - i * 480) / 2200));
+      bigText = `${Math.round(target * grow)}${countM[2] ?? ''}`;
+    }
     setFont(ctx, 132, 800, FONT_DISPLAY);
     ctx.fillStyle = b.tone === 'gold' ? PALETTE.goldDisplay : (tn.vivid ?? tn.main);
     ctx.textAlign = 'left';
-    ctx.fillText(b.big, bx + 36, by + 150);
+    ctx.fillText(bigText, bx + 36, by + 150);
+    // the value bar — the number's own share, grown to scale
+    if (countM) {
+      const trackW = barW - 76;
+      const grow = easeOutCubic(clamp01((g.sceneT - 560 - i * 480) / 2600));
+      const fillW = trackW * Math.min(1, Number(countM[1]) / 100) * grow;
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
+      roundRect(ctx, bx + 38, by + 172, trackW, 9, 4.5);
+      ctx.fill();
+      ctx.fillStyle = tn.vivid ?? tn.main;
+      if (fillW > 2) {
+        roundRect(ctx, bx + 38, by + 172, fillW, 9, 4.5);
+        ctx.fill();
+      }
+    }
     // the label + note
     setFont(ctx, 31, 600, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
     wrapText(ctx, b.label, barW - 72, 31, 600).slice(0, 3).forEach((ln, li) => {
-      ctx.fillText(ln, bx + 38, by + 208 + li * 40);
+      ctx.fillText(ln, bx + 38, by + 214 + li * 40);
     });
     if (b.note) {
       // P9 (visual audit — FEED LEGIBILITY FLOOR): the card's trust note
@@ -1124,7 +1171,12 @@ export function costStack(g: SceneCtx): void {
     const prevRow = rowIdx > 0 ? { x, y: y0 + prevIdx * (rowH + 12), w, h: rowH } : null;
     const pt = pointBlend(targetRow, prevRow, g.beatT);
     const pressHand = sentIdx > 0 && sentIdx <= newRows ? 'fist' as const : undefined;
-    auditHost(g, x + w + 205, 'pointR', SUITE_STAGE, FIGURE_SCALE.cameo, {
+    // B-1 (visual review 2026-12 — THE SEAT THE GUARD NOW SEES): the
+    // presenter's seat sat INSIDE the side card's x-range — his dome
+    // band overlapped the KEEP-SEPARATE card and its body text (the
+    // guard could not see it before auditHost declared its body). The
+    // seat clamps right of the annotation card: envelope + 120px of air.
+    auditHost(g, Math.max(x + w + 205, W * 0.628 + W * 0.224 + 120), 'pointR', SUITE_STAGE, FIGURE_SCALE.cameo, {
       look: -0.85,
       pointAt: { ...pt, hand: pressHand ?? 'point', strength: 1 },
       dataRect: rowsRect,
@@ -1935,32 +1987,46 @@ export function moneyFlow(g: SceneCtx): void {
   // U3 (BP-2 — THE ANCHORING PROP): the chain pedestal — the four nodes
   // stand ON a slim plinth instead of floating.
   if (nodes.length) drawPedestal(ctx, 150, y + ndH / 2 + 12, nodes.length * ndW + Math.max(0, nodes.length - 1) * gap + 40);
-  // S2 + U1d + U3c: the presenter walks in and POINTS ONTO the chain — at
-  // the NODE the narration is on, blending between nodes with the shared
-  // spring. The anchor clamps against the frame edge (U1d): the raised fist
-  // stays inside [24, W−24] in every certified camera state.
-  // U1 (visual review 2026-12 — THE CHAIN WALK, the report's own wiring):
-  // the node index keys to the SENTENCE ("step the cameo's x to node i when
-  // sentence i names it") — the wall-clock 3.5s slot retires. The cameo's
-  // X steps one node per sentence and the figure WALKS between marks (the
-  // auditHost reposition channel) — money finally MOVES with the guide.
+  // S2 + U1d + U3c: the presenter walks IN (the entrance keeps the report's
+  // 'he walks INTO the data' read) and POINTS ONTO the chain — at the NODE
+  // the narration names, blending between nodes with the shared spring. The
+  // anchor clamps against the frame edge (U1d): the raised fist stays
+  // inside [24, W−24] in every certified camera state.
+  // U1 (visual review 2026-12): the node index keys to the SENTENCE.
+  // CA-2 / B-1 (visual review 2026-12 — THE SEAT THAT NEVER COVERS):
+  // the per-sentence walk crossed the very cards it presented — the cameo
+  // stood ON "manufactures · lends" and progressively covered every node
+  // on the way to the next seat, and his legs crossed the serif band note
+  // (the review photographed both). The staging now separates the CHANNELS:
+  // the figure WALKS once, into a fixed presenter seat right of the chain
+  // (clear of every card at the wide rung), and the DATA does the moving —
+  // the named node lifts 10px + its rail pulses + the pointing arm re-cocks
+  // at every sentence boundary. The guide still reads as walking the chain
+  // with the money; the labels never leave the frame.
   if (nodes.length) {
     const siFlow = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
     const curIdx = Math.min(nodes.length - 1, siFlow);
     const nodeAt = (i: number) => ({ x: 170 + i * (ndW + gap), y: y - ndH / 2, w: ndW, h: ndH });
     const pt = pointBlend(nodeAt(curIdx), curIdx > 0 ? nodeAt(curIdx - 1) : null, g.sentenceT ?? 9999);
-    // the walk: from the previous sentence's node seat to this one's. The
-    // seat parks IN THE GAP after the named node (the figure reads as
-    // standing at the whiteboard between nodes, never on a card — the
-    // F-11 contact-without-occlusion law holds at every rest seat).
-    const seatAt = (i: number) => Math.min(nodeAt(i).x + ndW + gap / 2, W - 260);
-    const seatPrev = Math.max(0, Math.min(nodes.length - 1, siFlow - 1));
-    const fromX = siFlow > 0 ? seatAt(seatPrev) : seatAt(0);
-    const toX = seatAt(curIdx);
-    const hostX = toX;
-    // F-11 / U-05 (THE PRESENTER COVERS THE DATA HE IS PRESENTING): the
-    // figure stands clear of the card and the cameo arm aims BACK at the
-    // YOU card: contact without occlusion.
+    // the fixed seat: one body-envelope right of the LAST node (the YOU
+    // card) — at the wide rung the drawn body spans ±67px, so the seat
+    // parks 130px past the last card's right edge and clamps inside the
+    // frame. The guard's hostBody band proves the clearance every frame.
+    const hostX = Math.min(W - 150, 170 + nodes.length * (ndW + gap) - gap + 130);
+    // CA-2 companion: the named node LIFTS toward the pointing arm — the
+    // data answers the gesture, the guide never covers the data.
+    const liftP = easeOutCubic(clamp01((g.sentenceT ?? 9999) / 420))
+      * (1 - easeOutCubic(clamp01(((g.sentenceT ?? 9999) - (g.sentenceDurMs ?? 420) + 220) / 220)));
+    const named = nodeAt(curIdx);
+    if (liftP > 0.01) {
+      ctx.save();
+      ctx.translate(0, -10 * liftP);
+      ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.5 * liftP);
+      ctx.lineWidth = 2.4;
+      roundRect(ctx, named.x, named.y, named.w, named.h, 16);
+      ctx.stroke();
+      ctx.restore();
+    }
     const rP = reactionAt(String(s.sceneKey ?? ''), g.t, g.d);
     // the entrance window: the figure is still walking in from off-frame —
     // the aim opens AFTER arrival (present while walking, point at the
@@ -1972,9 +2038,6 @@ export function moneyFlow(g: SceneCtx): void {
       pointAt: entering ? undefined : { ...pt, hand: 'point', strength: 1 },
       dataRect: flowRect,
       emotion: { key: 'wry', amp: rP * 0.85 },
-      reposition: !entering && Math.abs(toX - fromX) > 60 && siFlow > 0
-        ? { fromX, toX, localT: g.sentenceT ?? 9999 }
-        : undefined,
     });
   }
   // the two-level question chip — U2: was H*0.72, inside the pill band
@@ -3079,7 +3142,11 @@ export function continuityMap(g: SceneCtx): void {
     // AUTHORITY node label. The pair drops below the sight line (H 0.50 ->
     // 0.545) and clears the arm by ~28px at every camera state.
     [W * 0.26, H * 0.545], [W * 0.74, H * 0.545],   // 589 — the mid pair, off the sight line
-    [W * 0.5, H * 0.611],                           // 660 — the bottom spoke (card floor 704 ≤ the band's clearance law)
+    // QA-sweep fix (visual review 2026-12): the bottom spoke's wrapped
+    // sub-line grazed the 2-row caption's 40px clearance band (14px
+    // depth at 663.8s). The spoke lifts 16px — card floor 712, the
+    // sub rects clear the zone at every caption height.
+    [W * 0.5, H * 0.596],                           // 644 — the bottom spoke (card floor 712, sub clear of the caption band)
   ];
   spokes.forEach((sp, i) => {
     const a = easeOutCubic(clamp01((g.sceneT - 700 - i * 260) / 480));
@@ -3165,12 +3232,28 @@ export function redFlags(g: SceneCtx): void {
   // (Two Cents: two-character staging). Zero new rigs: the shipped 'prof'
   // variant.
   if (String((s as { secondBody?: string }).secondBody ?? '') === 'banker') {
-    const bx2 = 56; // FP3-F4b: clear the flag band (rows start at x=160)
-    subjectHalo(ctx, bx2, SUITE_STAGE - 170 * 0.95 / 2.6, 240, 0.5);
-    drawStickmanV2(ctx, bx2, SUITE_STAGE, 0.95, g.t, {
-      pose: Stickman.poseAt(g.t, { gesture: 'idle', speaking: false, seed: 31 }),
+    // SB-1 (visual review 2026-12 — NO GHOSTS IN A PREMIUM FRAME): the
+    // banker shipped at the 0.95 MARKER rig — sub-scarf, sub-costume,
+    // 'idle'-limp — and read as a pale unfinished mannequin half-clipped
+    // at the frame edge ("the client contradicts the Counsellor's own
+    // standard"). The adversarial body now stages at the WIDE rung with
+    // the prof costume reading (pinstripe vest + garnet tie + flat cap),
+    // a COMMITTED pose (crossed arms — the defensive banker) and his
+    // envelope fully inside the frame; the name chip below keeps him
+    // introduced.
+    const bx2 = 96; // clear the flag band (rows start at x=160) + the wide envelope
+    subjectHalo(ctx, bx2, SUITE_STAGE - 170 * 1.2 / 2.6, 260, 0.6);
+    drawStickmanV2(ctx, bx2, SUITE_STAGE, FIGURE_SCALE.wide, g.t, {
+      // SB-1 (review round 2 — THE AUTHORED POSE PASSES THROUGH):
+      // poseAt() replaces the authored 'crossed' arms with its generic
+      // idle vocabulary (the probe measured lAU -11/rAU 15 instead of
+      // the key's -55/+55) — the banker shipped one hanging arm. The
+      // key pose object rides directly; the rig's verlet boil keeps it
+      // alive.
+      pose: POSES.crossed,
       look: 0.85,   // faces screen-right, toward the Counsellor across the flags
       variant: 'prof',
+      scarf: false,
     }, 31);
     registerFigure(String(s.sceneKey ?? 'flags') + '-banker', 'banker', 'participant', FIGURE_SCALE.wide, g.H, true);
     // CD-2 / U-5 (fix-run 2026-12 — THE INTRODUCED BODY): the second figure
@@ -3202,13 +3285,17 @@ export function redFlags(g: SceneCtx): void {
         ctx.fillRect(-4.5, -4.5, 9, 9);
         ctx.restore();
         ctx.textBaseline = 'middle';
-        setFont(ctx, 22, 700, FONT_UI);
+        // U4 / AR-2 (visual review 2026-12 — THE TYPE FLOOR IS THE LAW): the
+        // name chip rode 22px — the exact sub-floor set the novelty log
+        // printed as a warning that rendered anyway. The chip's label lifts
+        // to the 26px tertiary floor (the chip grows to fit).
+        setFont(ctx, 26, 700, FONT_UI);
         ctx.fillStyle = PALETTE.goldDisplay;
         ctx.fillText('THE', cx2 + 34, cy2 + 24);
-        ctx.fillText('BANKER', cx2 + 34, cy2 + 46);
+        ctx.fillText('BANKER', cx2 + 34, cy2 + 48);
         ctx.textBaseline = 'alphabetic';
         ctx.restore();
-        registerRect('banker-intro-chip', cx2, cy2, cw2, ch2);
+        registerRect('banker-intro-chip', cx2, cy2, cw2, ch2 + 4);
       }
     }
   }
@@ -3567,6 +3654,10 @@ export function fourDoors(g: SceneCtx): void {
     ctx.textAlign = 'left';
     wrapText(ctx, d.because, dw - 52, 28, 500).slice(0, 4).forEach((ln, li) => {
       ctx.fillText(ln, dx + 26, dy + 206 + li * 32);
+      // U4/AR-2: the reasoning lines join the squint sweep's registry —
+      // the gate now MEASURES the payoff beat's sub-copy instead of it
+      // living outside the law (the panel's ungated-text catch).
+      registerText(`door-${i}-${li}`, dx + 26, dy + 206 + li * 32 - 22, dw - 52, 28);
     });
     // the handle — a champagne grip at the door's mid-right edge (the
     // pull height a hand actually uses; U-5's contact targets it)

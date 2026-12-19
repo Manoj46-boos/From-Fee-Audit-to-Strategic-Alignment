@@ -19,7 +19,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = path.join(REPO, '.render-check-build');
 
 if (!fs.existsSync(path.join(BUILD, 'director.js'))) {
-  const files = ['theme', 'easing', 'effects', 'stickman', 'stickman-v2', 'charts', 'textfx',
+  const files = ['theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'collision', 'scene-context', 'scene-props', 'scale-law', 'scenes-suite', 'scenes-audit',
     'analytics', 'script-data', 'timeline', 'director']
     .map((f) => path.join(REPO, 'src', 'lib', 'engine', f + '.ts'))

@@ -46,7 +46,7 @@ const RENDER = args.includes('--render-ab');
 
 // ── engine build (audio path only) ───────────────────────────────────────────
 {
-  const files = ['theme', 'easing', 'effects', 'stickman', 'stickman-v2', 'charts', 'textfx',
+  const files = ['theme', 'easing', 'effects', 'score', 'audio', 'sf2', 'beds', 'stickman', 'stickman-v2', 'charts', 'textfx',
     'scene-context', 'scene-props', 'scenes-suite', 'scenes-audit',
     'analytics', 'script-data', 'timeline', 'director', 'collision',
     'audio', 'score', 'beds'].map((f) => path.join(REPO, 'src', 'lib', 'engine', f + '.ts'));
