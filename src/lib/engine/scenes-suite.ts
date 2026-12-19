@@ -1134,7 +1134,7 @@ export function statPlate(g: SceneCtx): void {
   const ch = 400;
   const cx = W * 0.06;
   const cy = H * 0.24;
-  const pop = slideUp(g.t, 300, 48); // AN-2 (visual review 2026-12): 640 → 440 — the chapter-entry room band shortens; the plate owns the frame sooner // AR-3: 440 → 300 — the plate's content lands inside the first 0.3s, so frame 0-0.3 is a staged room, not a dark rectangle
+  const pop = slideUp(g.t + 150, 300, 48); // AN-2 (visual review 2026-12): 640 → 440 — the chapter-entry room band shortens; the plate owns the frame sooner // AR-3: 440 → 300 with a 150ms head start — the plate is half-landed at frame 0, so the film opens on a staged room, not a dark rectangle
   ctx.save();
   ctx.translate(0, pop.dy);
   ctx.globalAlpha = pop.a;
@@ -1174,7 +1174,7 @@ export function statPlate(g: SceneCtx): void {
   // frame is the share-card; a near-black plate wastes the cheapest
   // impression the film gets. The count-up still runs (0.7-2.2s window
   // below); only the FIRST reveal moves earlier.
-  const numA = easeOutCubic(clamp01(g.t / 220));
+  const numA = easeOutCubic(clamp01((g.t + 150) / 220)); // AR-3: the same 150ms head start the pop rides — the number is on the first frame
   // U3a: count up with the film's own thousands separator; the settled
   // frame draws the script's own string ($50,000) — the count never
   // de-formats the payoff numeral (the panel's comma note).
