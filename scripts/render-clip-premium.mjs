@@ -398,7 +398,13 @@ console.log(`\nvideo ✓ (${drawn} frames in ${((Date.now() - t0) / 1000 / 60).t
   // the F5 class the negative test measured at depth 73) has no budget and
   // fails the render. Non-envelope edge entries (reading columns) also
   // fail — the title-edge gate owns those separately.
-  const hostHardDepth = 40;
+  // U-7c (fix-run 2026-12 — THE HARDER RULE): 40 -> 12. A body genuinely
+  // ON content counts from 12px of depth — the F5 class the negative test
+  // measured at 73. Safe to harden now that the figure envelopes register
+  // the DRAWN torso (56 rig units) instead of the ±88 budget band: the
+  // phantom grazes the old depth hid are gone, so what remains at >=12px
+  // is real contact.
+  const hostHardDepth = 12;
   const byKind = {};
   const hard = [];
   for (const v of allViolations) {

@@ -382,6 +382,30 @@ export function installPremiumPass(B, opts = {}) {
     ctx.restore();
   }
 
+  // ── PP-6: THE BREATH (U-6, fix-run 2026-12) ─────────────────────────
+  // The motion-contrast beat: on reveal sentences that carry a display
+  // number, the room dims 20% for a 1.2s window (attack 150ms, release by
+  // 1200ms) while the camera pushes 3% (the director-side pair). The
+  // receipt chip and the captions draw AFTER this veil — the number stays
+  // lit, the room takes one step back. Pure function of sentenceT —
+  // scrub-safe. Benchmark: the review's own U-6 spec ("all other layers
+  // dim 20%, camera pushes 3%, only the number lit").
+  function drawBreath(ctx, g) {
+    if (!g || !g.beat || g.beat.voStyle !== 'reveal') return;
+    if (g.sentenceT === undefined || g.sentenceT < 0 || g.sentenceT > 1200) return;
+    const text = sentMap.get(String(g.sentenceId));
+    if (!text) return;
+    const m = text.match(FACT_RE);
+    if (!m) return;
+    const veil = easeOutCubic(clamp01(g.sentenceT / 150)) * (1 - easeOutCubic(clamp01((g.sentenceT - 900) / 300)));
+    if (veil <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = veil * 0.20;
+    ctx.fillStyle = 'rgba(6,12,20,1)';
+    ctx.fillRect(0, 0, g.W, g.H);
+    ctx.restore();
+  }
+
   // ── install: wrap the SCENES registry ─────────────────────────────────
   const orig = {};
   const wrapped = {};
@@ -393,6 +417,9 @@ export function installPremiumPass(B, opts = {}) {
       const out = drawer(g);
       // everything draws AFTER the scene drawer: the scene painters fill
       // their own backgrounds, so anything drawn before them is erased.
+      // PP-6 THE BREATH first — the chip and the chrome that follow draw
+      // on top of the veil (the number stays lit).
+      drawBreath(g.ctx, g);
       // PP-1 spine on everything except plates that own the frame, AND it
       // yields to any host figure registered in the left band (left-seat
       // stagings own that column — the guard's host-vs-pp-spine overlap
@@ -421,5 +448,5 @@ export function installPremiumPass(B, opts = {}) {
     };
     director.SCENES[name] = wrapped[name];
   }
-  return { director, orig, wrapped, drawSpine, drawReceipt, factOf };
+  return { director, orig, wrapped, drawSpine, drawReceipt, factOf, drawBreath };
 }

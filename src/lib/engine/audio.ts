@@ -1047,6 +1047,20 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
           break;
         }
       }
+      // U-8 (fix-run 2026-12 — THE PRE-RITUAL DUCK): the bed ducks to
+      // NEAR-SILENCE for the 0.8s before every chapter ceremony (the vault
+      // plate) and holds through the card's first 150ms — the Marble Hall
+      // goes quiet, the shutter whoosh + K motif land IN the silence, and
+      // the room refills after. The ceremony becomes a dynamic event the
+      // ear parses, not another bar of the wall (the review's U-8 spec).
+      for (const cc of tl.chapterCards ?? []) {
+        const s = (cc.startMs - 800) / 1000;
+        const e = (cc.startMs + 150) / 1000;
+        if (t >= s && t <= e) {
+          target = Math.max(0.012, base * 0.06);
+          break;
+        }
+      }
       const isSil = target === silLevel;
       const down = isSil ? silAttackStep : attackStep;
       const up = isSil ? silReleaseStep : releaseStep;
@@ -1163,6 +1177,14 @@ export async function renderMix(input: MixInput): Promise<AudioBuffer> {
   onProgress?.(0.85, 'the chapter chimes');
   for (const cc of tl.chapterCards) {
     const start = cc.startMs / 1000;
+    // U-8 (fix-run 2026-12 — THE PIANO ATTACK): out of the pre-ritual
+    // silence, ONE solo piano chord answers — a rolled D-minor stab (the
+    // Marble Hall's own key), the felt-piano voice with a hard exp decay.
+    // The ceremony now has a dynamic SHAPE: silence → attack → choir
+    // refills. The K motif keeps its +0.55s landing on top.
+    themePiano(L, R, { voice: 'piano', midi: 50, startSec: 0, durSec: 2.4, vel: 0.5, pan: 0 }, start, Math.max(0.42, bgmVolume));
+    themePiano(L, R, { voice: 'piano', midi: 57, startSec: 0.045, durSec: 2.4, vel: 0.42, pan: 0.18 }, start, Math.max(0.42, bgmVolume));
+    themePiano(L, R, { voice: 'piano', midi: 62, startSec: 0.09, durSec: 2.4, vel: 0.38, pan: -0.15 }, start, Math.max(0.42, bgmVolume));
     // UPG-3: the chapter ceremony's sound is the gilded shutterWhoosh (the
     // report's cue table); the riser that used to open the card retires —
     // one sound per event, the cue table governs. The K motif keeps its

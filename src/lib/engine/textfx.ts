@@ -18,6 +18,17 @@ export interface CaptionWord {
   w: string;
 }
 
+// U-7a (fix-run 2026-12 — THE WORD-SPACING GATE): the caption's DRAWN word
+// boxes, recorded per frame. MG-1 fused words for the whole film while
+// every existing gate stared at fonts, collisions and truncations — the
+// gap BETWEEN caption words was the one thing nothing measured. The
+// offline harness reads captionProbe() after each picked frame and fails
+// any adjacent pair whose drawn gap < 6px (the report's own U-7a spec).
+export interface CaptionProbeWord { x: number; w: number; row: number; active: boolean }
+let CAPTION_PROBE: CaptionProbeWord[] = [];
+export function captionProbe(): CaptionProbeWord[] { return CAPTION_PROBE; }
+export function resetCaptionProbe(): void { CAPTION_PROBE = []; }
+
 export interface CaptionLine {
   start: number; // ms absolute
   end: number;
@@ -54,6 +65,7 @@ export function drawCaptions(
   style: CaptionStyle
 ): void {
   if (style.mode === 'off' || !lines.length) return;
+  CAPTION_PROBE = []; // U-7a: the probe holds THIS frame's drawn words only
   // CP-2 (visual review 2026-12 — THE CAPTION DIP): the outgoing pill faded
   // to zero 260ms after its sentence ended, but the next sentence's pill
   // only began fading in 120ms before ITS start — every sentence gap drew
@@ -268,17 +280,31 @@ export function drawCaptions(
       const since = tMs - w.t;
       const punch = activeW && since >= 0 && since < 260;
       if (punch) {
-        const k = 1 + 0.06 * Math.sin(clamp01(since / 260) * Math.PI);
-        const ww = ctx.measureText(w.w).width;
+        // FP3-F1 (premium visual review 2026-12 — THE WORD FUSION): the punch
+        // scaled AROUND CENTER, extending the active word ~9px left into the
+        // 9.2px word gap — every spoken sentence fused two words on screen
+        // ("mandatedocumented", "broker-dealerrecommending"), convicted on
+        // 1080p AND 320px renders. The pop anchors at the word's LEFT edge
+        // and peaks at +3%, so its growth lands inside the existing space,
+        // never on the previous word.
+        // U-7a (fix-run 2026-12 — THE 6PX LAW): the pop's growth is CAPPED
+        // at 3px — the peak stays visible, and the drawn box can never eat
+        // the 9.2px space below the harness's 6px adjacent-word floor on
+        // any word length (long words take the same 3px pop at a lower
+        // percentage).
+        const ww0 = ctx.measureText(w.w).width;
+        const k = 1 + Math.min(0.03, 3 / Math.max(1, ww0)) * Math.sin(clamp01(since / 260) * Math.PI);
         ctx.save();
-        ctx.translate(x + ww / 2, y);
+        ctx.translate(x, y);
         ctx.scale(k, k);
         ctx.fillStyle = PALETTE.goldDisplay;
-        ctx.fillText(w.w, -ww / 2, 0);
+        ctx.fillText(w.w, 0, 0);
         ctx.restore();
+        CAPTION_PROBE.push({ x, w: ww0 * k, row: ri, active: true });
       } else {
         ctx.fillStyle = spoken ? PALETTE.ink : rgba('#9AA6B1', 0.8);
         ctx.fillText(w.w, x, y);
+        CAPTION_PROBE.push({ x, w: ctx.measureText(w.w).width, row: ri, active: false });
       }
       if (style.mode === 'karaoke' && activeW) {
         const ww = ctx.measureText(w.w).width;
@@ -428,15 +454,19 @@ export function drawChapterCard(
   // pause on the decision ceremony. The decision card now displays 06: the
   // film numbers 01–06 with no gap (the kicker stays 'THE DECISION').
   ctx.save();
-  ctx.globalAlpha = a * 0.85 * easeOutCubic(clamp01(t / 300));
+  // FP3-F2 (premium visual review 2026-12 — THE NUMERAL SWEEP): at 500px the
+  // outline numeral's left stroke entered the title column on long titles
+  // (Test two '02' vs 'the', The decision '06'). 470px at 0.765W, alpha 0.60:
+  // >= 60px of clear measure at the card's own camera on every title.
+  ctx.globalAlpha = a * 0.6 * easeOutCubic(clamp01(t / 300));
   ctx.strokeStyle = PALETTE.gold;
   ctx.lineWidth = 5;
   ctx.lineJoin = 'round';
-  setFont(ctx, 500, 700, FONT_DISPLAY);
+  setFont(ctx, 470, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const numeral = index <= 6 ? String(index - 1).padStart(2, '0') : '06';
-  ctx.strokeText(numeral, W * 0.72, H * 0.62);
+  ctx.strokeText(numeral, W * 0.765, H * 0.62);
   ctx.restore();
 
   // THE SEAL — small, top-right, spinning slowly (the 3D read)

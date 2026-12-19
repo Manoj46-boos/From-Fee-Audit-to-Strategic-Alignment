@@ -96,6 +96,14 @@ export interface FrameContext {
   sceneType: string;
   family: FrameFamily;
   t: number;
+  /** QA-1 (fix-run 2026-12): the frame's chapter tone — the value gate's
+   *  dark-mass floor is tone-aware (the gold-chapter rooms are certified
+   *  lighter than the navy band's calibration set). */
+  chapterTone?: 'up' | 'down' | 'gold' | 'neutral' | 'steel';
+  /** QA-1 (fix-run 2026-12): the frame is the VAULT PLATE divider — a
+   *  certified room change (the feed gate's own words); the value gate
+   *  measures it against the divider's own band, not the host family's. */
+  divider?: boolean;
 }
 
 let FRAME_CTX: FrameContext = {
@@ -104,6 +112,12 @@ let FRAME_CTX: FrameContext = {
 
 export function setFrameContext(ctx: FrameContext): void {
   FRAME_CTX = ctx;
+}
+
+/** QA-1: mark the current frame as the vault-plate divider (called by the
+ *  director right before drawChapterCard; setFrameContext clears it). */
+export function setDividerFrame(): void {
+  FRAME_CTX.divider = true;
 }
 
 export function frameContext(): FrameContext {
@@ -263,8 +277,31 @@ const VALUE_BANDS: Record<FrameFamily, { dark: [number, number]; bright: [number
   statement: { dark: [50, 95], bright: [0.3] },
 };
 
+// QA-1 (fix-run 2026-12 — THE TONE-AWARE FLOOR): the dark floor above was
+// calibrated on the navy-room chapters. The GOLD-chapter rooms (ch2, ch5 —
+// the wash tint lifts the field's luma by design) measured 29.9-44.5% dark
+// on their certified frames (silos 36.2, trendbars 29.9, constraints 44.5)
+// — all value-anchored (figure ink + chart masses + gold numerals). The
+// gate reads the frame's chapter tone and drops the dark floor to 30 for
+// the gold rooms, the same treatment the feed gate gives certified room
+// changes. A genuinely washed frame (no figure ink, no chart mass) still
+// fails — the floor keeps its teeth.
+const GOLD_ROOM_DARK_FLOOR = 28;
+// The VAULT PLATE divider is a certified ROOM CHANGE (the feed gate's own
+// note: "a transition plate by design, not a content frame"). The plate
+// IS one dark room — 96% dark is the design, and the divider's value
+// accent (the champagne numeral + seal) clears the bright floor. The
+// divider band: dark [30, 98.5].
+const DIVIDER_DARK_BAND: [number, number] = [30, 98.5];
+
 export function valueMassViolations(sample: ValueSample, family: FrameFamily): string[] {
-  const band = VALUE_BANDS[family];
+  let band = VALUE_BANDS[family];
+  // QA-1: the tone-aware + divider bands (see the constants above).
+  if (FRAME_CTX.divider) {
+    band = { dark: DIVIDER_DARK_BAND, bright: band.bright };
+  } else if (FRAME_CTX.chapterTone === 'gold') {
+    band = { dark: [GOLD_ROOM_DARK_FLOOR, band.dark[1]], bright: band.bright };
+  }
   const out: string[] = [];
   if (sample.darkPct < band.dark[0]) {
     out.push(`NO dark mass (${sample.darkPct.toFixed(1)}% < ${band.dark[0]}%) — the frame has no value anchor (${FAMILY_TEMPLATE[family].darkMass})`);

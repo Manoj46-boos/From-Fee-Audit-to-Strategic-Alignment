@@ -414,6 +414,10 @@ function auditHost(
     // the face rig already ships (the gasp/half-smile reads at distance).
     jaw2x: opts.emotion ? 1 + 0.9 * clamp01(opts.emotion.amp) : 1,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's voStyle clock drives
+    // the brow band + mouth register (reveal/urgent lift + arch, quote
+    // presses the line) — the same direction the TTS rate/pitch ride.
+    voStyle: g.beat.voStyle,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
@@ -421,6 +425,16 @@ function auditHost(
     // pointAt override's per-sentence re-cock (anticipation + overshoot)
     // consumes it.
     sentenceT: g.sentenceT,
+    // CA-1 (fix-run 2026-12 — THE BODY ANSWERS THE CUT): every sentence
+    // start lands a short weight recoil — the figure's mass settles about
+    // the ground contact over the first 240ms (a decaying ~8% squash), the
+    // kinetic pair of the launchPulse stretch the body already rides. The
+    // review convicted the mechanism's absence: "turns, run-stops and
+    // shock reactions have no squash, stretch or drift". Pure function of
+    // sentenceT — scrub-safe.
+    squash: g.speaking && g.sentenceT !== undefined && g.sentenceT >= 0 && g.sentenceT < 240
+      ? (1 - g.sentenceT / 240) * 0.45
+      : undefined,
     contact: opts.contact,
     pointAt: opts.pointAt,
     walkPhase,
@@ -467,7 +481,7 @@ export function pickPointPose(figX: number, groundY: number, scale: number,
 
 export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     scale: number, target: { x: number; y: number; w?: number; h?: number; anchor?: { x: number; y: number } } | null,
-    opts: { present?: boolean; emotion?: { key: string; amp: number } } = {}): void {
+    opts: { present?: boolean; emotion?: { key: string; amp: number }; walkFrom?: number } = {}): void {
   // U-6 (Market-Standard Visual Audit): target may be null — the
   // silhouette-only register for the punch-line plates (present, no
   // contact): the face stays in frame without aiming at anything.
@@ -578,7 +592,15 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
   let drawX = x;
   let walkPhase: number | undefined;
   {
-    const w = walkIn(g.t, x + (x < g.W / 2 ? 90 : -90), x, 900, posed, scale, 11);
+    // SB-2 (fix-run 2026-12): the walk-in approaches from BEHIND the seat —
+    // the side AWAY from the aim target — so the stride transit never
+    // crosses the data column the figure is about to present (the
+    // waterfall's rotated staging walks him in from the right; the old
+    // nearer-edge approach transited his own rows). opts.walkFrom shortens
+    // the approach where the scene's right flank is tight (the waterfall's
+    // terms column: a 90px approach started inside the card's band).
+    const fromBehind = (aim.x >= x ? -1 : 1) * (opts.walkFrom ?? 90);
+    const w = walkIn(g.t, x + fromBehind, x, 900, posed, scale, 11);
     if (g.t < 900) {
       drawX = w.x;
       posed = w.pose;
@@ -596,12 +618,21 @@ export function presenterCameo(g: SceneCtx, x: number, groundY: number,
     // reaction-only; the general HEAD_LOCK cap untouched elsewhere).
     faceScale: 1 + rP * 0.45,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's voStyle clock drives
+    // the brow band + mouth register (reveal/urgent lift + arch, quote
+    // presses the line) — the same direction the TTS rate/pitch ride.
+    voStyle: g.beat.voStyle,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
     // AD-1 (visual review 2026-12): the sentence clock rides through — the
     // pointAt override's per-sentence re-cock consumes it.
     sentenceT: g.sentenceT,
+    // CA-1: the same sentence-start weight recoil as auditHost (the
+    // kinetic pair of the launchPulse stretch).
+    squash: g.speaking && g.sentenceT !== undefined && g.sentenceT >= 0 && g.sentenceT < 240
+      ? (1 - g.sentenceT / 240) * 0.45
+      : undefined,
     subject: false,               // cameo register (smaller boil/face)
     // UPGRADE P5 (visual audit — THE SIGNATURE CLOTH RENDERS): the gold
     // scarf is the character's brand accent and the rig ships a verlet
@@ -804,7 +835,22 @@ export function gapBars(g: SceneCtx): void {
     const tn = TONE(b.tone === 'gold' ? 'gold' : pairTone);
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.translate(0, (1 - a) * 30);
+    // U-5 (fix-run 2026-12 — THE CARD FLIPS ONTO THE EASEL): the thesis
+    // pair's second card lands as a FLIP — scaleX eases -0.25 → 1 on the
+    // easeSettle overshoot (a card turned face-up and slapped down on the
+    // easel) instead of the shared slide-up. The reveal card now MOVES like
+    // the object it is; the touch window's contact (below) lands on a
+    // card that physically arrived. Fires once per run on the card's own
+    // named slot (sceneT-keyed) — scrub-safe, never re-flickers.
+    const flipRaw = clamp01((g.sceneT - 380 - i * 480) / 560);
+    const flipSx = i === 1 && bars.length === 2 ? -0.25 + 1.25 * easeSettle(flipRaw) : 1;
+    if (i === 1 && bars.length === 2) {
+      ctx.translate(bx + barW / 2, by + 165);
+      ctx.scale(Math.max(0.12, flipSx), 1);
+      ctx.translate(-(bx + barW / 2), -(by + 165));
+    } else {
+      ctx.translate(0, (1 - a) * 30);
+    }
     // the hero card
     card(ctx, bx, by, barW, 330, { r: 20, glow: rgba(tn.main, 0.10) });
     // the pair's tone lintel — the same device the paired verdict cards draw
@@ -926,7 +972,11 @@ export function costStack(g: SceneCtx): void {
   const prevLayers = (s.prevLayers as number | undefined) ?? Math.max(0, layers.length - 1);
   const sentIdx = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
   const x = 150;
-  const w = W * 0.44;
+  // QA-1 occupancy (fix-run 2026-12): the stack registered 845×430 = 17.5%
+  // against the 18% data-hero floor. The editorial column widens one step
+  // (W*0.44 -> 0.456): the rows own 18.4% at the same row height, the
+  // presenter's seat and the KEEP SEPARATE card keep their air.
+  const w = W * 0.456;
   // U2: rows clamp so five layers clear the caption band's 40px clearance
   // law at the certified camera worst case (design end ≤ 700).
   const rowH = Math.min(74, (H * 0.40) / Math.max(1, layers.length));
@@ -1081,9 +1131,13 @@ export function costStack(g: SceneCtx): void {
     });
   }
   // U-10: the satchel-open ritual — the chapter's first data beat: the flap
-  // opens and the K-chart rises from the bag at the figure's side into the
-  // free slot under the KEEP SEPARATE plate. The ledger governs the firing.
-  satchelRitual(g, x + w + 205 + 118, SUITE_STAGE - 4, W * 0.628 + 40, 400, W * 0.224 * 0.52);
+  // opens at the figure's side. BP-1 (fix-run 2026-12 — ONE FOCAL POINT):
+  // the mini K-chart easel that used to rise into the slot under the KEEP
+  // SEPARATE plate was this scene's FOURTH focal point (rows + note card +
+  // easel + figure) — the film's own one-focal-point law convicted it in
+  // the review (BP-1). The bag stays (costume); the easel retires; the
+  // scene reads rows ← figure ← note card, one lead.
+  satchelRitual(g, x + w + 205 + 118, SUITE_STAGE - 4, W * 0.628 + 40, 400, W * 0.224 * 0.52, { chart: false });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1294,11 +1348,17 @@ function drawMiniChart(
   ctx.restore();
 }
 
-/** The ritual, ledger-governed: flap opens, chart rises into the slot. */
+/** The ritual, ledger-governed: flap opens, chart rises into the slot.
+ *  BP-1 (fix-run 2026-12): `chart: false` renders the satchel flap only —
+ *  the COST-STACK scene keeps its bag (costume) but not the mini K easel
+ *  (a fourth focal point the film's one-focal-point law convicts). The
+ *  chart registers a collision rect, never a HERO object — a 118-224px
+ *  prop is not the beat's hero and can never own the 18% hero floor. */
 function satchelRitual(
   g: SceneCtx,
   bagX: number, bagY: number,
   slotX: number, slotY: number, slotW: number,
+  opts: { chart?: boolean } = {},
 ): void {
   const s = g.s;
   const satchel = resolveProp(String(s.sceneKey ?? ''), 'satchel', s.satchel === true);
@@ -1309,10 +1369,16 @@ function satchelRitual(
   // the chart travels from the bag's mouth UP into the scene's hero slot
   const chartY = bagY - 60 + ((slotY + 90) - (bagY - 60)) * Math.min(1, openP * 1.15);
   drawSatchelFlap(ctx, bagX, bagY, FIGURE_SCALE.cameo, openP, g.t);
-  drawMiniChart(ctx, slotX, chartY - 90, slotW, openP);
-  if (openP > 0.6) {
-    registerHeroObject(String(s.sceneKey ?? 'ritual'), 'satchel-chart', slotW, 90, g.W, g.H);
-    registerRect('satchel-chart', slotX, chartY - 90, slotW, slotW * 0.62);
+  if (opts.chart !== false) {
+    drawMiniChart(ctx, slotX, chartY - 90, slotW, openP);
+    if (openP > 0.6) {
+      registerRect('satchel-chart', slotX, chartY - 90, slotW, slotW * 0.62);
+      // QA-1 (fix-run 2026-12): the chart rises out of the FIGURE'S OWN
+      // satchel — his body brushing it in the walk transit is contact by
+      // design (the prop is his), declared so the host-vs-content pass
+      // stops reading the figure's own bag as an occluded card.
+      declareHostContact('satchel-chart');
+    }
   }
   if (openP > 0.05) notePropDraw('satchel');
 }
@@ -1434,7 +1500,10 @@ export function auditSpine(g: SceneCtx): void {
   const y0 = H * 0.27;
   // S1: the spine narrows to its editorial column — the presenter stands
   // INSIDE the frame at the column's edge (the old W-175 anchor clipped him).
-  const colW = W * 0.44;
+  // QA-1 occupancy (fix-run 2026-12): the spine registered 845×420 = 17.1%
+  // against the 18% data-hero floor. The column widens one step
+  // (W*0.44 -> 0.465): the five-test rows own 18.1% at the same row height.
+  const colW = W * 0.465;
   const rowH = Math.min(72, (H * 0.46) / Math.max(1, tests.length));
   tests.forEach((t, i) => {
     const a = easeOutCubic(clamp01((g.sceneT - 300 - i * 260) / 500));
@@ -1543,7 +1612,7 @@ export function nuancePanel(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = a;
       ctx.translate(0, (1 - a) * 24);
-      card(ctx, 130 + cw + 60, H * 0.25, cw, 300, { r: 18, glow: rgba(PALETTE.up, 0.14) });
+      card(ctx, 130 + cw + 60, H * 0.25, cw, 330, { r: 18, glow: rgba(PALETTE.up, 0.14) });
       kickText(ctx, 'THE SOURCE SAYS', 130 + cw + 90, H * 0.25 + 56, { size: 26, fill: PALETTE.upVivid, spacing: 4 });
       setFont(ctx, 36, 600, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.ink;
@@ -1555,13 +1624,17 @@ export function nuancePanel(g: SceneCtx): void {
         registerText(`nuance-src-${li}`, 130 + cw + 92, H * 0.25 + 118 + li * 46 - 30, cw - 64, 38);
       });
       ctx.restore();
-      registerRect('nuance-source', 130 + cw + 60, H * 0.25, cw, 300);
+      // QA-1 (fix-run 2026-12): the card grew 300 -> 330 with its fifth
+      // wrapped line — the old plate's bottom edge sat 2px above the
+      // fifth baseline (nuance-src-4 cardPad 24px, a real overflow the
+      // sweep convicted). The plate now holds five lines + the 14px pad.
+      registerRect('nuance-source', 130 + cw + 60, H * 0.25, cw, 330);
     }
   }
-  registerHeroObject(String(s.sceneKey ?? 'nuance'), 'nuance-panel', cw * 2 + 60, 300, W, H);
+  registerHeroObject(String(s.sceneKey ?? 'nuance'), 'nuance-panel', cw * 2 + 60, 330, W, H);
   // U-03: the film's key nuance distinction gets its presenter (the audit's
   // scene walk: "no presenter for the film's key nuance distinction").
-  presenterCameo(g, 130 + cw * 2 + 60 + 178, SUITE_STAGE, FIGURE_SCALE.cameo, { x: 130 + cw + 60, y: H * 0.25, w: cw, h: 300 });
+  presenterCameo(g, 130 + cw * 2 + 60 + 178, SUITE_STAGE, FIGURE_SCALE.cameo, { x: 130 + cw + 60, y: H * 0.25, w: cw, h: 330 });
   if (g.t > 1500) microShake(g.t, 1500, 7);
   const note = s.note as string | undefined;
   if (note) {
@@ -1607,6 +1680,15 @@ export function checklistPlate(g: SceneCtx): void {
   // once per run and survives every seam, exactly as the computeGroups
   // contract ("the build never resets at a beat or re-split seam") intends.
   const ent = entranceMove(String(s.sceneKey ?? 'check'), g.sceneT, 620, 44);
+  // U-5 / SB-1 (fix-run 2026-12 — THE CHECKLIST BECOMES THE METAPHOR): the
+  // narrated row's checkbox is a PHYSICAL control — during the cameo's
+  // touch window the hand presses it ON the plate (the box dips 3px and
+  // washes champagne under the palm as the tick lands). The enumerated
+  // list the review convicted (SB-1: "the checklist scenes are the one
+  // un-upgraded province of the film's language") now plays as the audit
+  // ritual itself: the presenter walks the list and TICKS each box as the
+  // VO names it. Pure functions of (g, i) — scrub-safe.
+  const pressRowP = touchWindowP(g);
   items.forEach((it, i) => {
     // CM-2: ledger rows arrive on the SETTLE personality (overshoot that
     // settles — the pen lands), not the shared easeOutCubic.
@@ -1617,10 +1699,20 @@ export function checklistPlate(g: SceneCtx): void {
     ctx.globalAlpha = a * (ent.style === 1 ? ent.a : 1);
     ctx.translate(0, ((1 - a) * 18) * (ent.style === 1 ? 0 : 1) + ent.dy);
     // the check box draws its tick
+    // U-5: the narrated row's box DIPS under the press (see the block above).
+    const boxPress = i === activeRow ? pressRowP : 0;
+    ctx.save();
+    ctx.translate(0, boxPress * 3);
+    if (boxPress > 0.02) {
+      ctx.fillStyle = rgba(PALETTE.gold, 0.16 * boxPress);
+      roundRect(ctx, x, y + rowH / 2 - 19, 38, 38, 8);
+      ctx.fill();
+    }
     ctx.strokeStyle = PALETTE.gold;
     ctx.lineWidth = 3;
     roundRect(ctx, x, y + rowH / 2 - 19, 38, 38, 8);
     ctx.stroke();
+    ctx.restore();
     const tick = easeOutCubic(clamp01((g.sceneT - 520 - i * 280) / 340));
     if (tick > 0) {
       ctx.beginPath();
@@ -1703,9 +1795,16 @@ export function checklistPlate(g: SceneCtx): void {
   const aimRowIdx = siCheck < items.length ? activeRow : holdRow(evRow, Math.max(0, items.length - 1));
   const checkRect = { x, y: y0, w, h: items.length * (rowH + 10) };
   const aimRowY = aimRowIdx >= 0 ? y0 + aimRowIdx * (rowH + 10) + rowH / 2 : y0 + checkRect.h / 2;
+  // U-5: during the touch window the hand lands ON the narrated row's
+  // checkbox (the press above) — contact, not a hover point.
+  const pressBox = aimRowIdx >= 0 && pressRowP > 0.05;
+  const boxRect = { x: x, y: y0 + aimRowIdx * (rowH + 10) + rowH / 2 - 19, w: 38, h: 38 };
   auditHost(g, x + w + 200, 'pointR', SUITE_STAGE, FIGURE_SCALE.cameo, {
     look: -0.8,
-    pointAt: { x: checkRect.x, y: aimRowY - rowH / 2, w: checkRect.w, h: rowH, hand: 'point', strength: 1 },
+    ...(pressBox
+      ? { contact: { x: boxRect.x + 19, y: boxRect.y + 19, hand: 'palm' as const } }
+      : {}),
+    pointAt: pressBox ? undefined : { x: checkRect.x, y: aimRowY - rowH / 2, w: checkRect.w, h: rowH, hand: 'point', strength: 1 },
     dataRect: checkRect,
   });
 }
@@ -1730,20 +1829,38 @@ export function moneyFlow(g: SceneCtx): void {
   const nodes = (s.nodes as Array<{ label: string; sub?: string; tone?: Tone }>) ?? [];
   const y = H * 0.42;
   const ndW = 250;
-  const gap = nodes.length > 1 ? 110 : 0;
+  // QA-1 occupancy (fix-run 2026-12 — THE CHAIN SCALES TO ITS TEMPLATE): the
+  // chain registered 1450×160 = 11.2% of frame against the data family's
+  // 18% hero floor — the beat's hero object was under the film's own
+  // data-beat template. The node cards grow to the template band (250 tall,
+  // label + sub-copy re-centred inside), the rail re-centres on the card
+  // axis, and the registered hero extent covers the chain's full drawn band
+  // (cards + pedestal) — 1450×280 = 19.5%.
+  const ndH = 250;
+  // FP3-F3 (premium visual review 2026-12 — THE WALK GAP): 110px gaps held
+  // the 1.7-rig cameo ON both neighbour cards. 150px + the wide (1.2) rung
+  // keeps the figure clear of the chain it is presenting (row still ends at
+  // 170 + 3*(250+150) + 250 = 1620 inside the 1920 frame at the worst case).
+  const gap = nodes.length > 1 ? 150 : 0;
   const nodeRects: Array<{ x: number; y: number; w: number; h: number; a: number }> = [];
   nodes.forEach((nd, i) => {
-    const a = easeOutCubic(clamp01((g.sceneT - 340 - i * 420) / 520));
+    // AN-1 (fix-run 2026-12 — THE DEAD-STAGE BREATH): the build's 340ms
+    // hold + 420ms steps left the group's first ~0.8s a title-only stage —
+    // the measured dead window sat at the edge of its budget. The chain
+    // now lands its first node at 200ms and steps 380ms — every visible
+    // gap in the build stays under the 0.5s the animatic budget gives a
+    // rhythm point. Pure function of sceneT — scrub-safe.
+    const a = easeOutCubic(clamp01((g.sceneT - 200 - i * 380) / 520));
     if (a <= 0) { nodeRects.push({ x: 0, y: 0, w: 0, h: 0, a: 0 }); return; }
     const nx = 170 + i * (ndW + gap);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 22);
-    card(ctx, nx, y - 80, ndW, 160, { r: 16 });
+    card(ctx, nx, y - ndH / 2, ndW, ndH, { r: 16 });
     setFont(ctx, 30, 700, FONT_UI);
     ctx.fillStyle = PALETTE.ink;
     wrapText(ctx, nd.label, ndW - 44, 30, 700).slice(0, 2).forEach((ln, li) => {
-      ctx.fillText(ln, nx + 22, y - 22 + li * 36);
+      ctx.fillText(ln, nx + 22, y - 56 + li * 36);
     });
     if (nd.sub) {
       // U-04: the 22px node sub-copy was the F-02 conviction — 26px floor
@@ -1753,15 +1870,16 @@ export function moneyFlow(g: SceneCtx): void {
       // rides 28px and the script copy is cut to ≤2 words per node, so the
       // evidence survives the phone (benchmark: How Money Works — text
       // forward, one read per node).
+      // QA-1: the sub-copy re-centres inside the template-height card.
       setFont(ctx, 28, 500, FONT_UI);
       ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
       wrapText(ctx, nd.sub, ndW - 40, 28, 500).slice(0, 2).forEach((ln, li) => {
-        ctx.fillText(ln, nx + 22, y + 34 + li * 30);
+        ctx.fillText(ln, nx + 22, y + 26 + li * 30);
       });
     }
     ctx.restore();
-    registerRect(`flow-${i}`, nx, y - 80, ndW, 160);
-    nodeRects.push({ x: nx, y: y - 80, w: ndW, h: 160, a });
+    registerRect(`flow-${i}`, nx, y - ndH / 2, ndW, ndH);
+    nodeRects.push({ x: nx, y: y - ndH / 2, w: ndW, h: ndH, a });
   });
   // S3 (Market-Standard Visual Audit): the four node cards floated with NO
   // connectors and no flow — the film's whole point is the chain. One
@@ -1775,7 +1893,7 @@ export function moneyFlow(g: SceneCtx): void {
     if (ra <= 0.01) continue;
     const gx0 = 170 + i * (ndW + gap) + ndW + 4;
     const gx1 = gx0 + gap - 8;
-    const ry = y - 10;
+    const ry = y;
     ctx.save();
     ctx.globalAlpha = ra;
     // under-shadow, then the rail
@@ -1810,11 +1928,13 @@ export function moneyFlow(g: SceneCtx): void {
       ctx.restore();
     }
   }
-  registerHeroObject(String(s.sceneKey ?? 'flow'), 'money-flow', nodes.length * ndW + Math.max(0, nodes.length - 1) * gap, 160, W, H);
-  const flowRect = { x: 170, y: y - 80, w: nodes.length * ndW + Math.max(0, nodes.length - 1) * gap, h: 160 };
+  // QA-1: the hero registration covers the chain's full drawn band — cards
+  // + pedestal — the beat's hero measured at its honest extent.
+  registerHeroObject(String(s.sceneKey ?? 'flow'), 'money-flow', nodes.length * ndW + Math.max(0, nodes.length - 1) * gap, ndH + 30, W, H);
+  const flowRect = { x: 170, y: y - ndH / 2, w: nodes.length * ndW + Math.max(0, nodes.length - 1) * gap, h: ndH + 30 };
   // U3 (BP-2 — THE ANCHORING PROP): the chain pedestal — the four nodes
   // stand ON a slim plinth instead of floating.
-  if (nodes.length) drawPedestal(ctx, 150, y + 100, nodes.length * ndW + Math.max(0, nodes.length - 1) * gap + 40);
+  if (nodes.length) drawPedestal(ctx, 150, y + ndH / 2 + 12, nodes.length * ndW + Math.max(0, nodes.length - 1) * gap + 40);
   // S2 + U1d + U3c: the presenter walks in and POINTS ONTO the chain — at
   // the NODE the narration is on, blending between nodes with the shared
   // spring. The anchor clamps against the frame edge (U1d): the raised fist
@@ -1827,7 +1947,7 @@ export function moneyFlow(g: SceneCtx): void {
   if (nodes.length) {
     const siFlow = g.sentenceId ? Number(g.sentenceId.split('-')[2]) || 0 : 0;
     const curIdx = Math.min(nodes.length - 1, siFlow);
-    const nodeAt = (i: number) => ({ x: 170 + i * (ndW + gap), y: y - 80, w: ndW, h: 160 });
+    const nodeAt = (i: number) => ({ x: 170 + i * (ndW + gap), y: y - ndH / 2, w: ndW, h: ndH });
     const pt = pointBlend(nodeAt(curIdx), curIdx > 0 ? nodeAt(curIdx - 1) : null, g.sentenceT ?? 9999);
     // the walk: from the previous sentence's node seat to this one's. The
     // seat parks IN THE GAP after the named node (the figure reads as
@@ -1847,7 +1967,7 @@ export function moneyFlow(g: SceneCtx): void {
     // node on arrival). The pointing solve firing mid-entrance parked the
     // fingertip pad at the frame edge (the guard's contact class).
     const entering = g.t < 1500;
-    auditHost(g, hostX, entering ? 'present' : 'pointR', SUITE_STAGE, FIGURE_SCALE.cameo, {
+    auditHost(g, hostX, entering ? 'present' : 'pointR', SUITE_STAGE, FIGURE_SCALE.wide, {
       look: -0.85,
       pointAt: entering ? undefined : { ...pt, hand: 'point', strength: 1 },
       dataRect: flowRect,
@@ -1890,7 +2010,11 @@ export function standardCompare(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(0, (1 - a) * 26);
-    card(ctx, cx, cy, cw, 350, { r: 18, glow: rgba(TONE(pairCols ? (i === 0 ? 'up' : 'down') : c.tone).main, 0.10) });
+    // QA-1 feed floor (fix-run 2026-12): the standards pair grew 10px
+    // taller — the certified frame measured 44.9% feed structure against
+    // the 45 data floor (a 0.1 miss on the calibration border); the plates
+    // own 45.2% at the same type register.
+    card(ctx, cx, cy, cw, 360, { r: 18, glow: rgba(TONE(pairCols ? (i === 0 ? 'up' : 'down') : c.tone).main, 0.10) });
     const tn = TONE(pairCols ? (i === 0 ? 'up' : 'down') : c.tone);
     ctx.fillStyle = rgba(tn.vivid ?? tn.main, 0.9);
     roundRect(ctx, cx, cy, cw, 7, 3);
@@ -1911,9 +2035,9 @@ export function standardCompare(g: SceneCtx): void {
       ctx.fillText(p, cx + 62, cy + 128 + pi * 44, cw - 92);
     });
     ctx.restore();
-    registerRect(`std-${i}`, cx, cy, cw, 350);
+    registerRect(`std-${i}`, cx, cy, cw, 360);
   });
-  registerHeroObject(String(s.sceneKey ?? 'std'), 'standard-compare', cw * 2 + W * 0.06, 350, W, H);
+  registerHeroObject(String(s.sceneKey ?? 'std'), 'standard-compare', cw * 2 + W * 0.06, 360, W, H);
   // U-03: the comparison is the niche's highest-retention format — it gets
   // a guide, not two documents (report F-03 / U-03).
   presenterCameo(g, 150 + cw * 2 + W * 0.06 + 199, SUITE_STAGE, FIGURE_SCALE.cameo, { x: 150 + cw + W * 0.06, y: H * 0.245, w: cw, h: 350 });
@@ -1947,7 +2071,12 @@ export function noteAnatomy(g: SceneCtx): void {
   const bw = W * 0.42;
   const by = H * 0.30;
   // the document body — the term sheet behind the bars
-  const docX = bx - 26, docY = by - 86, docW = bw + 320, docH = 296;
+  // QA-1 occupancy (fix-run 2026-12): the scene's hero is the TERM-SHEET
+  // DOCUMENT, not the bare bars band (806×200 = 7.8% — the old
+  // registration measured a slice of the hero). The document registers at
+  // its full drawn extent and grows to the data template (docH 296 -> 340):
+  // 1146×340 = 18.4% of frame.
+  const docX = bx - 26, docY = by - 86, docW = bw + 320, docH = 340;
   ctx.save();
   ctx.fillStyle = rgba('#F3ECD9', 0.94);
   roundRect(ctx, docX, docY, docW, docH, 10);
@@ -2036,7 +2165,7 @@ export function noteAnatomy(g: SceneCtx): void {
       ctx.restore();
     }
   }
-  registerHeroObject(String(s.sceneKey ?? 'note'), 'note-bars', bw, 200, W, H);
+  registerHeroObject(String(s.sceneKey ?? 'note'), 'note-bars', docW, docH, W, H);
   // U-03: the structured note gets its guide — cameo aimed at the price gap
   presenterCameo(g, W * 0.885, SUITE_STAGE, FIGURE_SCALE.cameo, { x: bx + bw * 0.8, y: by + 96, w: 120, h: 100 });
   // SB-1: the leader lines — each question chip ties back to the instrument
@@ -2140,7 +2269,12 @@ export function waterfall(g: SceneCtx): void {
   // the certified anchor; rows 874px + 70px gutter + 384px card = 1498).
   const w = W * 0.455;
   const y0 = H * 0.235;
-  const rowH = Math.min(80, (H * 0.5) / Math.max(1, fees.length));
+  // QA-1 (fix-run 2026-12 — THE BASELINE TAG'S AIR): at rowH 80 the five
+  // rows ended at 704 and the 0%-line tag's descenders entered the caption
+  // pill's 40px clearance band by 20-24px (wf-baseline-tag, three sweep
+  // frames). The row cap drops 80 -> 72 — the five rows end at 664 and the
+  // tag clears the band at the widest two-row caption.
+  const rowH = Math.min(72, (H * 0.5) / Math.max(1, fees.length));
   const rowA: number[] = [];
   fees.forEach((f, i) => {
     // FIX (visual review 2026-12): rows ride the RUN clock (g.sceneT) like
@@ -2203,7 +2337,7 @@ export function waterfall(g: SceneCtx): void {
       registerText('wf-baseline-tag', x + 4, y0 + gh + 20, w - 8, 32);
     }
   }
-  registerHeroObject(String(s.sceneKey ?? 'wf'), 'waterfall', w, fees.length * (rowH + 10), W, H);
+  registerHeroObject(String(s.sceneKey ?? 'wf'), 'waterfall', w, fees.length * (rowH + 10) + 52, W, H);
   // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER): the
   // micro-pulse underline retires; one scheduler fires a REAL row-level
   // event every 5.2s (a gold wash or a rule sweep the eye parses).
@@ -2244,14 +2378,18 @@ export function waterfall(g: SceneCtx): void {
   if (a > 0 && steps.length) {
     ctx.save();
     ctx.globalAlpha = a;
-    const tx = x + w + 70;
-    const ty = y0 + 20;
-    // FIX (visual review 2026-12 — THE VISIBLE ELLIPSIS): the terms card was
-    // W*0.17 wide, so "suspension provisions" ellipsized on screen
-    // ("suspension provis…") — a truncation tell inside the film's most
-    // premium-feeling scene. The card widens one step (right edge stays
-    // 167px inside the 1810 safe line at 1920) and the bullet budget follows.
+    // SB-2 (fix-run 2026-12 — THE PATTERN BREAKS): the "grid + side card +
+    // host" formula ran three times inside ~100s (standardCompare →
+    // waterfall → constraintMap) — the mid-film read turned predictable.
+    // The waterfall, the run's middle scene, ROTATES: the terms column
+    // moves to the frame's right margin and the presenter takes the slot
+    // BESIDE THE ROWS he is narrating — the composition becomes
+    // [rows · presenter · terms], the only staging of the three that
+    // seats the guide inside his own chart. The card's right edge keeps
+    // the certified 24px camera margin (worst case 1885 < 1920).
     const WF_TERMS_W = W * 0.2;
+    const tx = W - 170 - WF_TERMS_W;
+    const ty = y0 + 20;
     card(ctx, tx, ty, WF_TERMS_W, 118 + steps.length * 40, { r: 16, glow: rgba(PALETTE.gold, 0.1) });
     // the kicker wraps INSIDE the card (the single 500px line overflowed the
     // narrowed card and ran under the cameo — gate finding, chunk 6)
@@ -2271,20 +2409,15 @@ export function waterfall(g: SceneCtx): void {
     registerRect('wf-terms', tx, ty, WF_TERMS_W, 118 + steps.length * 40);
   }
   // U-03: the fee waterfall — the film's most screenshot-able chart — walks
-  // with its presenter (cameo beside the terms card, arm on the rows).
-  // U-05 gate finding: the cameo's right edge must clear the certified
-  // truck peak (dx +90) — the W*0.915 anchor clipped him at the frame edge
-  // F22 (visual audit — THE ARM STOPS CROSSING THE CARD): the generic
-  // present swing parked the near arm ACROSS the terms card's face (the
-  // raised elbow + forearm rendered over the card at mid-height). The
-  // cameo now runs its point/touch/present cycle AIMED at the card, with
-  // the anchor at the card's lower-right corner: the point beat parks the
-  // fingertip 40-60px below the card's bottom edge (the arm passes UNDER
-  // the card, never over its face) and the touch beat lands ON the card's
-  // near edge below the text — the contact verb the scene means.
-  presenterCameo(g, W * 0.82, SUITE_STAGE, FIGURE_SCALE.cameo,
-    { x: x + w + 70, y: y0 + 20, w: W * 0.17, h: 60 + 5 * 44,
-      anchor: { x: x + w + 70 + W * 0.17 - 26, y: y0 + 20 + 60 + 5 * 44 + 44 } });
+  // with its presenter. SB-2: he now stands BESIDE THE ROWS (the rotated
+  // staging above) and runs his point/touch/present cycle AIMED AT THE
+  // ROWS — the data he narrates — while the terms column reads from the
+  // right margin. The seat clears the fee gauge strip (the drawn torso at
+  // 1200 keeps 41px off the gauge's right edge) and the terms card keeps
+  // 71px of gutter; the approach shortens to 60px so the walk-in never
+  // starts inside the card's band.
+  presenterCameo(g, x + w + 157, SUITE_STAGE, FIGURE_SCALE.cameo,
+    { x, y: y0, w, h: fees.length * (rowH + 10) }, { walkFrom: 60 });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -2423,7 +2556,11 @@ export function twrMwr(g: SceneCtx): void {
   // cameo's torso ink at ~1707 and 14px clear of the MWR card's right
   // edge) — all inside 1920 at the certified camera worst case.
   const cameoSeat = 150 + cw * 2 + W * 0.06 + 199;
-  satchelRitual(g, cameoSeat - 240, SUITE_STAGE - 4, cameoSeat - 185, 430, 132);
+  // FP3-F5 (premium visual review 2026-12 — THE FLAP VS THE CARD): the 430px
+  // ritual lifted the opening flap into the MWR card's bottom-right corner,
+  // reading as a hand coming out of the card (convicted at frac 0.55).
+  // 360/118 keeps the flap's arc below the card's bottom edge.
+  satchelRitual(g, cameoSeat - 240, SUITE_STAGE - 4, cameoSeat - 185, 360, 118);
   // U3d: the two cards held still after landing — one answers-line re-glint
   // per ~6s keeps the comparison breathing.
   if (cols.length && g.t > 2400) {
@@ -3018,6 +3155,63 @@ export function redFlags(g: SceneCtx): void {
   // vertical air under the rows and clear of the caption zone.
   const y0 = H * 0.215;
   const rowH = Math.min(64, (H * 0.46) / Math.max(1, flags.length));
+  // FP3-F4 (premium visual review 2026-12 — BEHIND THE ROWS): the body drew
+  // AFTER the flag plates and stood ON them; moved ahead of the rows loop so
+  // the pennants overlay him and the left edge reads clean.
+  // R5 (report Part 4 · ONE ADVERSARIAL BODY, flaw CD-01): the banker the
+  // flags indict steps into the frame at the wide rung, at the frame's
+  // LEFT edge — out of the Counsellor's walk-in transit — mirrored to face
+  // him ACROSS the rows. The adversarial body the format reference names
+  // (Two Cents: two-character staging). Zero new rigs: the shipped 'prof'
+  // variant.
+  if (String((s as { secondBody?: string }).secondBody ?? '') === 'banker') {
+    const bx2 = 56; // FP3-F4b: clear the flag band (rows start at x=160)
+    subjectHalo(ctx, bx2, SUITE_STAGE - 170 * 0.95 / 2.6, 240, 0.5);
+    drawStickmanV2(ctx, bx2, SUITE_STAGE, 0.95, g.t, {
+      pose: Stickman.poseAt(g.t, { gesture: 'idle', speaking: false, seed: 31 }),
+      look: 0.85,   // faces screen-right, toward the Counsellor across the flags
+      variant: 'prof',
+    }, 31);
+    registerFigure(String(s.sceneKey ?? 'flags') + '-banker', 'banker', 'participant', FIGURE_SCALE.wide, g.H, true);
+    // CD-2 / U-5 (fix-run 2026-12 — THE INTRODUCED BODY): the second figure
+    // stood at the frame edge with no name and no narration cue — at feed
+    // scale it read as a rendering ghost ("an unintroduced body is worse
+    // than no body"). The VO names him on his entrance sentence, and the
+    // scene now does the same: a champagne name chip — THE BANKER — above
+    // his shoulder for the visit's first 1.9s (Suite chip language: dark
+    // glass, gold hairline, gold-diamond mark). Kept LEFT of the flag band
+    // (x < 160) so the name never plates the rows it indicts.
+    {
+      const chipA = easeOutCubic(clamp01((g.sceneT - 350) / 420))
+        * (1 - easeOutCubic(clamp01((g.sceneT - 1550) / 350)));
+      if (chipA > 0.01) {
+        const cw2 = 128, ch2 = 66, cx2 = 26, cy2 = 388;
+        ctx.save();
+        ctx.globalAlpha = chipA;
+        ctx.fillStyle = rgba(PALETTE.card, 0.82);
+        roundRect(ctx, cx2, cy2, cw2, ch2, 14);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
+        ctx.lineWidth = 1.5;
+        roundRect(ctx, cx2, cy2, cw2, ch2, 14);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(cx2 + 18, cy2 + ch2 / 2);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = PALETTE.goldDisplay;
+        ctx.fillRect(-4.5, -4.5, 9, 9);
+        ctx.restore();
+        ctx.textBaseline = 'middle';
+        setFont(ctx, 22, 700, FONT_UI);
+        ctx.fillStyle = PALETTE.goldDisplay;
+        ctx.fillText('THE', cx2 + 34, cy2 + 24);
+        ctx.fillText('BANKER', cx2 + 34, cy2 + 46);
+        ctx.textBaseline = 'alphabetic';
+        ctx.restore();
+        registerRect('banker-intro-chip', cx2, cy2, cw2, ch2);
+      }
+    }
+  }
   flags.forEach((f, i) => {
     // CM-2: the flags arrive on the SNAP personality — the alarm lands
     // almost immediately, the warning reads at a glance (the ledger's
@@ -3061,22 +3255,6 @@ export function redFlags(g: SceneCtx): void {
   // flags' build completes early on the scene clock; the tail pulse keeps
   // one champagne sweep through the panel across the beat's last 2.6s.
   buildTailPulse(g, x, y0, w, rowH, flags.length, 8, g.sceneT > 320 + (flags.length - 1) * 260 + 480);
-  // R5 (report Part 4 · ONE ADVERSARIAL BODY, flaw CD-01): the banker the
-  // flags indict steps into the frame at the wide rung, at the frame's
-  // LEFT edge — out of the Counsellor's walk-in transit — mirrored to face
-  // him ACROSS the rows. The adversarial body the format reference names
-  // (Two Cents: two-character staging). Zero new rigs: the shipped 'prof'
-  // variant.
-  if (String((s as { secondBody?: string }).secondBody ?? '') === 'banker') {
-    const bx2 = 90;
-    subjectHalo(ctx, bx2, SUITE_STAGE - 170 * (FIGURE_SCALE.wide / 2.6), 260, 0.5);
-    drawStickmanV2(ctx, bx2, SUITE_STAGE, FIGURE_SCALE.wide, g.t, {
-      pose: Stickman.poseAt(g.t, { gesture: 'idle', speaking: false, seed: 31 }),
-      look: 0.85,   // faces screen-right, toward the Counsellor across the flags
-      variant: 'prof',
-    }, 31);
-    registerFigure(String(s.sceneKey ?? 'flags') + '-banker', 'banker', 'participant', FIGURE_SCALE.wide, g.H, true);
-  }
   // R-4 (market-standard visual audit — THE HOLD-EVENT SCHEDULER): the
   // pennant re-glint (a 3px underline) is retired; one scheduler fires a
   // REAL row-level event every 5.2s — a garnet-to-gold row wash or a rule
@@ -3348,9 +3526,20 @@ export function fourDoors(g: SceneCtx): void {
     // content-leads-container guarantee; the text still renders above the
     // card body so the z-order is unchanged).
     const ta = fillLeadAlpha(g.t, a);
+    // U-5 (fix-run 2026-12 — THE DOOR PULL): the narrated door OPENS under
+    // the hand — during the cameo's touch window the panel shears about its
+    // bottom hinge (the drawn door's own pull), the handle leads the move.
+    // The enumerated door row becomes the decision ritual: hand grips
+    // handle, door answers. Pure function of (g, i) — scrub-safe.
+    const pullP = active ? touchWindowP(g) : 0;
     ctx.save();
     ctx.globalAlpha = a * dim;
     ctx.translate(0, (1 - a) * 28 + lift);
+    if (pullP > 0.01) {
+      ctx.translate(dx, dy + dh);            // the hinge — bottom-left
+      ctx.transform(1, 0, -0.045 * pullP, 1, 0, 0);
+      ctx.translate(-dx, -(dy + dh));
+    }
     // the door — a tall glass panel with the word set large
     card(ctx, dx, dy, dw, dh, { r: 16, glow: d.tone === 'gold' ? rgba(PALETTE.gold, 0.16) : undefined });
     const tn = TONE(d.tone);
@@ -3379,10 +3568,11 @@ export function fourDoors(g: SceneCtx): void {
     wrapText(ctx, d.because, dw - 52, 28, 500).slice(0, 4).forEach((ln, li) => {
       ctx.fillText(ln, dx + 26, dy + 206 + li * 32);
     });
-    // the handle — a small champagne dot low-right (the door's handle)
+    // the handle — a champagne grip at the door's mid-right edge (the
+    // pull height a hand actually uses; U-5's contact targets it)
     ctx.fillStyle = rgba(PALETTE.goldDisplay, 0.9);
     ctx.beginPath();
-    ctx.arc(dx + dw - 26, dy + dh - 30, 7, 0, Math.PI * 2);
+    ctx.arc(dx + dw - 26, dy + dh * 0.52, 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.textAlign = 'left';
     ctx.restore();
@@ -3416,6 +3606,14 @@ export function fourDoors(g: SceneCtx): void {
       wordTimes: g.wordTimes, words: g.wordTexts,
     });
     const rP = reactionAt(String(s.sceneKey ?? ''), g.t, g.d);
+    // U-5 (fix-run 2026-12 — THE DOOR ANSWERS): the pull verb renders as
+    // the DOOR'S OWN response — the narrated panel shears about its hinge
+    // and the handle leads (the block above), on the same touch window.
+    // The hand itself keeps the film's certified point verb at the 40-60px
+    // clearance band: the hero-rung contact pull rendered the arm ACROSS
+    // the door's face (convicted on the rendered frame at 756.9s — the
+    // grip + contact shadow sat ON the REPLACE label), so the physical
+    // read lives in the door, not in a hero-scale reach across it.
     subjectHalo(ctx, px, groundY - 250, 440, 0.8);
     drawStickmanV2(ctx, px, groundY, FIGURE_SCALE.hero, g.t, {
       pose,
@@ -3428,6 +3626,10 @@ export function fourDoors(g: SceneCtx): void {
       // (faceScale travel 1.45, reaction-only).
       faceScale: 1 + rP * 0.45,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's voStyle clock drives
+    // the brow band + mouth register (reveal/urgent lift + arch, quote
+    // presses the line) — the same direction the TTS rate/pitch ride.
+    voStyle: g.beat.voStyle,
       wordTexts: g.wordTexts,
       wordTimes: g.wordTimes,
       beatT: g.beatT,

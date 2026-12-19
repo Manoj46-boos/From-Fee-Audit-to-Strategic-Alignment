@@ -228,6 +228,10 @@ function suiteHostSmall(
     // the face rig already ships (the gasp/half-smile reads at distance).
     jaw2x: opts.emotion ? 1 + 0.9 * clamp01(opts.emotion.amp) : 1,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's voStyle clock drives
+    // the brow band + mouth register (reveal/urgent lift + arch, quote
+    // presses the line) — the same direction the TTS rate/pitch ride.
+    voStyle: g.beat.voStyle,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
@@ -734,6 +738,10 @@ export function hostScene(g: SceneCtx): void {
       pose,
       look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's voStyle clock drives
+    // the brow band + mouth register (reveal/urgent lift + arch, quote
+    // presses the line) — the same direction the TTS rate/pitch ride.
+    voStyle: g.beat.voStyle,
       wordTexts: g.wordTexts,
       wordTimes: g.wordTimes,
       beatT: g.beatT,
@@ -830,6 +838,10 @@ export function hostScene(g: SceneCtx): void {
       pose: { ...wp.pose, headTilt: Math.min(wp.pose.headTilt ?? 0, 5) },
       look: (s.lookRight ? 0.85 : s.lookLeft ? -0.85 : 0.1),
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's voStyle clock drives
+    // the brow band + mouth register (reveal/urgent lift + arch, quote
+    // presses the line) — the same direction the TTS rate/pitch ride.
+    voStyle: g.beat.voStyle,
       wordTexts: g.wordTexts,
       wordTimes: g.wordTimes,
       beatT: g.beatT,
@@ -864,8 +876,20 @@ export function invoiceHook(g: SceneCtx): void {
   // THE LEDGER — the relationship P&L builds its five columns, one per
   // beat of the opening VO (opening:true — the choreography never resets)
   const cols = ['DIRECT FEES', 'PRODUCT COSTS', 'EXECUTION ECONOMICS', 'THIRD-PARTY PAYMENTS', 'FINANCING & CASH'];
-  const ledgerW = W * 0.56;
-  const ledgerX = W * 0.30;
+  // MG-2 (fix-run 2026-12 — THE FEED MUSH): the five columns rode 26-32px
+  // type in 215px columns — at the 320 twin the film's core physical
+  // evidence resolved to a grey smear (convicted on
+  // scene-invoiceHook-feed320: kickers 4.3px, items 4.7px at 0.9 alpha).
+  // The feed-first hierarchy: the plate widens 0.56W -> 0.63W (columns
+  // 215 -> 242px), the kickers ride 32/700 (the longest single word,
+  // THIRD-PARTY, measures 210px < the 218px column interior), the status
+  // verbs ride 34/700 at full ink, and each column carries TWO item rows
+  // at 30/600 full ink instead of three at 0.9 — fewer, larger ink
+  // masses. The $50,000 — the number that already survived — steps to the
+  // 46px display tier. Benchmark: the film's own U-04 type-floor doctrine
+  // ("readable on the 320 twin") + MG-2's conviction evidence.
+  const ledgerW = W * 0.63;
+  const ledgerX = W * 0.27;
   const ledgerY = H * 0.30;
   const colW2 = ledgerW / cols.length;
   // S4 (Market-Standard Visual Audit): the cold open's build keys on the RUN
@@ -902,6 +926,10 @@ export function invoiceHook(g: SceneCtx): void {
     ['distribution', 'trailing', 'placement'],
     ['cash spread', 'credit margin', 'conditions'],
 ];
+  // MG-2: the feed carries TWO items per column — the two the VO names
+  // first. The third item stays in the script (the spoken list), off the
+  // plate the phone has to parse.
+  const FEED_ITEMS = 2;
   // the glass plate — its rise keys on the run clock too: the plate itself
   // re-fading at the re-entry seam was the other half of the B-3 vanish.
   {
@@ -933,21 +961,22 @@ export function invoiceHook(g: SceneCtx): void {
       ctx.lineWidth = 1.5;
       roundRect(ctx, cx + 10, ledgerY + 30, colW2 - 20, shaftH, 10);
       ctx.stroke();
-      // the column label — two wrapped lines
-      setFont(ctx, 26, 700, FONT_UI);
+      // the column label — two wrapped lines (MG-2: 32/700, feed mass)
+      setFont(ctx, 32, 700, FONT_UI);
       ctx.fillStyle = PALETTE.ink;
       const words = c.split(' ');
-      let ly = ledgerY + 62;
+      let ly = ledgerY + 64;
       let line = '';
       for (const w of words) {
         const cand = line ? `${line} ${w}` : w;
-        if (ctx.measureText(cand).width > colW2 - 34 && line) {
+        if (ctx.measureText(cand).width > colW2 - 24 && line) {
           ctx.fillText(line, cx + 20, ly);
-          ly += 32;
+          ly += 40;
           line = w;
         } else line = cand;
       }
       ctx.fillText(line, cx + 20, ly);
+      registerText(`pnl-kicker-${i}`, cx + 20, ly - 62, colW2 - 24, 62);
       // the weight line — "what you paid" style sub-copy per column
       // U-04: every reading line rides the 26px floor (the 23px weight line
       // and 19-20px ledger items were the audit's fine-print conviction).
@@ -956,32 +985,39 @@ export function invoiceHook(g: SceneCtx): void {
       // lifted, readable on the 320 twin.
       // the independent panel's re-review: 28px still resolved to mush at
       // the 320 twin — 32/700 condensed to the column's own width.
-      setFont(ctx, 32, 700, FONT_UI);
-      ctx.fillStyle = rgba(PALETTE.inkSoft, 0.98);
-      ctx.fillText(['debited', 'deducted', 'embedded', 'received', 'cash & lending'][i], cx + 20, ledgerY + 268, colW2 - 30);
+      // MG-2: 34/700 at FULL ink — the status verb is the feed's read.
+      setFont(ctx, 34, 700, FONT_UI);
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(['debited', 'deducted', 'embedded', 'received', 'cash & lending'][i], cx + 20, ledgerY + 272, colW2 - 30);
+      registerText(`pnl-status-${i}`, cx + 20, ledgerY + 244, colW2 - 30, 36);
       // S3: the interior carries the evidence — the direct-fee column holds
       // the film's own worked example ($10,000,000 × 0.5% = $50,000/yr, the
       // hook-50k arithmetic), the other four hold their line items as mini
       // ledger rows, and every column's weight bar anchors its base.
       const iy = ledgerY + 112;
       if (i === 0) {
-        setFont(ctx, 34, 700, FONT_DISPLAY);
+        // MG-2: the worked example rides the display tier it earns — the
+        // one number the feed must read is the biggest ink mass on the
+        // plate (46px, +38px leading so the arithmetic never crowds the
+        // numeral's descender band at the twin).
+        setFont(ctx, 46, 700, FONT_DISPLAY);
         ctx.fillStyle = PALETTE.goldDisplay;
-        ctx.fillText('$50,000', cx + 20, iy + 28);
-        setFont(ctx, 28, 600, FONT_UI);
-        ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
-        ctx.fillText('a year — at 0.5%', cx + 20, iy + 56);
+        ctx.fillText('$50,000', cx + 20, iy + 34);
+        setFont(ctx, 30, 600, FONT_UI);
+        ctx.fillStyle = rgba(PALETTE.inkSoft, 1);
+        ctx.fillText('a year — at 0.5%', cx + 20, iy + 74);
         setFont(ctx, 28, 500, FONT_UI);
-        ctx.fillStyle = rgba(PALETTE.inkFaint, 0.9);
-        ctx.fillText('on $10,000,000', cx + 20, iy + 84);
+        ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
+        ctx.fillText('on $10,000,000', cx + 20, iy + 108);
       } else {
-        (colItems[i] ?? []).slice(0, 3).forEach((it, li) => {
-          const ly = iy + 14 + li * 32;
+        (colItems[i] ?? []).slice(0, FEED_ITEMS).forEach((it, li) => {
+          const ly = iy + 20 + li * 40;
           // U-04: the 20px ledger rows were the F-02 conviction — 26px floor.
           // maxWidth condenses the item to its own column (panel nit:
           // "performance fees abutting bond markups").
           // SB-01: the items ride the feed-density step (26 -> 28px).
-          setFont(ctx, 28, 600, FONT_UI);
+          // MG-2: 30/600 at full ink, two rows, 40px leading.
+          setFont(ctx, 30, 600, FONT_UI);
           ctx.fillStyle = PALETTE.ink;
           ctx.fillText(it, cx + 20, ly, colW2 - 40);
           // UPG-6(b) (Premium Visual Review 2026-12): the P&L's own item
@@ -991,8 +1027,8 @@ export function invoiceHook(g: SceneCtx): void {
           ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.55);
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(cx + 20, ly + 10);
-          ctx.lineTo(cx + colW2 - 30, ly + 10);
+          ctx.moveTo(cx + 20, ly + 12);
+          ctx.lineTo(cx + colW2 - 30, ly + 12);
           ctx.stroke();
         });
       }
@@ -1032,6 +1068,10 @@ export function invoiceHook(g: SceneCtx): void {
     pose: drawn,
     look: 0.75,
     talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's voStyle clock drives
+    // the brow band + mouth register (reveal/urgent lift + arch, quote
+    // presses the line) — the same direction the TTS rate/pitch ride.
+    voStyle: g.beat.voStyle,
     wordTexts: g.wordTexts,
     wordTimes: g.wordTimes,
     beatT: g.beatT,
@@ -1094,7 +1134,7 @@ export function statPlate(g: SceneCtx): void {
   const ch = 400;
   const cx = W * 0.06;
   const cy = H * 0.24;
-  const pop = slideUp(g.t, 440, 48); // AN-2 (visual review 2026-12): 640 → 440 — the chapter-entry room band shortens; the plate owns the frame sooner
+  const pop = slideUp(g.t, 300, 48); // AN-2 (visual review 2026-12): 640 → 440 — the chapter-entry room band shortens; the plate owns the frame sooner // AR-3: 440 → 300 — the plate's content lands inside the first 0.3s, so frame 0-0.3 is a staged room, not a dark rectangle
   ctx.save();
   ctx.translate(0, pop.dy);
   ctx.globalAlpha = pop.a;
@@ -1134,7 +1174,7 @@ export function statPlate(g: SceneCtx): void {
   // frame is the share-card; a near-black plate wastes the cheapest
   // impression the film gets. The count-up still runs (0.7-2.2s window
   // below); only the FIRST reveal moves earlier.
-  const numA = easeOutCubic(clamp01(g.t / 300));
+  const numA = easeOutCubic(clamp01(g.t / 220));
   // U3a: count up with the film's own thousands separator; the settled
   // frame draws the script's own string ($50,000) — the count never
   // de-formats the payoff numeral (the panel's comma note).
@@ -1872,6 +1912,10 @@ export function endScreen(g: SceneCtx): void {
     drawStickmanV2(ctx, hx, hy, FIGURE_SCALE.hero, g.t, {
       pose,
       talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's voStyle clock drives
+    // the brow band + mouth register (reveal/urgent lift + arch, quote
+    // presses the line) — the same direction the TTS rate/pitch ride.
+    voStyle: g.beat.voStyle,
       wordTexts: g.wordTexts,
       wordTimes: g.wordTimes,
       beatT: g.beatT,

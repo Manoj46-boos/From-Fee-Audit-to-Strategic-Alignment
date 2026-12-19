@@ -377,7 +377,11 @@ function drawMouthV2(
    *  register differs, the open-slot dimensions pull 45% toward it over
    *  the switch, blurring the register boundary at close-ups while the
    *  feed-scale articulation stays crisp (applied only when bigFace). */
-  visemePrev: Viseme = 'X'
+  visemePrev: Viseme = 'X',
+  /** U-3 (fix-run 2026-12 — THE FACE ACTS): 'quote' beats press the mouth
+   *  into a flat drawn line — the voiced quotation's face. Drawn when the
+   *  talk envelope is at rest (the open registers own the speech). */
+  pressed = false
 ): void {
   // 100-JUDGE REPORT (fix R1 — THE PERMANENT-ALARM GASP): the reaction
   // multiplier ran to 2.0 — at the shock close-up's faceScale the mouth
@@ -563,6 +567,17 @@ function drawMouthV2(
     ctx.moveTo(-9 + mx, 13);
     ctx.quadraticCurveTo(mx, 14 + smile * 11, 9 + mx, 13);
     ctx.quadraticCurveTo(mx, 16.5 + smile * 3, -9 + mx, 13);
+    ctx.closePath();
+    ctx.fill();
+  } else if (pressed) {
+    // U-3 — THE PRESSED LINE: the quote register's mouth. A straight,
+    // slightly-set jaw line — the "stating someone else's words" face.
+    // Narrower than the crescent and flat: reads as deliberate, not warm.
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(-8.5 + mx, 14.2);
+    ctx.quadraticCurveTo(mx, 15.4, 8.5 + mx, 14.2);
+    ctx.quadraticCurveTo(mx, 16.6, -8.5 + mx, 14.2);
     ctx.closePath();
     ctx.fill();
   } else {
@@ -1124,18 +1139,10 @@ export function handGlyph(
     // ("pre-inked glyphs drawn with finger breaks"), reading at close-up;
     // below rig 1.25 the plain mass silhouette holds (feed).
     roundRect(ctx, -s * 0.42, -s * 0.34, s * 0.56, s * 0.7, s * 0.26);
-    if (rigScale >= 1.25) {
-      // P1 U2: the knuckle breaks floor into the audit's readable band —
-      // the old s*0.13 bars were 2.3px at rig 1.5 (invisible: the mitt).
-      // C4 rework: bars 0.115s thick on 0.215s spacing — the gaps are
-      // ~46% of a bar, so four fingers read as FOUR at close-up instead
-      // of fusing into the crumpled club the audit convicted.
-      for (const fy of [-0.33, -0.115, 0.10, 0.315]) {
-        rrSub(ctx, s * 0.05, fy * s, s * 0.44, Math.max(s * 0.115, 4.5), s * 0.05);
-      }
-    }
     // the wrapped thumb — a capsule ACROSS the lower mass (the folded
-    // thumb over the fingers), one subpath of the fist's own fill
+    // thumb over the fingers), one subpath of the fist's own fill. It
+    // OVERLAPS the mass (union, no gaps), so it stays under the U-4
+    // one-language law — only the finger BARS carried see-through gaps.
     rrSub(ctx, -s * 0.34, s * 0.08, s * 0.62, s * 0.26, s * 0.13);
     ctx.restore();
     // the N extended fingers — PHASE-1: roots buried DEEP in the fist mass
@@ -1157,9 +1164,30 @@ export function handGlyph(
     }
     ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
     ctx.fill();
+    // U-4 (fix-run 2026-12 — ONE HAND, ONE LANGUAGE): the close-scale grip
+    // retired its see-through finger BARS — four ivory slats with dark
+    // room showing in the gaps read as a RAKE / a near-black claw (CD-3's
+    // conviction on the model sheet: "the grip looks like a rake"). The
+    // grip is now the ONE hand at every scale: the ivory glove mass with
+    // the film's INK CREASE language drawn between the fingers — the same
+    // pre-inked-break read, carried by drawn lines instead of holes.
+    if (rigScale >= 1.25) {
+      ctx.save();
+      ctx.translate(x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1);
+      ctx.rotate(a);
+      ctx.strokeStyle = FACE_INK;
+      ctx.lineWidth = Math.max(1.1, s * 0.085);
+      ctx.lineCap = 'round';
+      for (const fy of [-0.235, -0.02, 0.195]) {
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.02, fy * s);
+        ctx.lineTo(s * 0.42, fy * s);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     return;
   }
-  // ── PHASE-1 — THE POINT GLYPH (100-judge report §11 Phase 1) ──
   // A mitten with a single extended index finger: the film's ONE contact
   // and pointing hand. pointR/pointL poses and every contact-verb scene
   // (pie bracket, wall brace, pump point — they all pass the 'palm'
@@ -1198,11 +1226,6 @@ export function handGlyph(
     ctx.rotate(a);
     ctx.beginPath();
     roundRect(ctx, -s * 0.62, -s * 0.44, s * 0.84, s * 0.9, s * 0.4);
-    if (rigScale >= 1.25) {
-      for (const fy of [-0.33, -0.15, 0.03]) {
-        rrSub(ctx, s * 0.02, fy * s, s * 0.44, s * 0.13, s * 0.055);
-      }
-    }
     ctx.restore();
     // the thumb lobe — a rounded bump on the wrist side, ONE subpath of
     // the mass's own path (PHASE-5 D-09: the stale beginPath here used to
@@ -1223,6 +1246,23 @@ export function handGlyph(
     }
     ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
     ctx.fill();
+    // U-4: the pointing palm's folded pair — ink creases, not see-through
+    // bars (the same one-language law as the grip above).
+    if (rigScale >= 1.25) {
+      ctx.save();
+      ctx.translate(x + Math.sin(a) * s * 0.36, y + Math.cos(a) * s * 0.36);
+      ctx.rotate(a);
+      ctx.strokeStyle = FACE_INK;
+      ctx.lineWidth = Math.max(1.0, s * 0.08);
+      ctx.lineCap = 'round';
+      for (const fy of [-0.24, -0.06]) {
+        ctx.beginPath();
+        ctx.moveTo(s * 0.06, fy * s);
+        ctx.lineTo(s * 0.42, fy * s);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     // R-2 (creaseEverywhere): the palm/index junction's ink crease — the
     // drawn-anatomy line the open hand ships — now draws on the pointing
     // hand at EVERY scale (the pack drops the big-rig gate).
@@ -1391,12 +1431,19 @@ export function handGlyph(
     ctx.fillStyle = col;
     ctx.beginPath();
     roundRect(ctx, -s * 0.4, -s * 0.34, s * 0.62, s * 0.7, s * 0.26);
+    ctx.fill();
+    // U-4: the folded trio — ink creases (the rake read dies here too).
     if (rigScale >= 1.25) {
-      for (const fy of [-0.2, -0.02, 0.16]) {
-        rrSub(ctx, s * 0.02, fy * s, s * 0.4, s * 0.13, s * 0.05);
+      ctx.strokeStyle = FACE_INK;
+      ctx.lineWidth = Math.max(1.0, s * 0.08);
+      ctx.lineCap = 'round';
+      for (const fy of [-0.14, 0.06]) {
+        ctx.beginPath();
+        ctx.moveTo(s * 0.04, fy * s);
+        ctx.lineTo(s * 0.38, fy * s);
+        ctx.stroke();
       }
     }
-    ctx.fill();
     ctx.restore();
     // the index — curls from the mass to the pinch point (1.0s out)
     taper(ctx, x + Math.sin(fa) * s * 0.18, y + Math.cos(fa) * s * 0.18,
@@ -1493,10 +1540,6 @@ export function handGlyph(
   ctx.rotate(a);
   ctx.beginPath();
   roundRect(ctx, -s * 0.55, -s * 0.42, s * 0.95, s * 0.84, s * 0.38);
-  if (rigScale >= 1.25) {
-    rrSub(ctx, s * 0.18, -s * 0.22, s * 0.34, s * 0.10, s * 0.05);
-    rrSub(ctx, s * 0.18, s * 0.02, s * 0.34, s * 0.10, s * 0.05);
-  }
   ctx.restore();
   // the thumb — its own capsule, rooted off the palm's edge with a real
   // slit between the masses (the separated-thumb anatomy)
@@ -1510,6 +1553,24 @@ export function handGlyph(
   }
   ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
   ctx.fill();
+  // U-4: the resting mitten's pre-inked notches — ink creases now (the
+  // dark slits in the leading edge read as claw gaps at close-up; the
+  // drawn line reads as anatomy at every scale).
+  if (rigScale >= 1.25) {
+    ctx.save();
+    ctx.translate(x + Math.sin(a) * s * 0.2, y + Math.cos(a) * s * 0.2);
+    ctx.rotate(a);
+    ctx.strokeStyle = FACE_INK;
+    ctx.lineWidth = Math.max(1.0, s * 0.08);
+    ctx.lineCap = 'round';
+    for (const fy of [-0.16, 0.08]) {
+      ctx.beginPath();
+      ctx.moveTo(s * 0.14, fy * s);
+      ctx.lineTo(s * 0.46, fy * s);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   return;
 }
 
@@ -1861,6 +1922,15 @@ export function drawStickmanV2(
     /** U-07: raises the drawMouthV2 jaw ceiling during the reaction window
      *  (normal speech keeps the C1 1.25 cap). */
     jawBoost?: boolean;
+    /** U-3 (fix-run 2026-12 — THE FACE ACTS): the beat's own vocal
+     *  direction (script-data BeatSpec.voStyle — the same clock the TTS
+     *  rate/pitch ride). The face's two idle-strength channels — brow band
+     *  and mouth register — key to it: reveal/urgent lift the brow band
+     *  2 screen px and bias the arch, quote presses the mouth to a flat
+     *  line and flattens the brows, calm returns the house line. CD-1's
+     *  conviction ("the face is glasses + crest — no mouth, no brow read")
+     *  was this register sitting unused, not missing. */
+    voStyle?: 'calm' | 'neutral' | 'urgent' | 'reveal' | 'quote';
     /** P1-1 (100-judge audit, Table 3 — HEAD REDESIGN): 'classic' = the
      *  shipped cream head + 14px outline (the "ninja-hood" read);
      *  'thin' = the same head, outline 14 → 9.5px (a drawn line, not a
@@ -2043,7 +2113,18 @@ export function drawStickmanV2(
     // BODY CORE (56 rig units — the drawn torso half-width + outline); the
     // reaching arm stays accounted for by the contact rect, as the comment
     // below always said.
-    const envHalf = r.contact ? 56 : 88;
+    // U-7c (fix-run 2026-12 — THE HONEST ENVELOPE): the standing torso band
+    // ran ±88 rig units while the DRAWN torso (jacket mass + outline) spans
+    // ±56 — the same body-core constant the contact mode has used since P9.
+    // The phantom 32-unit collar flagged frame edges and neighbour cards
+    // the body never touches (≈120 of the harness's 'host/edge' sweep
+    // entries: hostBodyHip@(x),699 vs edge/card at 10-53px). The band now
+    // registers the drawn body; arm-vs-content stays governed by the
+    // contact/point hand rects (cls 'contact') the arms actually register.
+    // With the envelope honest, U-7c's harder hostHardDepth rule (40 -> 12
+    // in the production gate) catches real body-on-content without
+    // convicting phantoms.
+    const envHalf = 56;
     // PANEL ACCEPTANCE (audit FIX 2 — THE TOP-EDGE RULE): the envelope is
     // TWO BANDS, true to the drawn silhouette. ONE tall rect's top corners
     // were empty air — at the 0.65 ground they grazed the 405px watermark
@@ -2298,7 +2379,13 @@ export function drawStickmanV2(
   // rises when pelvisTilt is positive (weight onto the left leg), left
   // hip drops; the torso grows from the tilted hip line (its lean picks
   // up half the tilt) so the upper body answers the hips.
-  const hipRise = Math.sin(hipT) * 6.5;
+  // CA-3 (fix-run 2026-12 — THE HIP LINE ROCKS): the tilt pair rode ±7°
+  // but the drawn hip rise was sin(tilt)·6.5 ≈ ±0.8 rig units — sub-pixel
+  // at the wide rung, which is why the review's walk strip read "no hip
+  // rotation". The rise lifts to 10.5: the hip line visibly rocks ±1.8
+  // rig units (±5px at the wide rig) and the stride reads as weight
+  // transferring, not legs on a frontal torso.
+  const hipRise = Math.sin(hipT) * 10.5;
   // UPG-1: the stance drift moves the hips 4.2 rig-units × (scale/2.6)
   // screen-space (the report's law) — in LOCAL units: 4.2/2.6 (the final
   // ctx.scale(scale) makes screen = local × scale).
@@ -2560,7 +2647,7 @@ export function drawStickmanV2(
     const counterSmear = (r.smear ?? 0) * 0.40;
     const farAU = pose.lAU + counterSmear * 8;   // small upward counter
     const farAL = pose.lAL - counterSmear * 12;  // small outward counter
-    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], suitFarArmCol, 0, 0.92, limbContourW * 1.4); // iter-3: elbow mass; C1: the jacket sleeve · F3: the far contour widens so the sleeve reads
+    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -6, neckY + 3 + Math.sin(shT) * 13 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], suitFarArmCol, 0, 0.92, limbContourW * 1.4); // iter-3: elbow mass; C1: the jacket sleeve · F3: the far contour widens so the sleeve reads // CA-3: the shoulder line's counter-tilt rides at the visible register
     // U4b (Counsellor fix pack — THE SHOULDER BRIDGE): the sleeve's base and
     // the jacket's shoulder line left a visible gap at raised gestures (the
     // audit's "sleeves hover / arms detach"). A shoulder-cap disc in the
@@ -2568,7 +2655,7 @@ export function drawStickmanV2(
     // draws — the sleeve now grows out of the jacket, at every rig.
     ctx.fillStyle = suitFarArmCol;
     ctx.beginPath();
-    ctx.arc(neckX - 4 + Math.sin(shT) * -4, neckY + 4 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, 13, 0, Math.PI * 2);
+    ctx.arc(neckX - 4 + Math.sin(shT) * -6, neckY + 4 + Math.sin(shT) * 13 - (pose.shoulderDrop ?? 0) * 0.6, 13, 0, Math.PI * 2);
     ctx.fill();
     farHandRef = farHand;
     bbTouch(farHand.ex, farHand.ey, 18); // PHASE 3 bbox: far hand glyph
@@ -3366,6 +3453,20 @@ export function drawStickmanV2(
       }
       pose.rAU = aUp;
       pose.rAL = aLp;
+      // U-4 (fix-run 2026-12 — THE ELBOW NEVER DIES): at deep extension
+      // the two segments solve near-collinear and the drawn limb fuses
+      // into one tapered cone with a glove at the end — the 'poke' read
+      // RG-2 convicted (fourDoors ≈754s, siloedAdvisers ≈552.7s, gapBars
+      // ≈64.8s, attributionBars ≈451.4s). Past 85% of skeletal reach the
+      // solution relaxes to a guaranteed 12° elbow flex: the chord loss is
+      // 0.6 rig units (111.4 of 112 — the fingertip holds its park within
+      // a pixel), the joint reads as a JOINT, and the arm says 'point'.
+      {
+        const raw = ((aLp - aUp + 180) % 360 + 360) % 360 - 180; // signed segment deviation
+        if (distT >= (U_ARM + L_ARM) * 0.85 && Math.abs(raw) < 12) {
+          aLp = aUp + (raw >= 0 ? 12 : -12);
+        }
+      }
       // U1 (the contact-verb hand): 'open' maps to the rig's presenting
       // 'palm' channel — the verb vocabulary passes straight through.
       if (pt.hand) pose.rHand = (pt.hand === 'open' ? 'palm' : pt.hand) as typeof pose.rHand;
@@ -4544,7 +4645,17 @@ export function drawStickmanV2(
   // zero sits at the house line. browRaise still lifts the pair,
   // browAngle still tilts it — but the SHAPE authority is one channel,
   // the same geometry on every head type (ink, ivory, becker).
-  const browEmo = surprise - concerned;
+  const browEmo0 = surprise - concerned;
+  // U-3 (fix-run 2026-12 — THE FACE ACTS): the voStyle clock biases the
+  // ONE dominant brow channel — reveal/urgent arch +0.3 with a 2-screen-px
+  // lift, quote flattens toward the concern kink, calm/neutral hold the
+  // house line. Pure function of the beat's own vocal direction.
+  const voLiftOn = r.voStyle === 'reveal' || r.voStyle === 'urgent';
+  const voBrowLift = voLiftOn ? featureFloor(2.0) : 0;
+  const voBrowEmo = r.voStyle === 'quote' ? -0.35
+    : voLiftOn ? 0.3
+    : 0;
+  const browEmo = Math.max(-1, Math.min(1, browEmo0 + voBrowEmo));
   const drawBrow = (dir: number): void => {
     const bRaise = pose.browRaise * AMP.browTravelPx;
     const bAng = pose.browAngle * D2R;
@@ -4559,8 +4670,8 @@ export function drawStickmanV2(
     // band and the lens wire read as two separate features at side-host
     // scale instead of one fused goggle-mask.
     const lift = (ivory ? 3.2 : 0) + 2.0;
-    const y0 = -15.5 - lift - bRaise - dir * Math.tan(bAng) * 4.5;
-    const y1 = -13.5 - lift - bRaise + dir * Math.tan(bAng) * 4.5;
+    const y0 = -15.5 - lift - bRaise - voBrowLift - dir * Math.tan(bAng) * 4.5;
+    const y1 = -13.5 - lift - bRaise - voBrowLift + dir * Math.tan(bAng) * 4.5;
     // C2 — the brows draw in FACE_INK at a 6px screen floor: the brow band
     // is the face's expression engine and it drew at whisper values on the
     // ivory fill (the audit's "brows at 4.6px" conviction).
@@ -4691,10 +4802,21 @@ export function drawStickmanV2(
     // owns the mouth: an effective talk of ≥0.86 forces the round-O gasp
     // register even between words, so a shocked face ALWAYS has a shocked
     // mouth (thumbnail-face parity — the click face is the film face).
-    const mouthTalk = (r.talk ?? 0) > 0.18
+    // U-3 (fix-run 2026-12 — THE FACE ACTS): the voStyle clock keys the
+    // mouth's register to the beat's vocal direction — reveal holds the
+    // round-O (the announced number's face), urgent keeps the open jaw,
+    // quote PRESSES the line flat (the borrowed words' face — a drawn
+    // flat-line mouth, not the warm crescent), calm/neutral release to
+    // the house crescent. Same clock the TTS rate/pitch already ride.
+    const voOn = (r.talk ?? 0) > 0.1;
+    let mouthTalk = (r.talk ?? 0) > 0.18
       ? (r.talk ?? 0)
       : (surprise > 0.55 ? Math.max(0.86, surprise) : (r.talk ?? 0));
-    drawMouthV2(ctx, eyeDX, pose.smile, mouthTalk, jaw2x, becker ? faceInk : FACE_INK, scale > 1.5, vm, r.jawBoost ? 1.5 : 1.25, vmPrev);
+    if (voOn && r.voStyle === 'reveal') mouthTalk = Math.max(mouthTalk, 0.9);
+    if (voOn && r.voStyle === 'urgent') mouthTalk = Math.max(mouthTalk, 0.62);
+    const smileEff = r.voStyle === 'quote' ? Math.min(pose.smile, -0.4) : pose.smile;
+    const mouthPress = r.voStyle === 'quote';
+    drawMouthV2(ctx, eyeDX, smileEff, mouthTalk, jaw2x, becker ? faceInk : FACE_INK, scale > 1.5, vm, (r.jawBoost || r.voStyle === 'reveal') ? 1.5 : 1.25, vmPrev, mouthPress);
   }
   // cheek warmth — very subtle (P1-1 'becker': skipped — no interior clutter)
   // 100-JUDGE PANEL REPORT (fix A4): cheek warmth 0.16 → 0.09 — the plush

@@ -154,56 +154,76 @@ export function moodScore(mood: Mood, variant: number): ScoreNote[] {
     for (let h = 0; h < hits; h++) for (let i = 0; i < NOISE_DRAWS_PER_HIT; i++) rng();
   };
 
+  // the glass-bell arpeggio's per-mood density — hoisted above the bar
+  // loop (U-8's solo-bar cap reads it before the arpeggio block)
+  const density =
+    mood === 'noir' ? 0.3
+    : mood === 'contemplative' ? 0.55
+    : mood === 'curious' ? 0.68
+    : mood === 'elegant' ? 0.78
+    : mood === 'ascent' ? 0.85
+    : 0.6;
+
   for (let bar = 0; bar < LOOP_BARS; bar++) {
     const barT = bar * BAR;
     const chordName = prog[bar % 4];
     const chord = CHORDS[chordName];
+    // U-8 (fix-run 2026-12 — THE SOLO BAR): the loop BREATHES on a 2-bar
+    // dynamic arc — bar 3 (0-based 2) halves the choir and the pulse; the
+    // final bar drops to the SPARSE register: pad at 15%, the pulse
+    // silent, the bass a shadow, and the glass-bell piano carrying the
+    // bar alone. The bed now EXHALES into every loop turn instead of
+    // compressing into a wall (the review measured the material at LRA
+    // 1.7 — one flat loudness; the target is >= 4). Both bed renderers
+    // (SF2 + DSP) read this same score, so the level-match stays honest.
+    // Musical read: the Marble Hall's solo piano answers every fourth bar.
+    const soloBar = bar === LOOP_BARS - 1;
+    const halfBar = bar === LOOP_BARS - 2;
+    const padK = soloBar ? 0.08 : halfBar ? 0.5 : 1;
+    const bassK = soloBar ? 0.2 : halfBar ? 0.7 : 1;
+    const pulseOn = !soloBar;
+    const pulseK = halfBar ? 0.55 : 1;
+    const arpK = soloBar ? 1.45 : halfBar ? 1.1 : 1;
+    const arpDensityK = soloBar ? Math.min(0.5, 0.35 / density) : 1;
 
     // pad — full bar, every chord tone (the choir breathes in at the bar)
     chord.notes.forEach((n) => {
-      notes.push({ voice: 'pad', midi: midiOf(n), startSec: barT, durSec: BAR * 1.02, vel: 0.30, pan: 0 });
+      notes.push({ voice: 'pad', midi: midiOf(n), startSec: barT, durSec: BAR * 1.02, vel: 0.30 * padK, pan: 0 });
     });
     // bass — the root, half position + a soft octave answer on beat 3
-    notes.push({ voice: 'bass', midi: midiOf(chord.root), startSec: barT, durSec: BAR * 0.52, vel: 0.42, pan: 0 });
-    notes.push({ voice: 'bass', midi: midiOf(chord.root) + 7, startSec: barT + BEAT * 2, durSec: BAR * 0.4, vel: 0.26, pan: 0.1 });
+    notes.push({ voice: 'bass', midi: midiOf(chord.root), startSec: barT, durSec: BAR * 0.52, vel: 0.42 * bassK, pan: 0 });
+    notes.push({ voice: 'bass', midi: midiOf(chord.root) + 7, startSec: barT + BEAT * 2, durSec: BAR * 0.4, vel: 0.26 * bassK, pan: 0.1 });
 
     // the pulse, per mood: elegant/ascent walk eighths; curious keeps
     // beats 2 & 4; the dark rooms breathe unforced (no pulse at all)
-    if (mood === 'elegant' || mood === 'ascent') {
+    if (pulseOn && (mood === 'elegant' || mood === 'ascent')) {
       for (let e = 0; e < 8; e++) {
         const accent = e % 2 === 0 ? 0.8 : 0.42;
-        notes.push({ voice: 'shaker', midi: DRUM_KEYS.shaker, startSec: barT + e * eighth, durSec: 0.12, vel: 0.3 * accent, pan: 0.14 });
+        notes.push({ voice: 'shaker', midi: DRUM_KEYS.shaker, startSec: barT + e * eighth, durSec: 0.12, vel: 0.3 * accent * pulseK, pan: 0.14 });
       }
       burnShakerNoise(8);
       // the side-stick heartbeat lands once per bar, on 2
-      notes.push({ voice: 'kick', midi: DRUM_KEYS.kick, startSec: barT + BEAT, durSec: 0.3, vel: 0.3, pan: -0.08 });
-    } else if (mood === 'curious') {
-      notes.push({ voice: 'shaker', midi: DRUM_KEYS.shaker, startSec: barT + BEAT, durSec: 0.12, vel: 0.22, pan: 0.14 });
-      notes.push({ voice: 'shaker', midi: DRUM_KEYS.shaker, startSec: barT + BEAT * 3, durSec: 0.12, vel: 0.18, pan: 0.14 });
+      notes.push({ voice: 'kick', midi: DRUM_KEYS.kick, startSec: barT + BEAT, durSec: 0.3, vel: 0.3 * pulseK, pan: -0.08 });
+    } else if (pulseOn && mood === 'curious') {
+      notes.push({ voice: 'shaker', midi: DRUM_KEYS.shaker, startSec: barT + BEAT, durSec: 0.12, vel: 0.22 * pulseK, pan: 0.14 });
+      notes.push({ voice: 'shaker', midi: DRUM_KEYS.shaker, startSec: barT + BEAT * 3, durSec: 0.12, vel: 0.18 * pulseK, pan: 0.14 });
       burnShakerNoise(2);
-    } else if (mood === 'resolve') {
-      notes.push({ voice: 'kick', midi: DRUM_KEYS.kick, startSec: barT + BEAT * 2, durSec: 0.3, vel: 0.26, pan: -0.08 });
+    } else if (pulseOn && mood === 'resolve') {
+      notes.push({ voice: 'kick', midi: DRUM_KEYS.kick, startSec: barT + BEAT * 2, durSec: 0.3, vel: 0.26 * pulseK, pan: -0.08 });
     }
 
     // the glass-bell arpeggio — the melody of the bed; density per mood,
     // register a step up (the previous film's low felt-piano roll dies here)
     const arpNotes = [...chord.notes.slice(1).map((n) => n.replace(/(\d)$/, (d) => String(Number(d) + 1))), chord.notes[1]];
-    const density =
-      mood === 'noir' ? 0.3
-      : mood === 'contemplative' ? 0.55
-      : mood === 'curious' ? 0.68
-      : mood === 'elegant' ? 0.78
-      : mood === 'ascent' ? 0.85
-      : 0.6;
     for (let step = 0; step < 8; step++) {
-      if (rng() < density) {
+      if (rng() < density * arpDensityK) {
         const ni = (step + bar + variant) % arpNotes.length;
         let note = arpNotes[ni];
         if (rng() < 0.15) {
           note = note.replace(/(\d)$/, (d) => String(Number(d) + 1));
         }
         const swing = (rng() - 0.5) * 0.03;
-        const vel = 0.36 + rng() * 0.24;
+        const vel = (0.36 + rng() * 0.24) * arpK;
         const pan = (rng() - 0.5) * 1.2;
         const startSec = Math.max(0, barT + step * eighth + swing);
         notes.push({ voice: 'piano', midi: midiOf(note), startSec, durSec: 2.6, vel, pan });

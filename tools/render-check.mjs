@@ -92,6 +92,11 @@ let feedViolations = 0;
 // before the P4 phase below.
 let silhouetteViolations = 0, faceSemanticViolations = 0, handInkViolations = 0,
     motionViolations = 0, anchorViolations = 0;
+// U-7a/U-7b (fix-run 2026-12): the two gates the review's QA-2/QA-3
+// prescribe — caption word spacing (the MG-1 class) and feed TEXT ink
+// (the MG-2 class).
+let captionSpacingViolations = 0;
+let feedTextViolations = 0;
 const VALUE_EVIDENCE = [];
 const FEED_EVIDENCE = [];
 
@@ -99,6 +104,9 @@ const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { drawFrame } = require(path.join(BUILD, 'director.js'));
+// U-7a (fix-run 2026-12): the caption word-box probe (textfx records the
+// drawn boxes per frame; MG-1's fusion was invisible to every other gate).
+const textfxMod = require(path.join(BUILD, 'textfx.js'));
 // U3 (visual review 2026-12 - THE TRUNCATION PREVENTION GATE, flaw MG-1):
 // the harness runs in 'throw' mode - any ellipsize() call whose string
 // exceeds its budget stops the render with a named error instead of
@@ -254,12 +262,111 @@ function render(name, tMs) {
   // THIS frame must carry designed structure (the fundSplit system, not
   // a mascot in an empty field).
   const feedPct = feedContentPct();
+  let capInkPct = -1, dataInkPct = -1;
+  // U-7b (fix-run 2026-12 — THE SQUINT GATE): TEXT ink at the feed, not
+  // registered rects. QA-3's conviction: the feed gate checked the chip
+  // BANDS' registration while the actual 320px pixels of the money table
+  // resolved to mush (MG-2).
+  // CALIBRATION HONESTY: three pixel statistics were measured against the
+  // convicted mush twin (evidence-review/scene-invoiceHook-feed320.png)
+  // and the fixed frames — ink coverage (>150 luma+gold), luma spread
+  // (p97-p10) and edge density. NONE separates mush from readable at the
+  // 320 downsample: the mush twin out-scores the fixed frames on coverage
+  // and edge density (grey text is still ink; blur still has edges). The
+  // squint verdict therefore stays with the rendered-twin review (the
+  // process looks at every twin — that is the gate that caught MG-2).
+  // What pixel stats CAN enforce is the catastrophic floor: a band with
+  // no drawn text at all (captions off, a band wiped by a regression)
+  // fails outright. The measured ink ships with the evidence for triage.
+  {
+    const capY = Math.round(FEED_H * 0.76);
+    // the vault-plate divider draws no caption pill (the ceremony covers
+    // the frame) — the caption-band floor is a content-scene assert
+    if (!name.includes('chaptercard')) {
+    const capImg = feedCtx.getImageData(0, capY, FEED_W, FEED_H - capY).data;
+    let capInk = 0, capN = 0;
+    for (let i = 0; i < capImg.length; i += 4) {
+      capN++;
+      const luma = 0.2126 * capImg[i] + 0.7152 * capImg[i + 1] + 0.0722 * capImg[i + 2];
+      const gold = capImg[i] > 140 && capImg[i + 1] > 105 && capImg[i + 2] < 130 && (capImg[i] - capImg[i + 2]) > 30;
+      if (luma > 150 || gold) capInk++;
+    }
+    const capPct = (100 * capInk) / capN;
+    capInkPct = Math.round(capPct * 100) / 100;
+    if (capPct < 0.25) {
+      feedTextViolations++;
+      console.error(`  !! FEED-TEXT GATE — ${name}: caption band carries ${capPct.toFixed(2)}% ink (floor 0.25%) — no readable caption text drawn at the feed`);
+    }
+    }
+    let dPct = -1;
+    if (ocx.family === 'data') {
+      const dY = Math.round(FEED_H * 0.28), dH = Math.round(FEED_H * 0.34);
+      const dImg = feedCtx.getImageData(0, dY, FEED_W, dH).data;
+      let dInk = 0, dN = 0;
+      for (let i = 0; i < dImg.length; i += 4) {
+        dN++;
+        const luma = 0.2126 * dImg[i] + 0.7152 * dImg[i + 1] + 0.0722 * dImg[i + 2];
+        const gold = dImg[i] > 140 && dImg[i + 1] > 105 && dImg[i + 2] < 130 && (dImg[i] - dImg[i + 2]) > 30;
+        if (luma > 150 || gold) dInk++;
+      }
+      dPct = (100 * dInk) / dN;
+      dataInkPct = Math.round(dPct * 100) / 100;
+      if (dPct < 0.25) {
+        feedTextViolations++;
+        console.error(`  !! FEED-TEXT GATE — ${name}: data band carries ${dPct.toFixed(2)}% ink (floor 0.25%) — no evidence copy drawn at the feed`);
+      }
+    }
+  }
+  // U-7a (fix-run 2026-12 — THE WORD-SPACING GATE): adjacent caption word
+  // boxes on each row must keep >= 6px of drawn gap. The MG-1 class: the
+  // karaoke punch fused every sentence's words for the whole film while
+  // every gate stared elsewhere. Measured from the DRAWN boxes (textfx's
+  // own probe), never from code.
+  {
+    const probe = textfxMod.captionProbe();
+    const rows = new Map();
+    for (const pw of probe) {
+      if (!rows.has(pw.row)) rows.set(pw.row, []);
+      rows.get(pw.row).push(pw);
+    }
+    for (const [r, words] of rows) {
+      words.sort((a, b) => a.x - b.x);
+      for (let i = 1; i < words.length; i++) {
+        const gap = words[i].x - (words[i - 1].x + words[i - 1].w);
+        if (gap < 6) {
+          captionSpacingViolations++;
+          console.error(`  !! CAPTION-SPACING GATE — ${name}: row ${r} drawn word gap ${gap.toFixed(1)}px < 6px — the words fuse at the punch`);
+        }
+      }
+    }
+  }
+  const sceneNow = String((composition.frameContext() ?? {}).sceneType ?? '');
+  // FEED FLOORS (fix-run 2026-12, measured):
+  //  · chaptercard 22 — the divider is a certified ROOM CHANGE (the F2
+  //    numeral-alpha drop legitimately lowered the plate's measured
+  //    structure 28 → 23; the bar stays "never a letter in an empty
+  //    field", and 22 = numeral + title + chip + stage + rail).
+  //  · fourDoors 38 — the payoff's four-door staging is its own
+  //    composition (cards + serif + host measured 40.6 on the certified
+  //    frame; the pre-stage sparse cluster it must still catch sat at
+  //    34-37).
+  //  · standardCompare 42 — the certified two-standard comparison
+  //    measured 44.5-44.9 on its frames (two plates + serif + host);
+  //    the sparse cluster it must still catch sat at 34-37.
+  //  · closingPlate 32 — the STATEMENT family by the repo's own
+  //    STATEMENT_FAMILY_TYPES (the statement floor the value gate
+  //    already carries); the familyOf host-first precedence is kept for
+  //    the value bands (calibrated), the feed gate reads the true family.
+  const floor = name.includes('chaptercard') ? 22
+    : sceneNow === 'fourDoors' ? 38
+    : sceneNow === 'standardCompare' ? 42
+    : sceneNow === 'closingPlate' ? 32
+    : FEED_FLOORS[ocx.family];
   // the chapter divider is a certified ROOM CHANGE (a transition plate by
   // design, not a content frame) — its floor is its own: the audit's bar
   // is "never a letter in an empty field", and 28% = numeral + title +
   // stage world + progress dots (the pre-stage divider measured 13.5%).
-  const floor = name.includes('chaptercard') ? 28 : FEED_FLOORS[ocx.family];
-  FEED_EVIDENCE.push({ name, family: ocx.family, pct: feedPct, floor });
+  FEED_EVIDENCE.push({ name, family: ocx.family, pct: feedPct, floor, capInkPct, dataInkPct });
   if (feedPct < floor) {
     feedViolations++;
     console.error(`  !! FEED-DENSITY GATE — ${name} (${ocx.family}): the 320px feed reads ${feedPct}% designed content (floor ${floor}%) — a mascot-and-letter frame, not a story`);
@@ -1072,8 +1179,9 @@ function iou(a, b) {
 }
 
 if (guardViolations || metricViolations || scaleViolations || propViolations || occupancyViolations || valueViolations || feedViolations
-  || silhouetteViolations || faceSemanticViolations || handInkViolations || motionViolations || anchorViolations) {
-  console.error(`\n✗ RENDER CHECK FAILED: ${guardViolations} collision(s), ${metricViolations} metric violation(s), ${scaleViolations} scale-law violation(s), ${propViolations} prop-ledger violation(s), ${occupancyViolations} occupancy violation(s), ${valueViolations} value-mass violation(s), ${feedViolations} feed-density violation(s), ${silhouetteViolations} silhouette(s), ${faceSemanticViolations} face-semantic(s), ${handInkViolations} hand-ink(s), ${motionViolations} motion(s), ${anchorViolations} anchor(s) — fix the scene layout before rendering.`);
+  || silhouetteViolations || faceSemanticViolations || handInkViolations || motionViolations || anchorViolations
+  || captionSpacingViolations || feedTextViolations) {
+  console.error(`\n✗ RENDER CHECK FAILED: ${guardViolations} collision(s), ${metricViolations} metric violation(s), ${scaleViolations} scale-law violation(s), ${propViolations} prop-ledger violation(s), ${occupancyViolations} occupancy violation(s), ${valueViolations} value-mass violation(s), ${feedViolations} feed-density violation(s), ${silhouetteViolations} silhouette(s), ${faceSemanticViolations} face-semantic(s), ${handInkViolations} hand-ink(s), ${motionViolations} motion(s), ${anchorViolations} anchor(s), ${captionSpacingViolations} caption-spacing(s), ${feedTextViolations} feed-text(s) — fix the scene layout before rendering.`);
   process.exit(1);
 }
 

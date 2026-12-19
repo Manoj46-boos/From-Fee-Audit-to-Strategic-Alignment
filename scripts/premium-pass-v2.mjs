@@ -73,7 +73,15 @@ export function installPremiumPassV2(B, opts = {}) {
   const FRIEZE_Y = 78;          // above every kicker/title the film ships
   const CHAMP = PALETTE.gold ?? '#C9A96A';
 
-  function drawFrieze(ctx, W, t) {
+  // BP-2 (fix-run 2026-12 — THE WALL CHANGES WITH THE CHAPTER): the frieze
+  // shipped ONE motif (five diamonds) for the film's whole 14.75 minutes —
+  // the review's own finding: "correct branding, but zero background
+  // variation in ch4-5". The rail stays the film's brand line; the RAIL'S
+  // ORNAMENT rotates with the chapter — four motifs in the Suite's own
+  // language (compass diamonds · meridian ticks · chain links · seal
+  // arcs), so the room travels with the film. Pure function of
+  // (t, chapterIdx) — scrub-safe.
+  function drawFrieze(ctx, W, t, chapterIdx) {
     const breathe = 0.5 + 0.5 * Math.sin(t / 9000 * Math.PI * 2);
     ctx.save();
     ctx.globalAlpha = 0.5;
@@ -81,14 +89,39 @@ export function installPremiumPassV2(B, opts = {}) {
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(46, FRIEZE_Y); ctx.lineTo(W - 46, FRIEZE_Y); ctx.stroke();
     ctx.globalAlpha = 0.75;
+    const motif = ((chapterIdx ?? 0) % 4 + 4) % 4;
     for (let i = 0; i < 5; i++) {
       const x = 96 + i * ((W - 192) / 4);
       const tw = 5 + 1.4 * Math.sin(t / 1700 + i * 1.9);
       ctx.fillStyle = rgba(CHAMP, 0.5);
-      ctx.beginPath();
-      ctx.moveTo(x, FRIEZE_Y - tw); ctx.lineTo(x + tw * 0.7, FRIEZE_Y);
-      ctx.lineTo(x, FRIEZE_Y + tw); ctx.lineTo(x - tw * 0.7, FRIEZE_Y);
-      ctx.closePath(); ctx.fill();
+      if (motif === 0) {
+        // compass diamonds (the shipped motif — chapters 1, 5)
+        ctx.beginPath();
+        ctx.moveTo(x, FRIEZE_Y - tw); ctx.lineTo(x + tw * 0.7, FRIEZE_Y);
+        ctx.lineTo(x, FRIEZE_Y + tw); ctx.lineTo(x - tw * 0.7, FRIEZE_Y);
+        ctx.closePath(); ctx.fill();
+      } else if (motif === 1) {
+        // meridian ticks (chapters 2, 6) — the globe's longitude stubs
+        const th = (6 + tw) * (i % 2 === 0 ? 1 : 0.62);
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = rgba(CHAMP, 0.55);
+        ctx.beginPath(); ctx.moveTo(x, FRIEZE_Y - th); ctx.lineTo(x, FRIEZE_Y + th); ctx.stroke();
+        ctx.lineWidth = 1;
+      } else if (motif === 2) {
+        // chain links (chapters 3, 7) — the money chain's own mark
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = rgba(CHAMP, 0.55);
+        ctx.beginPath(); ctx.ellipse(x, FRIEZE_Y, tw * 0.9, tw * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1;
+      } else {
+        // seal arcs (chapter 4) — the meridian seal's latitude arcs
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = rgba(CHAMP, 0.55);
+        ctx.beginPath();
+        ctx.arc(x, FRIEZE_Y + tw * 1.1, tw * 1.5, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
     }
     ctx.restore();
   }
@@ -178,7 +211,7 @@ export function installPremiumPassV2(B, opts = {}) {
       if (!camResting()) return;               // bow out on whip/push transitions
       const type2 = String(g?.beat?.scene?.type ?? type);
       const ctx = g.ctx, W = g.W, H = g.H, st = g.sceneT ?? 0;
-      drawFrieze(ctx, W, st);
+      drawFrieze(ctx, W, st, g.chapterIdx ?? 0);
       drawShaft(ctx, W, H, st, 1);
       drawShaft(ctx, W, H, st, 2);
       if (DATA_SCENES.has(type2)) drawFloorPulse(ctx, W, H, st);

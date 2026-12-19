@@ -12,6 +12,10 @@ import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamSta
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark, drawTestMapCallback } from './textfx';
 import { Timeline, beatAt } from './timeline';
+// U-6 (fix-run 2026-12 — THE MOTION CONTRAST): the breath clock reads the
+// script's own sentence texts (same splitSentences pass the timeline rides).
+import { SCRIPT } from './script-data';
+import { splitSentences } from './easing';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
 // R-7 (market-standard visual audit — UPGRADE C): the fourth chapter tone.
 import { CHAPTER_TONES_V2 } from './upgrade-c';
@@ -23,7 +27,7 @@ import { resetFigureRegistry } from './scale-law';
 // PHASE 3 COMPOSITION (Visual Audit — Composition & value): the per-frame
 // family context (scene drawers read it to register occupancy) + the
 // occupancy registry reset beside the scale-law reset.
-import { setFrameContext, resetOccupancy, familyOf } from './composition';
+import { setFrameContext, setDividerFrame, resetOccupancy, familyOf } from './composition';
 import { resetPropLedger, resetPropDraws } from './scene-props';
 import { hostScene, invoiceHook, statPlate, bigLine, questionPlate, quotePlate, closingPlate, commentPrompt, endScreen } from './scenes-suite';
 import {
@@ -286,6 +290,29 @@ const HERO_MOVES: Record<number, { scene: string; move: 'pullback' | 'push' | 't
   6: { scene: 'fourDoors', move: 'pullback', amt: 0.16 },    // the wide farewell to the four doors
 };
 
+/** U-6 (fix-run 2026-12 — THE BREATH CLOCK): sentId → sentence text, the
+ *  same resolution the premium pass runs. The breath fires on reveal beats
+ *  whose active sentence carries a display number — the film's headline
+ *  figures ($50,000 · 26.8M · 17% · 37%). Closed form of (lineId,
+ *  sentenceT): attack 150ms → hold to 900ms → release by 1200ms. */
+let BREATH_MAP: Map<string, string> | null = null;
+function breathTextOf(lineId: string): string | undefined {
+  if (!BREATH_MAP) {
+    BREATH_MAP = new Map();
+    SCRIPT.forEach((ch, ci) => ch.beats.forEach((b, bi) => {
+      splitSentences(b.vo).forEach((t, si) => BREATH_MAP!.set(`${ci}-${bi}-${si}`, t));
+    }));
+  }
+  return BREATH_MAP.get(lineId);
+}
+const BREATH_NUM_RE = /\$\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?(?:billion|million|percent)|\b\d{1,3}(?:\.\d+)?\s?%|\bfifty thousand\b|\btwenty six point eight\b|\bthirty seven\b/i;
+function breathValue(lineId: string | undefined, sentenceT: number | undefined, voStyle: string | undefined): number {
+  if (!lineId || sentenceT === undefined || voStyle !== 'reveal') return 0;
+  const text = breathTextOf(lineId);
+  if (!text || !BREATH_NUM_RE.test(text)) return 0;
+  return easeOutCubic(clamp01(sentenceT / 150)) * (1 - easeOutCubic(clamp01((sentenceT - 900) / 300)));
+}
+
 /**
  * Camera v3 (v8 panel). v2 fixed the wobble and added parallax, but the
  * AMPLITUDE was below perception: 0.028 scale over a 6-8s scene is ~30px
@@ -312,7 +339,11 @@ function cameraV2(
    *  the film ENDS on its host; an exit animation on the outro both crops
    *  the full-figure close-up (the lift pushed the apex band past the top
    *  edge, sweep-verified) and animates a cut to nothing. */
-  isFinalGroup = false
+  isFinalGroup = false,
+  /** U-6: the breath push 0..1 — a reveal sentence carrying a display
+   *  number pushes the camera 3% over its 1.2s breath window (the same
+   *  window the premium pass's veil dims the room). */
+  breath = 0
 ): void {
   const p = clamp01(gt / Math.max(1, groupDur));
   // scenes that present a single subject push in; comparison scenes pull out
@@ -376,6 +407,18 @@ function cameraV2(
   // statement's arrival).
   if (sceneType === 'bigLine' && gt > 500 && gt < 1200) {
     camScale *= 1 - AMP.anticipation * Math.sin(((gt - 500) / 700) * Math.PI);
+  }
+  // U-6 (fix-run 2026-12 — THE BREATH PUSH): the headline-number moments
+  // push 3% on the same 1.2s window the veil dims — the room leans INTO
+  // the number while everything else takes one step back.
+  if (breath > 0) camScale *= 1 + 0.03 * breath;
+  // AD-2 (fix-run 2026-12 — THE SIGNATURE PUSH): the film's own statement
+  // lines ("premium should be a decision, not a default") earn a visible
+  // 4% advance on top of the statement dolly — the camera commits to the
+  // sentence the way the list scenes never do.
+  if (sceneType === 'bigLine' || sceneType === 'closingPlate') {
+    const rel = easeInOutSine(clamp01((gt - 500) / Math.max(1, groupDur - 500)));
+    camScale *= 1 + 0.04 * rel;
   }
   // slow consistent drift, always screen-left-to-right (no beatIndex term)
   // PREMIUM UPGRADE FIX 4 (100-judge critique §5.1): 22/13 → 52/32 — the
@@ -806,6 +849,10 @@ export function drawFrame(
       sceneType,
       family: familyOf(sceneType),
       t,
+      // QA-1 (fix-run 2026-12): the frame's chapter tone rides the context —
+      // the value gate's dark floor is tone-aware (gold rooms measure
+      // lighter BY DESIGN; see composition.ts VALUE_BANDS note).
+      chapterTone: CHAPTER_TONES[Math.min(beat.chapter, CHAPTER_TONES.length - 1)],
     });
   }
   // v8: this chapter's ambient tone rides the background wash
@@ -923,8 +970,10 @@ export function drawFrame(
   // reaction-shot push (sceneKey) — both deterministic in (gt, groupDur)
   const allGroups = groupsFor(tl);
   const groupIdx = allGroups.indexOf(group);
+  // U-6: the breath value rides the camera (the room leans into the number).
+  const breath = breathValue(activeSent?.lineId, activeSent !== null ? t - activeSent.startMs : undefined, beat.beat.voStyle);
   cameraV2(ctx, gt, groupDur, beat.beat.scene.type, beat.chapter, groupIdx, beat.beat.scene.sceneKey,
-    groupIdx === allGroups.length - 1);
+    groupIdx === allGroups.length - 1, breath);
   // 1-2% scale punch that decays over 160ms right after each hard cut
   // PANEL-12 / P2-3 (report §14.3): bigText and stampCard land the film's
   // loudest words — their punch amplifies 0.035 → 0.05 so the cut itself
@@ -996,6 +1045,20 @@ export function drawFrame(
       console.warn(`[director] scene render error (${sceneId}):`, msg);
     }
     paintBg(ctx, 1920, 1080, gt, chapterTone);
+  }
+  // AD-2 (fix-run 2026-12 — THE VIGNETTE BREATH): the film's signature
+  // statements open on an 0.8s photographic iris — the room's edges carry
+  // a soft vignette that breathes open as the sentence lands. The one
+  // camera gesture the list scenes never get; the statement reads as an
+  // event the moment it cuts in. Pure function of gt — scrub-safe.
+  if ((beat.beat.scene.type === 'bigLine' || beat.beat.scene.type === 'closingPlate') && gt < 800) {
+    const va = 0.18 * (1 - easeOutCubic(clamp01(gt / 800)));
+    if (va > 0.005) {
+      ctx.save();
+      ctx.globalAlpha = va;
+      lightVignette(ctx, 1920, 1080, 1);
+      ctx.restore();
+    }
   }
   // 100-JUDGE PANEL / Phase 3 item 1 — THE EMITTER PARTICLE LAYER (report
   // §6 Phase 3, p.17): world atmosphere between the scene drawer and the
@@ -1210,6 +1273,9 @@ export function drawFrame(
       // chapter cards intentionally cover the frame — the guard must not
       // read the covered scene content as a collision (P0-1)
       setGuardOverlay(true);
+      // QA-1 (fix-run 2026-12): the divider frame joins the value gate's
+      // own band (a certified room change — see composition.ts).
+      setDividerFrame();
       const cct = t - cc.startMs;
       const overall = clamp01(t / tl.durationMs);
       // v8: the K-WIPE — the brand's own transition. A giant soft K sweeps
@@ -1401,8 +1467,15 @@ export function drawFrame(
   // cheapest impression the film gets, wasted. The fade-in veil caps at
   // 0.65 during the first 800ms (the room keeps >=35% presence), then the
   // standard 320ms fade completes.
+  // AR-3 (fix-run 2026-12 — FRAME 0 IS A ROOM, NOT A RECTANGLE): even at
+  // the 0.65 cap frame 0 measured 97.3% dark / luma 31 (the review's own
+  // conviction: "the film's first impression is a dark rectangle at feed
+  // size"). The cap drops to 0.30 — the room keeps 70% presence from the
+  // first frame, the seal still lands on a designed plate, and the
+  // statPlate's own content lands by 220ms (below). The 320ms fade
+  // completes unchanged.
   const fadeIn = t < 800
-    ? (1 - clamp01(t / 320)) * 0.65
+    ? (1 - clamp01(t / 320)) * 0.30
     : 1 - clamp01(t / 320);
   const fadeOut = clamp01((t - (tl.durationMs - 1100)) / 1100);
   const veil = Math.max(fadeIn, fadeOut);

@@ -29,6 +29,21 @@ export const TOKENS = {
   captionBand: { padY: 18, maxWidth: 0.62 }, // of frame width
   semantics: { up: '#31CBA0', down: '#EF7263', gold: '#E4C78C' },
   contrast: { minTextVsPanel: 2.6, maxTextOnTone: 2.2 }, // WCAG-ish ratios
+  // AR-2 (fix-run 2026-12 — THE DOCUMENTED DECISION): the descriptor
+  // sub-lines on the list scenes (checklistPlate · auditSpine ·
+  // renewalBrief · constraintMap) are DELIBERATELY muted at feed scale —
+  // the voiceover carries them; the plate's kicker + row label own the
+  // glance read. The review measured six scenes failing the feed
+  // "glance test" while every MAIN title passed, and ruled the tradeoff
+  // acceptable — this constant exists so it stays a DECISION the style
+  // system states, not a habit the drawers repeat. If a future pass
+  // lifts the sub-lines, raise feedGlanceFloor below and re-run
+  // tools/feed-gate.mjs with the change declared here first.
+  feedDescriptors: {
+    muted: true,
+    rationale: 'VO carries the sub-line; the glance read is the row label',
+    feedGlanceFloor: 'main titles only',
+  },
 } as const;
 
 /** Relative luminance (WCAG 2.x simplified) of a #RRGGBB string. */

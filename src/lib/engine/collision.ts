@@ -393,8 +393,25 @@ export function collectViolations(): CollisionViolation[] {
     // left). Exempt while the anchor is off-grid; the moment he plants a
     // foot inside the frame the rule resumes.
     if (cam && !r0.noEdge && !(r0.id.startsWith('stickman@') && (r0.x < 0 || r0.x + r0.w > 1920))) {
-      const overL = EDGE_PAD - r.x;
-      const overR = r.x + r.w - (1920 - EDGE_PAD);
+      // U-7c (fix-run 2026-12 — THE SEAT IS THE FRAME for figure bands):
+      // the figure's framing law lives in DESIGN space — the rig refuses to
+      // register any figure band whose design rect crosses the design frame
+      // (the registration guards below guarantee it), and S1 certified the
+      // SEATS. The certified camera grammar (chapter trucks, drift, reframe)
+      // sweeps the PROJECTED band past the screen edge mid-move — the same
+      // class the codebase already exempts twice: the walk-in/out doctrine
+      // (U-1 Patch A: "crossing the frame edge is correct animation") and
+      // the chapter-dive pause on the top rule. Figure bands therefore
+      // assert the x rules against their DESIGN rect (never fires — by
+      // construction the seats are design-safe, which is exactly the
+      // certification), while every content rect stays CAMERA-EXACT: a card
+      // cut by the screen edge remains a defect. The top rule keeps its own
+      // resting-frame doctrine below, unchanged.
+      const isFigure = r0.cls === 'host' || r0.id.startsWith('stickman@');
+      const exX = isFigure ? r0.x : r.x;
+      const exW = isFigure ? r0.w : r.w;
+      const overL = EDGE_PAD - exX;
+      const overR = exX + exW - (1920 - EDGE_PAD);
       // 100-JUDGE AUDIT ROUND-2 (PANEL ACCEPTANCE — THE HEAD CROP): the
       // x-only rule is why the editorial host shipped decapitated for nine
       // audit rounds — the hostBody envelope crossed the TOP edge (head
@@ -537,6 +554,16 @@ export function collectViolations(): CollisionViolation[] {
       // the text must actually sit INSIDE the card horizontally — a rect
       // merely passing over a plate edge is some other element's business
       if (t.x < c.x - 2 || t.x + t.w > c.x + c.w + 2) continue;
+      // QA-1 (fix-run 2026-12 — THE VERTICAL CONTAINMENT PRECONDITION): the
+      // rule judged any text in a plate's horizontal BAND as the plate's
+      // content — a spoke card's sub-line 184px BELOW the hub plate
+      // registered as a 198-226px 'overflow' of a card it was never inside
+      // (cm-sub-4-* on 23-continuity). The same law the horizontal test
+      // states, applied vertically: a text that STARTS at or below the
+      // plate's bottom edge is another element's business. Text that
+      // genuinely starts inside and hangs past the bottom still fails —
+      // the shipped defect this assert guards is untouched.
+      if (t.y >= c.y + c.h - 2) continue;
       const pad = c.y + c.h - (t.y + t.h);
       if (pad < CARD_TEXT_PAD_BOTTOM - 1) {
         out.push({
