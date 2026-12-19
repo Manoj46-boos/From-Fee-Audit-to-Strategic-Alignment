@@ -4450,10 +4450,14 @@ export function drawStickmanV2(
     ctx.beginPath();
     ctx.ellipse(0, -27, 35, 24, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = rgba('#F7EFD8', 0.9);
-    ctx.lineWidth = 3;
+    // SB-1 (review round 3 — THE CAP MUST READ AS A CAP): at the wide rung
+    // the charcoal dome read as "dark hair" — the ivory crown seam
+    // widens a step and the peak under the brim tip (the spec's banker
+    // tell) lands, so the silhouette names "flat cap" at 320px.
+    ctx.strokeStyle = rgba('#F7EFD8', 0.95);
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.ellipse(0, -27, 35, 24, 0, Math.PI * 0.10, Math.PI * 0.90);
+    ctx.ellipse(0, -27, 35, 24, 0, Math.PI * 0.08, Math.PI * 0.92);
     ctx.stroke();
     ctx.restore();
     const brimDir2 = (r.look ?? 0) >= 0 ? 1 : -1;
